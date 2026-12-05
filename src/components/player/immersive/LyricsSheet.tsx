@@ -72,7 +72,7 @@ export default function LyricsSheet({
 
   const sheetBody = (
     <div
-      className={`w-full h-full bg-[#0B0D12]/98 backdrop-blur-2xl text-white flex flex-col overflow-hidden font-sans ${
+      className={`w-full h-full bg-black/50/98 backdrop-blur-2xl text-white flex flex-col overflow-hidden font-sans ${
         inline
           ? 'rounded-3xl border border-white/10 shadow-2xl'
           : 'border-t sm:border-l border-white/10 shadow-[0_0_50px_rgba(0,0,0,0.85)]'
@@ -88,7 +88,7 @@ export default function LyricsSheet({
       {/* Header */}
       <div className="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between shrink-0 bg-white/[0.02]">
         <div className="min-w-0 pr-3">
-          <div className="flex items-center gap-1.5 text-[#DFFF00]">
+          <div className="flex items-center gap-1.5 text-[var(--keyColor)]">
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span className="text-[10px] font-black uppercase tracking-wider">Synchronized Lyrics</span>
           </div>
@@ -114,7 +114,7 @@ export default function LyricsSheet({
       >
         {lyricsLoading ? (
           <div className="flex flex-col items-center justify-center py-20 space-y-3 text-white/50 text-center">
-            <Mic2 className="w-8 h-8 text-[#DFFF00] animate-pulse" />
+            <Mic2 className="w-8 h-8 text-[var(--keyColor)] animate-pulse" />
             <p className="text-xs font-semibold">Loading synchronized lyrics...</p>
           </div>
         ) : lyrics && lyrics.length > 0 ? (
@@ -129,7 +129,7 @@ export default function LyricsSheet({
                 onClick={() => onSeek && onSeek(line.time)}
                 className={`py-1.5 px-3 rounded-xl transition-all duration-200 cursor-pointer ${
                   isActive
-                    ? 'text-[#DFFF00] text-lg sm:text-xl font-extrabold bg-[#DFFF00]/10 border-l-3 border-[#DFFF00] shadow-sm'
+                    ? 'text-[var(--keyColor)] text-lg sm:text-xl font-extrabold bg-[var(--keyColor)]/10 border-l-3 border-[var(--keyColor)] shadow-sm'
                     : isPast
                     ? 'text-white/50 font-medium text-base hover:text-white/75'
                     : 'text-white/35 font-medium text-base hover:text-white/70'

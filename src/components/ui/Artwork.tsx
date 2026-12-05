@@ -103,12 +103,17 @@ export function Artwork({
     if (fallback) return fallback;
 
     return (
-      <div className="relative w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#11141A] via-[#171A21] to-[#0B0D12] p-2 overflow-hidden select-none">
-        <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_center,rgba(223,255,0,0.3)_0%,rgba(0,229,255,0.15)_60%,transparent_100%)] pointer-events-none" />
-        <span className="relative z-10 font-bold tracking-wider text-white/80 text-xs sm:text-sm">
+      <div className="relative w-full h-full flex flex-col items-center justify-center bg-[var(--surface-elevated)] p-2 overflow-hidden select-none">
+        <div
+          className="absolute inset-0 opacity-25 pointer-events-none"
+          style={{
+            background: 'radial-gradient(circle at center, var(--keyColor) 0%, transparent 72%)',
+          }}
+        />
+        <span className="relative z-10 font-bold tracking-wider text-[var(--systemPrimary)] text-xs sm:text-sm">
           {initials || 'NT'}
         </span>
-        <span className="relative z-10 text-[8px] font-bold uppercase text-[#DFFF00] tracking-widest pt-0.5 opacity-80">
+        <span className="relative z-10 text-[8px] font-bold uppercase text-[var(--keyColor)] tracking-widest pt-0.5 opacity-90">
           NEOTUNES
         </span>
       </div>
@@ -117,7 +122,7 @@ export function Artwork({
 
   return (
     <div
-      className={`relative overflow-hidden bg-[#11141A] border border-white/10 shrink-0 flex items-center justify-center ${sizeClass} ${shapeClass} ${className}`}
+      className={`relative overflow-hidden bg-[var(--systemQuinary)] border border-[var(--border-subtle)] shrink-0 flex items-center justify-center ${sizeClass} ${shapeClass} ${className}`}
     >
       {status === 'loading' && (
         <div className="absolute inset-0 bg-gradient-to-r from-white/5 via-white/10 to-white/5 animate-pulse" />

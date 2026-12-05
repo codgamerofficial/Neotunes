@@ -61,11 +61,11 @@ export default function LyricsPage() {
   if (!currentTrack) {
     return (
       <div className="p-8 text-center min-h-[70vh] flex flex-col items-center justify-center space-y-4">
-        <div className="p-4 rounded-2xl bg-white/5 text-[#DFFF00]">
+        <div className="p-4 rounded-2xl bg-[var(--systemQuinary)] text-[var(--keyColor)]">
           <Music className="h-8 w-8" />
         </div>
-        <h2 className="text-lg font-bold text-white">No active track playing</h2>
-        <p className="text-xs text-[#9AA1AD]">Play a song to view synchronized lyrics.</p>
+        <h2 className="text-lg font-bold text-[var(--systemPrimary)]">No active track playing</h2>
+        <p className="text-xs text-[var(--systemSecondary)]">Play a song to view synchronized lyrics.</p>
         <NeoButton variant="primary" size="sm" onClick={() => router.push('/browse')}>
           Browse Music
         </NeoButton>
@@ -80,11 +80,11 @@ export default function LyricsPage() {
       <div className="p-4 sm:p-6 md:p-8 max-w-4xl mx-auto h-[calc(100vh-140px)] flex flex-col space-y-4 font-sans select-none">
         
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/[0.06] pb-3 shrink-0">
+        <div className="flex items-center justify-between border-b border-[var(--labelDivider)] pb-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => router.back()}
-              className="p-2 rounded-full bg-white/5 border border-white/10 text-[#9AA1AD] hover:text-white transition-all cursor-pointer"
+              className="p-2 rounded-full bg-[var(--systemQuinary)] border border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] transition-all cursor-pointer"
               aria-label="Go back"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -92,19 +92,19 @@ export default function LyricsPage() {
             <img
               src={resolveArtwork(currentTrack)}
               alt={currentTrack.title}
-              className="w-10 h-10 rounded-xl object-cover border border-white/10 shrink-0"
+              className="w-10 h-10 rounded-xl object-cover border border-[var(--border-subtle)] shrink-0"
             />
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-bold text-white truncate">
+              <h1 className="text-sm sm:text-base font-bold text-[var(--systemPrimary)] truncate">
                 {currentTrack.title}
               </h1>
-              <p className="text-xs text-[#9AA1AD] truncate font-medium">
+              <p className="text-xs text-[var(--systemSecondary)] truncate font-medium">
                 {getArtistName(currentTrack.artists || currentTrack.artist)}
               </p>
             </div>
           </div>
 
-          <span className="text-[10px] font-mono font-bold text-[#DFFF00] uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#DFFF00]/10 border border-[#DFFF00]/25">
+          <span className="text-[10px] font-mono font-bold text-[var(--keyColor)] uppercase tracking-wider px-2.5 py-1 rounded-full bg-[var(--keyColor)]/10 border border-[var(--keyColor)]/25">
             SYNCED LYRICS
           </span>
         </div>

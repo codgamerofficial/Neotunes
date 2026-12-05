@@ -26,7 +26,7 @@ export default function PlayerHeader({
           className="w-full py-1 flex justify-center cursor-pointer group"
           aria-label="Dismiss player"
         >
-          <div className="w-10 h-1 rounded-full bg-white/30 group-hover:bg-[#DFFF00]/80 transition-colors" />
+          <div className="w-10 h-1 rounded-full bg-white/30 group-hover:bg-[var(--keyColor)]/80 transition-colors" />
         </div>
       )}
 
@@ -36,14 +36,14 @@ export default function PlayerHeader({
         <button
           onClick={() => router.back()}
           aria-label="Minimize player"
-          className="w-10 h-10 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 flex items-center justify-center text-white/80 hover:text-white backdrop-blur-md active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00]"
+          className="w-10 h-10 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 flex items-center justify-center text-white/80 hover:text-white backdrop-blur-md active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)]"
         >
           {isDesktop ? <ArrowLeft className="w-4 h-4" /> : <ChevronDown className="w-5 h-5" />}
         </button>
 
         {/* Center: Contextual NOW PLAYING Badge */}
         <div className="flex flex-col items-center justify-center">
-          <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-[0.22em] text-[#DFFF00]">
+          <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-[0.22em] text-[var(--keyColor)]">
             NOW PLAYING
           </span>
         </div>
@@ -55,7 +55,7 @@ export default function PlayerHeader({
               onClick={onOpenDevices}
               aria-label="Audio Output Devices"
               title="Audio Output Devices"
-              className="w-10 h-10 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 flex items-center justify-center text-white/80 hover:text-white backdrop-blur-md active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00]"
+              className="w-10 h-10 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 flex items-center justify-center text-white/80 hover:text-white backdrop-blur-md active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)]"
             >
               <Speaker className="w-4 h-4" />
             </button>
@@ -66,7 +66,7 @@ export default function PlayerHeader({
               onClick={onOpenOptions}
               aria-label="Track Options"
               title="Track Options"
-              className="w-10 h-10 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 flex items-center justify-center text-white/80 hover:text-white backdrop-blur-md active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00]"
+              className="w-10 h-10 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 flex items-center justify-center text-white/80 hover:text-white backdrop-blur-md active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)]"
             >
               <MoreHorizontal className="w-5 h-5" />
             </button>

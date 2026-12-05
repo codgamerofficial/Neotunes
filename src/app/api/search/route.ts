@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { Redis } from '@upstash/redis';
-import { getSpotifyAccessToken } from '@/services/spotify';
-import { sql } from '@/lib/db';
+import { getSpotifyAccessToken, isSpotifyApiAvailable, markSpotifyApiBlocked } from '@/services/spotify';
+import { sql, isDbAvailable, markDbUnavailable } from '@/lib/db';
+import { fetchYtmSearch } from '@/services/ytmusic/innertubeService';
 import {
   normalizeString,
+  cleanTitle,
   correctSpelling,
   transliterateQuery,
   expandSynonyms,
@@ -137,7 +139,7 @@ export async function GET(request: Request) {
   const semanticIntent = classifySemanticIntent(correctedQuery);
 
   const cleanedQuery = cleanSearchNoise(correctedQuery) || correctedQuery;
-  const cacheKey = `ai_search_v12:${force ? 'f_' : ''}${normalizeString(cleanedQuery)}`;
+  const cacheKey = `ai_search_v13:${force ? 'f_' : ''}${normalizeString(cleanedQuery)}`;
 
   // Try checking Redis Cache (only serve if cached results contain playable tracks)
   if (redis) {
@@ -152,10 +154,11 @@ export async function GET(request: Request) {
   }
 
   try {
-    // Run multi-source searches in parallel (Spotify, YouTube, Local DB, iTunes API)
-    const [spotifyResults, youtubeResults, dbResults, iTunesResults] = await Promise.allSettled([
+    // Run multi-source searches in parallel (Spotify/Deezer, YouTube, YouTube Music InnerTube, Local DB, iTunes)
+    const [spotifyResults, youtubeResults, ytmResults, dbResults, iTunesResults] = await Promise.allSettled([
       searchSpotify(cleanedQuery),
       searchYouTube(cleanedQuery),
+      fetchYtmSearch(cleanedQuery),
       searchLocalDatabase(cleanedQuery, searchTerms, expandedSynonyms),
       searchITunes(cleanedQuery),
     ]);
@@ -177,6 +180,59 @@ export async function GET(request: Request) {
     let youtubeTracks: UnifiedSearchTrack[] = [];
     if (youtubeResults.status === 'fulfilled' && youtubeResults.value) {
       youtubeTracks = youtubeResults.value;
+    }
+
+    let ytmTracks: UnifiedSearchTrack[] = [];
+    if (ytmResults.status === 'fulfilled' && ytmResults.value) {
+      const ytm = ytmResults.value;
+      const toYtmTrack = (item: any, isVideo = false): UnifiedSearchTrack => {
+        const artistName =
+          item.artists && item.artists.length > 0
+            ? item.artists.map((a: any) => a.name).join(', ')
+            : item.subtitle?.split('•')[0]?.trim() || 'Unknown Artist';
+        const cover =
+          item.thumbnail?.replace(/=w\d+-h\d+/, '=w600-h600') ||
+          `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`;
+        return {
+          id: isVideo ? `yt_${item.id}` : `ytm_${item.id}`,
+          title: item.title,
+          artist: {
+            id: item.artists?.[0]?.id || undefined,
+            name: artistName,
+            avatarUrl: cover,
+          },
+          album: item.album?.name
+            ? { id: item.album.id || undefined, name: item.album.name, coverUrl: cover }
+            : { name: 'YouTube Music', coverUrl: cover },
+          durationMs: (item.durationSec || 210) * 1000,
+          popularity: isVideo ? 70 : 85,
+          previewUrl: '',
+          sourceType: 'youtube',
+          sourceId: item.id,
+          coverUrl: cover,
+          explicit: Boolean(item.explicit),
+          genres: [],
+        };
+      };
+
+      ytmTracks = [
+        ...(ytm.songs || []).map((s) => toYtmTrack(s, false)),
+        ...(ytm.videos || []).map((v) => toYtmTrack(v, true)),
+      ];
+
+      if (artistsList.length === 0 && ytm.artists?.length) {
+        artistsList = ytm.artists.map((a) => ({
+          id: a.id,
+          name: a.title,
+          coverUrl: a.thumbnail?.replace(/=w\d+-h\d+/, '=w600-h600') || '',
+          imageUrl: a.thumbnail?.replace(/=w\d+-h\d+/, '=w600-h600') || '',
+          avatarUrl: a.thumbnail?.replace(/=w\d+-h\d+/, '=w600-h600') || '',
+          followers: 500000,
+          popularity: 80,
+          genres: ['Music'],
+          verified: true,
+        }));
+      }
     }
 
     let localTracks: UnifiedSearchTrack[] = [];
@@ -202,11 +258,24 @@ export async function GET(request: Request) {
       rawAlbums = iTunesAlbums;
     }
 
-    // Fallback to Deezer if Spotify returns zero results or artists/albums are missing
-    if (spotifyTracks.length === 0 || artistsList.length === 0 || rawAlbums.length === 0) {
+    // Merge and Deduplicate results
+    const mergedTracksMap = new Map<string, UnifiedSearchTrack>();
+
+    // Fallback to Deezer when results are thin or primary sources unavailable
+    const prelimCount = localTracks.length + spotifyTracks.length + youtubeTracks.length + ytmTracks.length + iTunesTracks.length;
+    const needsFallback = (spotifyTracks.length === 0 && ytmTracks.length === 0) || artistsList.length === 0 || prelimCount < 5;
+    if (needsFallback) {
       const fallback = await searchDeezerFallback(cleanedQuery);
       if (spotifyTracks.length === 0) {
         spotifyTracks = fallback.tracks;
+      } else {
+        // Merge Deezer tracks into results for broader coverage
+        fallback.tracks.forEach((dt) => {
+          const key = `${normalizeString(dt.title)}::${normalizeString(dt.artist.name)}`;
+          if (!mergedTracksMap.has(key)) {
+            mergedTracksMap.set(key, dt);
+          }
+        });
       }
       spotifyTopArtist = spotifyTopArtist || fallback.topArtist;
       if (artistsList.length === 0) {
@@ -220,10 +289,33 @@ export async function GET(request: Request) {
       }
     }
 
-    // Merge and Deduplicate results
-    const mergedTracksMap = new Map<string, UnifiedSearchTrack>();
+    // Query Broadening: if still zero tracks, try individual words from the query
+    let isBroadened = false;
+    if (prelimCount === 0 && spotifyTracks.length === 0 && mergedTracksMap.size === 0 && cleanedQuery.split(/\s+/).length > 1) {
+      isBroadened = true;
+      const words = cleanedQuery.split(/\s+/).filter((w) => w.length > 2);
+      for (const word of words) {
+        if (mergedTracksMap.size >= 12) break;
+        const [dzRes, itRes] = await Promise.allSettled([
+          searchDeezerFallback(word),
+          searchITunes(word),
+        ]);
+        if (dzRes.status === 'fulfilled' && dzRes.value) {
+          dzRes.value.tracks.forEach((t) => {
+            const key = `${normalizeString(t.title)}::${normalizeString(t.artist.name)}`;
+            if (!mergedTracksMap.has(key)) mergedTracksMap.set(key, t);
+          });
+        }
+        if (itRes.status === 'fulfilled' && itRes.value) {
+          itRes.value.tracks.forEach((t) => {
+            const key = `${normalizeString(t.title)}::${normalizeString(t.artist.name)}`;
+            if (!mergedTracksMap.has(key)) mergedTracksMap.set(key, t);
+          });
+        }
+      }
+    }
 
-    // Add local database results first (high priority caching)
+    // Add local database results (high priority caching)
     localTracks.forEach((track) => {
       const dedupKey = `${normalizeString(track.title)}::${normalizeString(track.artist.name)}`;
       mergedTracksMap.set(dedupKey, track);
@@ -250,6 +342,22 @@ export async function GET(request: Request) {
       }
     });
 
+    // Add YouTube Music InnerTube results (official songs + artists + playable sourceId)
+    ytmTracks.forEach((track) => {
+      const dedupKey = `${normalizeString(cleanTitle(track.title))}::${normalizeString(track.artist.name.split(',')[0] || track.artist.name)}`;
+      if (mergedTracksMap.has(dedupKey)) {
+        const existing = mergedTracksMap.get(dedupKey)!;
+        mergedTracksMap.set(dedupKey, {
+          ...existing,
+          sourceId: existing.sourceId || track.sourceId,
+          sourceType: existing.sourceType || track.sourceType,
+          coverUrl: existing.coverUrl || track.coverUrl,
+        });
+      } else {
+        mergedTracksMap.set(dedupKey, track);
+      }
+    });
+
     // Add YouTube search results to find video matches
     youtubeTracks.forEach((track) => {
       const dedupKey = `${normalizeString(track.title)}::${normalizeString(track.artist.name)}`;
@@ -267,7 +375,8 @@ export async function GET(request: Request) {
 
     // Add iTunes results (high reliability global metadata fallback)
     iTunesTracks.forEach((track) => {
-      const dedupKey = `${normalizeString(track.title)}::${normalizeString(track.artist.name)}`;
+      const primaryArt = track.artist.name.split(/[,&]|feat\.?/i)[0] || track.artist.name;
+      const dedupKey = `${normalizeString(cleanTitle(track.title))}::${normalizeString(primaryArt)}`;
       if (!mergedTracksMap.has(dedupKey)) {
         mergedTracksMap.set(dedupKey, track);
       }
@@ -277,55 +386,11 @@ export async function GET(request: Request) {
       spotifyTopArtist = iTunesTopArtist;
     }
 
-    // Query Broadening Cascade if initial multi-source search yielded zero tracks
-    let isBroadened = false;
-    if (mergedTracksMap.size === 0) {
-      console.log(`[NeoTunes Search Pipeline] Zero initial tracks for "${correctedQuery}". Running Broadened Cascade...`);
-      isBroadened = true;
-      const parsed = parseQueryTokens(correctedQuery);
-      const subQueries: string[] = [];
-
-      if (parsed.artistName && parsed.songTitle) {
-        subQueries.push(parsed.songTitle, parsed.artistName);
-      } else {
-        parsed.cleanTokens.forEach((t) => {
-          if (t.length > 2) subQueries.push(t);
-        });
-      }
-
-      for (const subQ of subQueries) {
-        if (mergedTracksMap.size >= 12) break;
-        const [subSpot, subYt, subITunes] = await Promise.allSettled([
-          searchSpotify(subQ),
-          searchYouTube(subQ),
-          searchITunes(subQ),
-        ]);
-        if (subSpot.status === 'fulfilled' && subSpot.value) {
-          subSpot.value.tracks.forEach((t) => {
-            const key = `${normalizeString(t.title)}::${normalizeString(t.artist.name)}`;
-            if (!mergedTracksMap.has(key)) mergedTracksMap.set(key, t);
-          });
-        }
-        if (subYt.status === 'fulfilled' && subYt.value) {
-          subYt.value.forEach((t) => {
-            const key = `${normalizeString(t.title)}::${normalizeString(t.artist.name)}`;
-            if (!mergedTracksMap.has(key)) mergedTracksMap.set(key, t);
-          });
-        }
-        if (subITunes.status === 'fulfilled' && subITunes.value) {
-          subITunes.value.tracks.forEach((t) => {
-            const key = `${normalizeString(t.title)}::${normalizeString(t.artist.name)}`;
-            if (!mergedTracksMap.has(key)) mergedTracksMap.set(key, t);
-          });
-        }
-      }
-    }
-
     // Batch query local DB cache for resolved YouTube video IDs for Spotify tracks
     const mergedList = Array.from(mergedTracksMap.values());
     const spotifyIds = mergedList.map(t => t.id).filter(id => !id.startsWith('yt_') && !id.startsWith('dz_') && id.length > 5);
 
-    if (spotifyIds.length > 0) {
+    if (spotifyIds.length > 0 && isDbAvailable()) {
       try {
         const resolvedSources = await sql`
           SELECT track_id, source_id 
@@ -346,6 +411,7 @@ export async function GET(request: Request) {
           }
         });
       } catch (dbErr) {
+        markDbUnavailable(dbErr);
         console.warn('Failed to query batch track sources:', dbErr);
       }
     }
@@ -389,6 +455,9 @@ export async function GET(request: Request) {
     // Sort by Quality Score desc
     rankedTracks.sort((a, b) => b.score! - a.score!);
 
+    // Deduplicate redundant versions (e.g. multiple album/soundtrack reissues of the same track) after sorting
+    const dedupedRankedTracks = deduplicateTracks(rankedTracks);
+
     // Classify and Group results into Sections
     const songs: UnifiedSearchTrack[] = [];
     const videos: UnifiedSearchTrack[] = [];
@@ -396,7 +465,7 @@ export async function GET(request: Request) {
     const covers: UnifiedSearchTrack[] = [];
     const live: UnifiedSearchTrack[] = [];
 
-    rankedTracks.forEach((track) => {
+    dedupedRankedTracks.forEach((track) => {
       const normTitle = normalizeString(track.title);
       const durationSec = track.durationMs / 1000;
 
@@ -445,16 +514,25 @@ export async function GET(request: Request) {
       }) || (parsedSearch.intent === 'artist' ? artistsList[0] : null);
 
       if (matchedArtist) {
+        const artImg = matchedArtist.coverUrl || matchedArtist.images?.[0]?.url || matchedArtist.avatarUrl || matchedArtist.imageUrl || '';
         topArtist = {
           id: matchedArtist.id,
           name: matchedArtist.name,
-          coverUrl: matchedArtist.coverUrl || matchedArtist.images?.[0]?.url || matchedArtist.avatarUrl || '',
+          coverUrl: artImg,
+          imageUrl: artImg,
+          avatarUrl: artImg,
           followers: matchedArtist.followers || 150000,
           popularity: matchedArtist.popularity || 75,
           genres: matchedArtist.genres || ['Artist'],
           verified: true,
-        };
+        } as TopArtist & { imageUrl?: string; avatarUrl?: string };
       }
+    }
+
+    if (topArtist) {
+      const artImg = topArtist.coverUrl || (topArtist as any).imageUrl || (topArtist as any).avatarUrl || '';
+      (topArtist as any).imageUrl = artImg;
+      (topArtist as any).avatarUrl = artImg;
     }
 
     if (topArtist && !artistsList.some((a: any) => normalizeString(a.name) === normalizeString(topArtist!.name))) {
@@ -583,23 +661,24 @@ export async function GET(request: Request) {
       }
     }
 
-    // Determine Top Result with Exact Match Prioritization
+    // Determine Top Result: prefer exact song match when user queries artist + song title (e.g. "guru randhawa Paris")
     let topResult: { type: 'artist' | 'song' | 'album' | 'playlist'; data: any } | null = null;
     const normQ = normalizeString(correctedQuery);
+    const normTopArtist = topArtist ? normalizeString(topArtist.name) : '';
+    const isPureArtistQuery =
+      Boolean(topArtist) &&
+      (normTopArtist === normQ || normTopArtist.includes(normQ) || getSimilarity(normQ, normTopArtist) >= 0.85);
+    const topSongStrongMatch =
+      songs.length > 0 && ((songs[0]!.score || 0) >= 88 || parsedSearch.entities?.track);
 
-    const isArtistIntent = parsedSearch.intent === 'artist';
-    if (
-      topArtist &&
-      (normalizeString(topArtist.name) === normQ ||
-        normQ.includes(normalizeString(topArtist.name)) ||
-        normalizeString(topArtist.name).includes(normQ) ||
-        isArtistIntent)
-    ) {
+    if (isPureArtistQuery && topArtist) {
       topResult = { type: 'artist', data: topArtist };
-    } else if (songs.length > 0) {
+    } else if (songs.length > 0 && topSongStrongMatch) {
       topResult = { type: 'song', data: songs[0] };
     } else if (topArtist) {
       topResult = { type: 'artist', data: topArtist };
+    } else if (songs.length > 0) {
+      topResult = { type: 'song', data: songs[0] };
     } else if (rawAlbums.length > 0) {
       topResult = { type: 'album', data: rawAlbums[0] };
     } else if (rawPlaylists.length > 0) {
@@ -640,7 +719,7 @@ export async function GET(request: Request) {
         providerStats: {
           local: localTracks.length,
           spotify: spotifyTracks.length,
-          youtube: youtubeTracks.length,
+          youtube: youtubeTracks.length + ytmTracks.length,
           deezer: 0
         },
         isBroadened
@@ -663,45 +742,79 @@ export async function GET(request: Request) {
   }
 }
 
-// Helper to query YouTube Search API directly
+// Helper to query YouTube Search API with keyless web scraper fallback
 async function searchYouTube(query: string): Promise<UnifiedSearchTrack[]> {
   const apiKey = process.env.YOUTUBE_API_KEY;
-  if (!apiKey) return [];
 
+  if (apiKey) {
+    try {
+      const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(
+        query
+      )}&type=video&key=${apiKey}&maxResults=8`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
+      if (res.ok) {
+        const data = await res.json();
+        const items = data.items || [];
+        if (items.length > 0) {
+          return items.map((item: any) => {
+            const coverUrl = item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.medium?.url || '';
+            return {
+              id: `yt_${item.id.videoId}`,
+              title: decodeHTMLEntities(item.snippet?.title || 'Unknown Video'),
+              artist: {
+                name: decodeHTMLEntities(item.snippet?.channelTitle || 'Unknown Creator'),
+              },
+              album: {
+                name: 'YouTube',
+                coverUrl,
+              },
+              durationMs: 240000,
+              popularity: 50,
+              previewUrl: '',
+              sourceType: 'youtube' as const,
+              sourceId: item.id.videoId,
+              coverUrl,
+              genres: [],
+            };
+          });
+        }
+      }
+    } catch (err) {
+      console.warn('YouTube search API request failed:', err);
+    }
+  }
+
+  // Keyless YouTube Web Fallback
   try {
-    const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(
-      query
-    )}&type=video&key=${apiKey}&maxResults=8`;
-    
-    let res = await fetch(url);
+    const res = await fetch(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+      signal: AbortSignal.timeout(3000),
+    });
     if (!res.ok) return [];
-
-    const data = await res.json();
-    const items = data.items || [];
-
-    return items.map((item: any) => {
-      const coverUrl = item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.medium?.url || '';
+    const html = await res.text();
+    const matches = [...html.matchAll(/"videoRenderer":\{"videoId":"([a-zA-Z0-9_-]{11})".*?"title":\{"runs":\[\{"text":"([^"]+)"/g)].slice(0, 6);
+    return matches.map((m) => {
+      const vid = m[1]!;
+      const rawTitle = decodeHTMLEntities(m[2]!.replace(/\\u0026/g, '&').replace(/\\"/g, '"'));
+      const coverUrl = `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`;
       return {
-        id: `yt_${item.id.videoId}`,
-        title: decodeHTMLEntities(item.snippet?.title || 'Unknown Video'),
-        artist: {
-          name: decodeHTMLEntities(item.snippet?.channelTitle || 'Unknown Creator'),
-        },
-        album: {
-          name: 'YouTube',
-          coverUrl,
-        },
-        durationMs: 240000, // standard default
-        popularity: 50,
+        id: `yt_${vid}`,
+        title: rawTitle,
+        artist: { name: 'YouTube' },
+        album: { name: 'YouTube', coverUrl },
+        durationMs: 210000,
+        popularity: 55,
         previewUrl: '',
         sourceType: 'youtube' as const,
-        sourceId: item.id.videoId,
+        sourceId: vid,
         coverUrl,
         genres: [],
       };
     });
-  } catch (err) {
-    console.warn('YouTube search API request failed:', err);
+  } catch {
     return [];
   }
 }
@@ -858,6 +971,9 @@ async function searchDeezerFallback(query: string): Promise<{ tracks: UnifiedSea
 
 // Helper to query Spotify Search
 async function searchSpotify(query: string): Promise<{ tracks: UnifiedSearchTrack[]; topArtist: TopArtist | null; artists?: any[]; albums?: any[]; playlists?: any[] }> {
+  if (!isSpotifyApiAvailable()) {
+    return searchDeezerFallback(query);
+  }
   try {
     const token = await getSpotifyAccessToken();
     const response = await fetch(
@@ -866,10 +982,14 @@ async function searchSpotify(query: string): Promise<{ tracks: UnifiedSearchTrac
         headers: {
           Authorization: `Bearer ${token}`,
         },
+        signal: AbortSignal.timeout(4000),
       }
     );
 
     if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        markSpotifyApiBlocked(15);
+      }
       console.warn('Spotify API failed in hybrid search, falling back to Deezer. Status:', response.statusText);
       return searchDeezerFallback(query);
     }
@@ -996,6 +1116,7 @@ async function searchLocalDatabase(
   searchTerms: string[], 
   expandedSynonyms: string[]
 ): Promise<UnifiedSearchTrack[]> {
+  if (!isDbAvailable()) return [];
   try {
     const termsCondition = searchTerms.map(t => `%${t.toLowerCase()}%`);
     const synonymsCondition = expandedSynonyms.map(t => `%${t.toLowerCase()}%`);
@@ -1070,6 +1191,7 @@ async function searchLocalDatabase(
       };
     });
   } catch (error) {
+    markDbUnavailable(error);
     console.error('Error searching local database:', error);
     return [];
   }

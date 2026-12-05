@@ -11,15 +11,21 @@ export interface FeatureFlags {
   ENABLE_AUDIO_DEBUG: boolean;
 }
 
+function envFlag(key: string, fallback: boolean): boolean {
+  const val = typeof process !== 'undefined' ? process.env?.[key] : undefined;
+  if (val === undefined || val === '') return fallback;
+  return val === 'true' || val === '1';
+}
+
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
-  ENABLE_AI_ASSISTANT: true,
-  ENABLE_SOCIAL: true,
-  ENABLE_SPATIAL_AUDIO: true,
-  ENABLE_VISUALIZER: true,
-  ENABLE_CROSSFADE: true,
-  ENABLE_SMART_MIXES: true,
-  ENABLE_COLLAB_PLAYLISTS: true,
-  ENABLE_DOWNLOADS: true,
+  ENABLE_AI_ASSISTANT: envFlag('NEXT_PUBLIC_ENABLE_AI_ASSISTANT', true),
+  ENABLE_SOCIAL: envFlag('NEXT_PUBLIC_ENABLE_SOCIAL', true),
+  ENABLE_SPATIAL_AUDIO: envFlag('NEXT_PUBLIC_ENABLE_SPATIAL_AUDIO', true),
+  ENABLE_VISUALIZER: envFlag('NEXT_PUBLIC_ENABLE_VISUALIZER', true),
+  ENABLE_CROSSFADE: envFlag('NEXT_PUBLIC_ENABLE_CROSSFADE', true),
+  ENABLE_SMART_MIXES: envFlag('NEXT_PUBLIC_ENABLE_SMART_MIXES', true),
+  ENABLE_COLLAB_PLAYLISTS: envFlag('NEXT_PUBLIC_ENABLE_COLLAB_PLAYLISTS', true),
+  ENABLE_DOWNLOADS: envFlag('NEXT_PUBLIC_ENABLE_DOWNLOADS', true),
   ENABLE_WEB: true,
   ENABLE_AUDIO_DEBUG: process.env.NODE_ENV !== 'production',
 };

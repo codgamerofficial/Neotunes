@@ -29,20 +29,37 @@ export default function EmptyState({
   };
 
   return (
-    <div className="flex flex-col items-center justify-center p-8 text-center space-y-4 max-w-md mx-auto my-12 bg-[#121318] border border-white/10 rounded-3xl">
-      <div className="h-14 w-14 rounded-2xl bg-[#17181D] border border-white/10 flex items-center justify-center text-[#AFC7FF] shadow-lg">
+    <div
+      className="flex flex-col items-center justify-center p-8 text-center space-y-4 max-w-md mx-auto my-12 border rounded-3xl backdrop-blur-xl"
+      style={{
+        backgroundColor: 'var(--surface-glass)',
+        borderColor: 'var(--border-subtle)',
+        color: 'var(--textPrimary)',
+      }}
+    >
+      <div
+        className="h-14 w-14 rounded-2xl border flex items-center justify-center shadow-lg"
+        style={{
+          backgroundColor: 'color-mix(in srgb, var(--keyColor) 14%, transparent)',
+          borderColor: 'var(--border-subtle)',
+          color: 'var(--keyColor)',
+        }}
+      >
         <Icon className="h-7 w-7" />
       </div>
 
       <div className="space-y-1">
-        <h3 className="text-base font-black text-white">{title}</h3>
-        <p className="text-xs text-[#A8A7AF] leading-relaxed">{description}</p>
+        <h3 className="text-base font-black">{title}</h3>
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--textSecondary)' }}>
+          {description}
+        </p>
       </div>
 
       {actionLabel && (
         <button
           onClick={handleAction}
-          className="mt-2 px-5 py-2.5 rounded-full bg-[#AFC7FF] text-black text-xs font-black uppercase tracking-wider shadow-[0_0_15px_rgba(175,199,255,0.4)] hover:scale-105 transition-transform cursor-pointer"
+          className="mt-2 px-5 py-2.5 rounded-full text-xs font-black uppercase tracking-wider hover:scale-105 transition-transform cursor-pointer shadow-lg"
+          style={{ backgroundColor: 'var(--keyColor)', color: 'var(--keyOnColor)' }}
         >
           {actionLabel}
         </button>

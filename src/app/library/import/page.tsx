@@ -75,23 +75,23 @@ export default function ImportCenterPage() {
       <div className="p-4 sm:p-6 md:p-10 space-y-8 bg-transparent text-[#F5F5F7] font-sans select-none pb-44 md:pb-28 max-w-4xl mx-auto min-h-screen">
         
         {/* Header */}
-        <div className="space-y-2 border-b border-white/10 pb-4">
-          <h1 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-3">
+        <div className="space-y-2 border-b border-[var(--border-subtle)] pb-4">
+          <h1 className="text-2xl font-extrabold text-[var(--systemPrimary)] tracking-tight flex items-center gap-3">
             <Upload className="h-7 w-7 text-[#00D9FF]" /> Import &amp; Library Portability
           </h1>
-          <p className="text-xs text-[#A1A1A6]">
+          <p className="text-xs text-[var(--systemSecondary)]">
             Bring your existing playlists into NeoTunes with exact canonical track matching and version safety.
           </p>
         </div>
 
         {/* Input Box */}
-        <div className="p-6 rounded-3xl bg-[#090C12] border border-white/10 space-y-4 shadow-xl">
-          <label className="block text-xs font-mono font-bold text-white uppercase">Paste Playlist JSON Payload</label>
+        <div className="p-6 rounded-3xl bg-[#090C12] border border-[var(--border-subtle)] space-y-4 shadow-xl">
+          <label className="block text-xs font-mono font-bold text-[var(--systemPrimary)] uppercase">Paste Playlist JSON Payload</label>
           <textarea
             value={jsonInput}
             onChange={(e) => setJsonInput(e.target.value)}
             placeholder='[{"title": "Shayad", "artist": "Arijit Singh"}, {"title": "Blinding Lights", "artist": "The Weeknd"}]'
-            className="w-full h-32 p-4 rounded-2xl bg-black/60 border border-white/10 text-xs font-mono text-white focus:outline-none focus:border-[#00D9FF]"
+            className="w-full h-32 p-4 rounded-2xl bg-black/60 border border-[var(--border-subtle)] text-xs font-mono text-white focus:outline-none focus:border-[#00D9FF]"
           />
 
           <button
@@ -114,9 +114,9 @@ export default function ImportCenterPage() {
         {/* Report Overview (Section 15 & 65) */}
         {report && (
           <div className="space-y-6">
-            <div className="p-6 rounded-3xl bg-[#0A0D14] border border-white/10 space-y-4 shadow-2xl">
-              <h3 className="text-base font-bold text-white font-mono uppercase tracking-wider">Migration Summary Report</h3>
-              <p className="text-sm font-mono text-[#DFFF00]">
+            <div className="p-6 rounded-3xl bg-[#0A0D14] border border-[var(--border-subtle)] space-y-4 shadow-2xl">
+              <h3 className="text-base font-bold text-[var(--systemPrimary)] font-mono uppercase tracking-wider">Migration Summary Report</h3>
+              <p className="text-sm font-mono text-[var(--keyColor)]">
                 {report.totalProcessed} tracks processed • {report.exactMatchesCount} exact matches • {report.needsReviewCount} need review • {report.unavailableCount} unavailable
               </p>
 
@@ -146,12 +146,12 @@ export default function ImportCenterPage() {
                 <h4 className="text-sm font-mono font-bold text-amber-400 uppercase tracking-wider">Tracks Needing Review ({report.reviewItems.length})</h4>
                 <div className="space-y-3">
                   {report.reviewItems.map((item, idx) => (
-                    <div key={idx} className="p-4 rounded-2xl bg-white/5 border border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div key={idx} className="p-4 rounded-2xl bg-[var(--systemQuinary)] border border-[var(--border-subtle)] flex flex-col sm:flex-row items-center justify-between gap-4">
                       <div>
                         <span className="text-[10px] font-mono text-amber-400 uppercase font-bold">{item.matchExplanation}</span>
-                        <h5 className="text-xs font-bold text-white">{item.sourceTrack.title} — {item.sourceTrack.artist}</h5>
+                        <h5 className="text-xs font-bold text-[var(--systemPrimary)]">{item.sourceTrack.title} — {item.sourceTrack.artist}</h5>
                         {item.matchedTrack && (
-                          <p className="text-[11px] text-[#A1A1A6]">
+                          <p className="text-[11px] text-[var(--systemSecondary)]">
                             Match: "{item.matchedTrack.title}" by {getArtistName(item.matchedTrack.artist)}
                           </p>
                         )}

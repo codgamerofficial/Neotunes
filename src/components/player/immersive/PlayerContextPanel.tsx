@@ -24,6 +24,7 @@ import { Artwork } from '@/components/ui/Artwork';
 import { resolveArtwork } from '@/utils/artwork';
 import { realDeviceManager, RealAudioDevice, DEFAULT_DEVICE } from '@/services/realDeviceService';
 import { useToast } from '@/components/ui/NeoToast';
+import SyllaSyncLyrics from '@/components/player/SyllaSyncLyrics';
 
 export type ContextPanelTab = 'lyrics' | 'queue' | 'recommendations' | 'devices';
 
@@ -187,7 +188,7 @@ export default function PlayerContextPanel({
         <div className="flex items-center gap-1 bg-white/[0.06] p-1 rounded-2xl border border-white/8 min-w-0 flex-1 overflow-x-auto scrollbar-none">
           <button
             onClick={() => onTabChange('lyrics')}
-            className={'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00] ' + (activeTab === 'lyrics' ? 'bg-[#DFFF00] text-black shadow-sm' : 'text-white/65 hover:text-white hover:bg-white/[0.04]')}
+            className={'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)] ' + (activeTab === 'lyrics' ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] shadow-sm' : 'text-white/65 hover:text-white hover:bg-white/[0.04]')}
             title="Synchronized Lyrics"
           >
             <Mic2 className="w-3.5 h-3.5" />
@@ -196,7 +197,7 @@ export default function PlayerContextPanel({
 
           <button
             onClick={() => onTabChange('queue')}
-            className={'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00] ' + (activeTab === 'queue' ? 'bg-[#DFFF00] text-black shadow-sm' : 'text-white/65 hover:text-white hover:bg-white/[0.04]')}
+            className={'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)] ' + (activeTab === 'queue' ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] shadow-sm' : 'text-white/65 hover:text-white hover:bg-white/[0.04]')}
             title="Playback Queue"
           >
             <ListMusic className="w-3.5 h-3.5" />
@@ -210,7 +211,7 @@ export default function PlayerContextPanel({
 
           <button
             onClick={() => onTabChange('recommendations')}
-            className={'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00] ' + (activeTab === 'recommendations' ? 'bg-[#DFFF00] text-black shadow-sm' : 'text-white/65 hover:text-white hover:bg-white/[0.04]')}
+            className={'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)] ' + (activeTab === 'recommendations' ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] shadow-sm' : 'text-white/65 hover:text-white hover:bg-white/[0.04]')}
             title="Recommended Tracks"
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -219,7 +220,7 @@ export default function PlayerContextPanel({
 
           <button
             onClick={() => onTabChange('devices')}
-            className={'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00] ' + (activeTab === 'devices' ? 'bg-[#DFFF00] text-black shadow-sm' : 'text-white/65 hover:text-white hover:bg-white/[0.04]')}
+            className={'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)] ' + (activeTab === 'devices' ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] shadow-sm' : 'text-white/65 hover:text-white hover:bg-white/[0.04]')}
             title="Audio Output Devices"
           >
             <Volume2 className="w-3.5 h-3.5" />
@@ -229,7 +230,7 @@ export default function PlayerContextPanel({
 
         <button
           onClick={onClose}
-          className="p-1.5 rounded-xl hover:bg-white/10 text-white/60 hover:text-white transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00]"
+          className="p-1.5 rounded-xl hover:bg-white/10 text-white/60 hover:text-white transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)]"
           aria-label="Close context panel"
           title="Close panel"
         >
@@ -241,46 +242,8 @@ export default function PlayerContextPanel({
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-4">
         {/* TAB: LYRICS */}
         {activeTab === 'lyrics' && (
-          <div onScroll={handleUserScroll} className="space-y-3">
-            <div className="px-1 pb-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-[#DFFF00]/90 block">
-                SYNCHRONIZED LYRICS
-              </span>
-              <p className="text-xs text-white/50 truncate">
-                {track?.title} • {getArtistName(track?.artists || track?.artist)}
-              </p>
-            </div>
-
-            {lyricsLoading ? (
-              <div className="flex flex-col items-center justify-center py-20 space-y-3 text-white/50 text-center">
-                <Mic2 className="w-7 h-7 text-[#DFFF00] animate-pulse" />
-                <p className="text-xs font-semibold">Loading synchronized lyrics...</p>
-              </div>
-            ) : lyrics && lyrics.length > 0 ? (
-              lyrics.map((line, idx) => {
-                const isActive = idx === activeIdx;
-                const isPast = idx < activeIdx;
-
-                return (
-                  <div
-                    key={line.time + '_' + idx}
-                    ref={(el) => {
-                      lineRefs.current[idx] = el;
-                    }}
-                    onClick={() => onSeek && onSeek(line.time)}
-                    className={'py-1.5 px-3 rounded-xl transition-all duration-200 cursor-pointer ' + (isActive ? 'text-[#DFFF00] text-base sm:text-lg font-extrabold bg-[#DFFF00]/10 border-l-3 border-[#DFFF00] shadow-sm' : isPast ? 'text-white/50 font-medium text-sm hover:text-white/75' : 'text-white/35 font-medium text-sm hover:text-white/70')}
-                  >
-                    <p className="leading-relaxed select-text">{line.text}</p>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="flex flex-col items-center justify-center py-20 px-4 text-center space-y-2 text-white/50">
-                <Mic2 className="h-8 w-8 text-white/20 mb-1" />
-                <p className="text-sm font-semibold text-white/80">Lyrics aren&apos;t available for this track.</p>
-                <p className="text-xs text-white/40">Enjoy the high-fidelity sound stream.</p>
-              </div>
-            )}
+          <div className="h-[calc(100vh-190px)] min-h-[340px]">
+            <SyllaSyncLyrics track={track} compact />
           </div>
         )}
 
@@ -291,13 +254,13 @@ export default function PlayerContextPanel({
               <div className="flex items-center gap-1.5 bg-white/[0.05] p-1 rounded-xl border border-white/8">
                 <button
                   onClick={() => setQueueSubTab('queue')}
-                  className={'px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ' + (queueSubTab === 'queue' ? 'bg-[#DFFF00] text-black' : 'text-white/60 hover:text-white')}
+                  className={'px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ' + (queueSubTab === 'queue' ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)]' : 'text-white/60 hover:text-white')}
                 >
                   <Music className="w-3 h-3" /> Up Next ({queue.length})
                 </button>
                 <button
                   onClick={() => setQueueSubTab('history')}
-                  className={'px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ' + (queueSubTab === 'history' ? 'bg-[#DFFF00] text-black' : 'text-white/60 hover:text-white')}
+                  className={'px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ' + (queueSubTab === 'history' ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)]' : 'text-white/60 hover:text-white')}
                 >
                   <History className="w-3 h-3" /> History ({history.length})
                 </button>
@@ -315,7 +278,7 @@ export default function PlayerContextPanel({
             </div>
 
             {currentTrack && queueSubTab === 'queue' && (
-              <div className="p-3 rounded-2xl bg-[#DFFF00]/10 border border-[#DFFF00]/30 flex items-center justify-between gap-3 shadow-sm">
+              <div className="p-3 rounded-2xl bg-[var(--keyColor)]/10 border border-[var(--keyColor)]/30 flex items-center justify-between gap-3 shadow-sm">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <Artwork
                     source={resolveArtwork(currentTrack)}
@@ -326,14 +289,14 @@ export default function PlayerContextPanel({
                     className="h-10 w-10 rounded-xl object-cover border border-white/15 shrink-0"
                   />
                   <div className="min-w-0 flex-1">
-                    <span className="text-[9px] font-black uppercase tracking-wider text-[#DFFF00] block">Now Playing</span>
+                    <span className="text-[9px] font-black uppercase tracking-wider text-[var(--keyColor)] block">Now Playing</span>
                     <h4 className="text-xs font-bold text-white truncate">{currentTrack.title}</h4>
                     <p className="text-[11px] text-white/60 truncate">
                       {getArtistName(currentTrack.artists || currentTrack.artist)}
                     </p>
                   </div>
                 </div>
-                <span className="w-2 h-2 rounded-full bg-[#DFFF00] animate-ping shrink-0" />
+                <span className="w-2 h-2 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] animate-ping shrink-0" />
               </div>
             )}
 
@@ -363,7 +326,7 @@ export default function PlayerContextPanel({
                           className="h-9 w-9 rounded-lg object-cover border border-white/10 shrink-0"
                         />
                         <div className="min-w-0 flex-1">
-                          <h4 className="text-xs font-semibold text-white group-hover:text-[#DFFF00] truncate transition-colors">
+                          <h4 className="text-xs font-semibold text-white group-hover:text-[var(--keyColor)] truncate transition-colors">
                             {trk.title}
                           </h4>
                           <p className="text-[10px] text-white/50 truncate">
@@ -414,7 +377,7 @@ export default function PlayerContextPanel({
                           className="h-9 w-9 rounded-lg object-cover border border-white/10 shrink-0"
                         />
                         <div className="min-w-0 flex-1">
-                          <h4 className="text-xs font-semibold text-white group-hover:text-[#DFFF00] truncate transition-colors">
+                          <h4 className="text-xs font-semibold text-white group-hover:text-[var(--keyColor)] truncate transition-colors">
                             {trk.title}
                           </h4>
                           <p className="text-[10px] text-white/50 truncate">
@@ -434,7 +397,7 @@ export default function PlayerContextPanel({
         {activeTab === 'recommendations' && (
           <div className="space-y-3">
             <div className="px-1 pb-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-[#DFFF00]/90 block">
+              <span className="text-[10px] font-black uppercase tracking-wider text-[var(--keyColor)]/90 block">
                 RELATED DISCOVERY
               </span>
               <p className="text-xs text-white/50">Inspired by current playback context</p>
@@ -454,7 +417,7 @@ export default function PlayerContextPanel({
                       className="h-9 w-9 rounded-lg object-cover border border-white/10 shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <h4 className="text-xs font-semibold text-white group-hover:text-[#DFFF00] truncate transition-colors">
+                      <h4 className="text-xs font-semibold text-white group-hover:text-[var(--keyColor)] truncate transition-colors">
                         {rec.title}
                       </h4>
                       <p className="text-[10px] text-white/50 truncate">
@@ -476,7 +439,7 @@ export default function PlayerContextPanel({
                     </button>
                     <button
                       onClick={() => playTrack(rec as any)}
-                      className="p-1.5 rounded-lg bg-[#DFFF00] text-black hover:bg-[#c9e600] transition-all cursor-pointer"
+                      className="p-1.5 rounded-lg bg-[var(--keyColorBG)] text-[var(--keyColorText)] hover:brightness-110 transition-all cursor-pointer"
                       title="Play now"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
@@ -492,28 +455,28 @@ export default function PlayerContextPanel({
         {activeTab === 'devices' && (
           <div className="space-y-4">
             <div className="px-1 pb-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-[#DFFF00]/90 block">
+              <span className="text-[10px] font-black uppercase tracking-wider text-[var(--keyColor)]/90 block">
                 AUDIO OUTPUT ROUTING
               </span>
               <p className="text-xs text-white/50">System-detected sound devices</p>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-[#DFFF00]/10 border border-[#DFFF00]/30 flex items-center justify-between gap-3 shadow-sm">
+            <div className="p-3.5 rounded-2xl bg-[var(--keyColor)]/10 border border-[var(--keyColor)]/30 flex items-center justify-between gap-3 shadow-sm">
               <div className="flex items-center gap-3 min-w-0 flex-1">
-                <div className="p-2 rounded-xl bg-[#DFFF00] text-black shrink-0">
+                <div className="p-2 rounded-xl bg-[var(--keyColorBG)] text-[var(--keyColorText)] shrink-0">
                   <CurrentIcon className="w-4 h-4" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-bold text-white truncate">
                     {currentDevice.name || 'System Default Device'}
                   </div>
-                  <div className="text-[10px] text-[#DFFF00] font-semibold flex items-center gap-1.5 mt-0.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#DFFF00] animate-pulse" />
+                  <div className="text-[10px] text-[var(--keyColor)] font-semibold flex items-center gap-1.5 mt-0.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] animate-pulse" />
                     {currentDevice.displayType || 'Active Route'}
                   </div>
                 </div>
               </div>
-              <Check className="w-4 h-4 text-[#DFFF00] shrink-0" />
+              <Check className="w-4 h-4 text-[var(--keyColor)] shrink-0" />
             </div>
 
             <div className="space-y-1.5 pt-1">
@@ -537,17 +500,17 @@ export default function PlayerContextPanel({
                         realDeviceManager.selectAudioOutput(dev.id);
                         setCurrentDevice(dev);
                       }}
-                      className={'p-2.5 rounded-xl border flex items-center justify-between gap-3 cursor-pointer transition-all ' + (isSelected ? 'bg-white/[0.08] border-[#DFFF00]/40 text-white' : 'bg-white/[0.03] border-white/5 hover:border-white/15 text-white/70 hover:text-white')}
+                      className={'p-2.5 rounded-xl border flex items-center justify-between gap-3 cursor-pointer transition-all ' + (isSelected ? 'bg-white/[0.08] border-[var(--keyColor)]/40 text-white' : 'bg-white/[0.03] border-white/5 hover:border-white/15 text-white/70 hover:text-white')}
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <DevIcon className={'w-4 h-4 shrink-0 ' + (isSelected ? 'text-[#DFFF00]' : 'text-white/60')} />
+                        <DevIcon className={'w-4 h-4 shrink-0 ' + (isSelected ? 'text-[var(--keyColor)]' : 'text-white/60')} />
                         <div className="min-w-0 flex-1">
                           <div className="text-xs font-semibold text-white truncate">{dev.name}</div>
                           <div className="text-[10px] text-white/40">{dev.displayType || 'Hardware Route'}</div>
                         </div>
                       </div>
 
-                      {isSelected && <span className="w-2 h-2 rounded-full bg-[#DFFF00] shrink-0" />}
+                      {isSelected && <span className="w-2 h-2 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] shrink-0" />}
                     </div>
                   );
                 })
@@ -555,7 +518,7 @@ export default function PlayerContextPanel({
             </div>
 
             <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06] flex items-center gap-2.5 text-[11px] text-white/50">
-              <ShieldCheck className="w-4 h-4 text-[#DFFF00] shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-[var(--keyColor)] shrink-0" />
               <span>Real OS hardware pipeline detection</span>
             </div>
           </div>
@@ -564,7 +527,7 @@ export default function PlayerContextPanel({
 
       {showClearConfirm && (
         <div className="absolute inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-[#11141A] border border-white/12 rounded-2xl p-4 w-full max-w-xs space-y-3 text-center shadow-2xl">
+          <div className="bg-black/45 border border-white/12 rounded-2xl p-4 w-full max-w-xs space-y-3 text-center shadow-2xl">
             <h3 className="text-xs font-bold text-white">Clear Playback Queue?</h3>
             <p className="text-[11px] text-white/60">This will remove upcoming songs from your active session.</p>
             <div className="flex items-center justify-center gap-2 pt-1">

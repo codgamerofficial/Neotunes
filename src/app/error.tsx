@@ -15,12 +15,12 @@ export default function Error({
   }, [error]);
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-[#050505] text-white p-6 text-center select-none font-sans">
+    <div className="flex flex-col items-center justify-center min-h-screen bg-[#050505] text-[var(--systemPrimary)] p-6 text-center select-none font-sans">
       <div className="p-4 rounded-full bg-[#00D4FF]/10 text-[#00D4FF] border border-[#00D4FF]/30 mb-4 animate-pulse">
         <Music className="h-8 w-8" />
       </div>
-      <h2 className="text-2xl font-black text-white">Something went wrong</h2>
-      <p className="text-sm text-white/50 mt-1 max-w-md">
+      <h2 className="text-2xl font-black text-[var(--systemPrimary)]">Something went wrong</h2>
+      <p className="text-sm text-[var(--systemPrimary)]/50 mt-1 max-w-md">
         An unhandled UI error occurred. Click below to refresh and re-sync your music player.
       </p>
       <button

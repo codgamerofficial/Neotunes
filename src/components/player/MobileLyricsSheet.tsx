@@ -75,7 +75,7 @@ export default function MobileLyricsSheet({
       maxHeight="max-h-[85vh]"
       title={
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-[#DFFF00]">
+          <div className="flex items-center gap-1.5 text-[var(--keyColor)]">
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span className="text-[10px] font-bold uppercase tracking-wider">Synchronized Lyrics</span>
           </div>
@@ -90,7 +90,7 @@ export default function MobileLyricsSheet({
       >
         {lyricsLoading ? (
           <div className="flex flex-col items-center justify-center py-20 space-y-3 text-white/50 text-center">
-            <Mic2 className="w-8 h-8 text-[#DFFF00] animate-pulse" />
+            <Mic2 className="w-8 h-8 text-[var(--keyColor)] animate-pulse" />
             <p className="text-xs font-semibold">Loading lyrics...</p>
           </div>
         ) : lyrics && lyrics.length > 0 ? (
@@ -105,7 +105,7 @@ export default function MobileLyricsSheet({
                 onClick={() => onSeek && onSeek(line.time)}
                 className={`py-1 rounded-xl px-2 transition-all duration-200 cursor-pointer ${
                   isActive
-                    ? 'text-[#DFFF00] text-lg sm:text-xl font-extrabold bg-[#DFFF00]/10 border-l-2 border-[#DFFF00]'
+                    ? 'text-[var(--keyColor)] text-lg sm:text-xl font-extrabold bg-[var(--keyColor)]/10 border-l-2 border-[var(--keyColor)]'
                     : isPast
                     ? 'text-white/50 font-medium text-base hover:text-white/75'
                     : 'text-white/40 font-medium text-base hover:text-white/70'
@@ -116,10 +116,10 @@ export default function MobileLyricsSheet({
             );
           })
         ) : (
-          <div className="flex flex-col items-center justify-center py-16 text-center space-y-2 text-[#9AA1AD]">
+          <div className="flex flex-col items-center justify-center py-16 text-center space-y-2 text-[var(--systemSecondary)]">
             <Mic2 className="h-8 w-8 text-white/20" />
             <p className="text-sm font-semibold text-white/80">Lyrics aren&apos;t available for this track.</p>
-            <p className="text-xs text-[#9AA1AD]/60">Enjoy the high-fidelity sound stream.</p>
+            <p className="text-xs text-[var(--systemSecondary)]">Enjoy the high-fidelity sound stream.</p>
           </div>
         )}
       </div>

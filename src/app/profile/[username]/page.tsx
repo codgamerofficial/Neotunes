@@ -70,7 +70,7 @@ export default function UserProfilePage() {
 
   if (!profile) {
     return (
-      <div className="p-10 text-center text-xs font-mono text-white/50 animate-pulse min-h-screen bg-[#050505]">
+      <div className="p-10 text-center text-xs font-mono text-[var(--systemPrimary)]/50 animate-pulse min-h-screen bg-[#050505]">
         Loading profile...
       </div>
     );
@@ -78,10 +78,10 @@ export default function UserProfilePage() {
 
   if (isBlocked) {
     return (
-      <div className="p-10 text-center space-y-4 min-h-screen bg-[#050505] text-white flex flex-col items-center justify-center">
+      <div className="p-10 text-center space-y-4 min-h-screen bg-[#050505] text-[var(--systemPrimary)] flex flex-col items-center justify-center">
         <ShieldAlert className="h-10 w-10 text-red-400" />
         <h2 className="text-xl font-bold">User Blocked</h2>
-        <p className="text-xs text-white/50">You have blocked this profile.</p>
+        <p className="text-xs text-[var(--systemPrimary)]/50">You have blocked this profile.</p>
         <button
           onClick={() => router.push('/')}
           className="px-5 py-2 rounded-full bg-white/10 text-xs font-bold hover:bg-white/20"
@@ -97,11 +97,11 @@ export default function UserProfilePage() {
       <div className="p-4 sm:p-6 md:p-10 space-y-6 bg-transparent text-[#F5F5F7] font-sans select-none pb-44 md:pb-28 max-w-4xl mx-auto min-h-screen">
         
         {/* Header Profile Card */}
-        <div className="relative p-6 rounded-3xl bg-[#090C12] border border-white/10 space-y-5 overflow-hidden shadow-2xl">
+        <div className="relative p-6 rounded-3xl bg-[#090C12] border border-[var(--border-subtle)] space-y-5 overflow-hidden shadow-2xl">
           <div className="absolute top-0 right-0 w-64 h-64 bg-[#00D9FF]/10 rounded-full blur-3xl pointer-events-none" />
 
           <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left relative z-10">
-            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-tr from-[#00D9FF] to-[#DFFF00] p-1 shadow-xl shrink-0">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-tr from-[#00D9FF] to-[var(--keyColor)] p-1 shadow-xl shrink-0">
               <div className="w-full h-full rounded-full bg-black flex items-center justify-center overflow-hidden">
                 {profile.avatarUrl ? (
                   <img src={profile.avatarUrl} alt={profile.displayName} className="w-full h-full object-cover" />
@@ -113,12 +113,12 @@ export default function UserProfilePage() {
 
             <div className="space-y-1 min-w-0 flex-1">
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <h1 className="text-2xl font-extrabold text-white tracking-tight">{profile.displayName}</h1>
-                <span className="text-xs font-mono text-[#DFFF00] bg-[#DFFF00]/10 px-2.5 py-0.5 rounded-full border border-[#DFFF00]/30 font-bold">
+                <h1 className="text-2xl font-extrabold text-[var(--systemPrimary)] tracking-tight">{profile.displayName}</h1>
+                <span className="text-xs font-mono text-[var(--keyColor)] bg-[var(--keyColor)]/10 px-2.5 py-0.5 rounded-full border border-[var(--keyColor)]/30 font-bold">
                   @{profile.username}
                 </span>
               </div>
-              <p className="text-xs text-[#A1A1A6] max-w-md">{profile.bio}</p>
+              <p className="text-xs text-[var(--systemSecondary)] max-w-md">{profile.bio}</p>
             </div>
 
             {/* Actions */}
@@ -127,10 +127,10 @@ export default function UserProfilePage() {
                 onClick={handleFollowToggle}
                 className={`px-5 py-2.5 rounded-full text-xs font-mono font-extrabold uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
                   isFollowing
-                    ? 'bg-white/10 text-white border border-white/20'
+                    ? 'bg-white/10 text-[var(--systemPrimary)] border border-white/20'
                     : isPending
                     ? 'bg-[#00D9FF]/20 text-[#00D9FF] border border-[#00D9FF]/40'
-                    : 'bg-[#DFFF00] text-black shadow-[0_0_20px_rgba(223,255,0,0.25)] hover:scale-105'
+                    : 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] shadow-lg hover:scale-105'
                 }`}
               >
                 {isFollowing ? (
@@ -150,7 +150,7 @@ export default function UserProfilePage() {
 
               <button
                 onClick={handleReportUser}
-                className="p-2.5 rounded-full bg-white/5 border border-white/10 text-white/60 hover:text-red-400 hover:bg-white/10 transition-colors"
+                className="p-2.5 rounded-full bg-[var(--systemQuinary)] border border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-red-400 hover:bg-white/10 transition-colors"
                 title="Report Profile"
               >
                 <ShieldAlert className="h-4 w-4" />
@@ -159,28 +159,28 @@ export default function UserProfilePage() {
           </div>
 
           {/* Stats Bar */}
-          <div className="grid grid-cols-3 gap-2 pt-4 border-t border-white/10 text-center font-mono text-xs relative z-10">
+          <div className="grid grid-cols-3 gap-2 pt-4 border-t border-[var(--border-subtle)] text-center font-mono text-xs relative z-10">
             <div>
-              <span className="block text-base font-black text-white">{profile.followersCount}</span>
-              <span className="text-[10px] text-[#A1A1A6] uppercase">Followers</span>
+              <span className="block text-base font-black text-[var(--systemPrimary)]">{profile.followersCount}</span>
+              <span className="text-[10px] text-[var(--systemSecondary)] uppercase">Followers</span>
             </div>
             <div>
-              <span className="block text-base font-black text-white">{profile.followingCount}</span>
-              <span className="text-[10px] text-[#A1A1A6] uppercase">Following</span>
+              <span className="block text-base font-black text-[var(--systemPrimary)]">{profile.followingCount}</span>
+              <span className="text-[10px] text-[var(--systemSecondary)] uppercase">Following</span>
             </div>
             <div>
-              <span className="block text-base font-black text-white">3</span>
-              <span className="text-[10px] text-[#A1A1A6] uppercase">Public Playlists</span>
+              <span className="block text-base font-black text-[var(--systemPrimary)]">3</span>
+              <span className="text-[10px] text-[var(--systemSecondary)] uppercase">Public Playlists</span>
             </div>
           </div>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+        <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3">
           <button
             onClick={() => setActiveTab('playlists')}
             className={`px-4 py-2 rounded-full text-xs font-mono font-bold transition-all cursor-pointer ${
-              activeTab === 'playlists' ? 'bg-[#00D9FF] text-black' : 'text-white/60 hover:text-white'
+              activeTab === 'playlists' ? 'bg-[#00D9FF] text-black' : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
             }`}
           >
             Public Playlists
@@ -188,7 +188,7 @@ export default function UserProfilePage() {
           <button
             onClick={() => setActiveTab('artists')}
             className={`px-4 py-2 rounded-full text-xs font-mono font-bold transition-all cursor-pointer ${
-              activeTab === 'artists' ? 'bg-[#00D9FF] text-black' : 'text-white/60 hover:text-white'
+              activeTab === 'artists' ? 'bg-[#00D9FF] text-black' : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
             }`}
           >
             Favorite Artists
@@ -198,13 +198,13 @@ export default function UserProfilePage() {
         {/* Tab Content */}
         {activeTab === 'playlists' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-[#DFFF00] to-[#00D9FF] flex items-center justify-center text-black font-extrabold">
+            <div className="p-4 rounded-2xl bg-[var(--systemQuinary)] border border-[var(--border-subtle)] flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-[var(--keyColor)] to-[#00D9FF] flex items-center justify-center text-black font-extrabold">
                 <ListMusic className="h-6 w-6" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-white">Late Night Bengali Vibe</h4>
-                <p className="text-xs text-[#A1A1A6]">Playlist • 14 tracks</p>
+                <h4 className="text-sm font-bold text-[var(--systemPrimary)]">Late Night Bengali Vibe</h4>
+                <p className="text-xs text-[var(--systemSecondary)]">Playlist • 14 tracks</p>
               </div>
             </div>
           </div>
@@ -213,7 +213,7 @@ export default function UserProfilePage() {
         {activeTab === 'artists' && (
           <div className="flex flex-wrap gap-2">
             {profile.favoriteArtists.map((art) => (
-              <span key={art} className="px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono font-bold text-white">
+              <span key={art} className="px-3 py-1.5 rounded-full bg-[var(--systemQuinary)] border border-[var(--border-subtle)] text-xs font-mono font-bold text-[var(--systemPrimary)]">
                 {art}
               </span>
             ))}

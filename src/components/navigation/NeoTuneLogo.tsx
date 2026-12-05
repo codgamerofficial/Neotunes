@@ -76,9 +76,9 @@ export function NeoTunesMark({
     >
       <defs>
         <linearGradient id={gradId} x1="64" y1="448" x2="448" y2="64" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#DFFF00" />
-          <stop offset="60%" stopColor="#00E5FF" />
-          <stop offset="100%" stopColor="#FFFFFF" />
+          <stop offset="0%" stopColor="#FA233B" />
+          <stop offset="55%" stopColor="#FF5A78" />
+          <stop offset="100%" stopColor="#FFB8C6" />
         </linearGradient>
       </defs>
       <path
@@ -110,18 +110,21 @@ export function NeoTunesWordmark({
   }[typeof size === 'string' ? size : 'md'] || 'text-lg font-black tracking-tight';
 
   const neoTextColor =
-    theme === 'monochrome-black' || theme === 'light' ? 'text-[#050608]' : 'text-white';
+    theme === 'monochrome-black'
+      ? 'text-[#050608]'
+      : theme === 'monochrome-white'
+        ? 'text-white'
+        : 'text-[var(--systemPrimary)]';
 
   return (
     <div className={`flex flex-col justify-center leading-none select-none ${className}`}>
       <div className={`flex items-center font-sans ${fontClasses}`}>
         <span className={neoTextColor}>Neo</span>
-        <span className="text-[#DFFF00]">Tunes</span>
-        <span className="ml-1 w-1.5 h-1.5 rounded-full bg-[#DFFF00]" />
+        <span style={{ color: 'var(--keyColor)' }}>Tunes</span>
       </div>
       {showTagline && (
-        <span className="text-[9px] font-semibold text-[#9AA1AD] tracking-wide mt-1">
-          Music Intelligence
+        <span className="text-[9px] font-semibold text-[var(--systemSecondary)] tracking-wide mt-1">
+          Lossless Music
         </span>
       )}
     </div>
@@ -160,10 +163,10 @@ export default function NeoTuneLogo({
   );
 
   const baseClasses = isMarkOnly
-    ? `inline-flex items-center justify-center cursor-pointer select-none transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00] rounded-xl ${className}`
+    ? `inline-flex items-center justify-center cursor-pointer select-none transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)] rounded-xl ${className}`
     : variant === 'wordmark'
-    ? `inline-flex items-center cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00] rounded-xl ${className}`
-    : `inline-flex items-center cursor-pointer select-none group transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00] rounded-xl ${className}`;
+    ? `inline-flex items-center cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)] rounded-xl ${className}`
+    : `inline-flex items-center cursor-pointer select-none group transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)] rounded-xl ${className}`;
 
   if (href) {
     return (

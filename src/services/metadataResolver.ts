@@ -1,5 +1,5 @@
 // Master resolution function
-import { sql } from '@/lib/db';
+import { sql, isDbAvailable, markDbUnavailable } from '@/lib/db';
 import { getSpotifyAccessToken } from '@/services/spotify';
 
 export interface UnifiedTrack {
@@ -265,62 +265,68 @@ async function ensureMetadataCacheTable() {
 // Master resolution function
 export async function resolveTrack(spotifyId: string, title?: string, artist?: string): Promise<UnifiedTrack> {
   // 1. Check metadata_cache table in Supabase (valid for 30 days)
-  try {
-    let cached: any[] = [];
+  if (isDbAvailable()) {
     try {
-      cached = await sql`
-        SELECT * FROM public.metadata_cache 
-        WHERE spotify_id = ${spotifyId} 
-          AND last_updated > NOW() - INTERVAL '30 days'
-        LIMIT 1
-      `;
-    } catch (err: any) {
-      if (err?.code === '42P01') {
-        await ensureMetadataCacheTable();
+      let cached: any[] = [];
+      try {
+        cached = await sql`
+          SELECT * FROM public.metadata_cache 
+          WHERE spotify_id = ${spotifyId} 
+            AND last_updated > NOW() - INTERVAL '30 days'
+          LIMIT 1
+        `;
+      } catch (err: any) {
+        if (err?.code === '42P01') {
+          await ensureMetadataCacheTable();
+        } else {
+          markDbUnavailable(err);
+        }
       }
-    }
-    
-    if (cached.length > 0) {
-      const row = cached[0];
-      // Fetch tracks metadata from the database
-      const dbTrack = await sql`
-        SELECT 
-          t.title, t.duration_ms, t.popularity,
-          a.id as artist_id, a.name as artist_name,
-          al.id as album_id, al.name as album_name
-        FROM public.tracks t
-        JOIN public.artists a ON t.artist_id = a.id
-        JOIN public.albums al ON t.album_id = al.id
-        WHERE t.id = ${spotifyId}
-        LIMIT 1
-      `;
+      
+      if (cached.length > 0 && isDbAvailable()) {
+        const row = cached[0];
+        // Fetch tracks metadata from the database
+        const dbTrack = await sql`
+          SELECT 
+            t.title, t.duration_ms, t.popularity,
+            a.id as artist_id, a.name as artist_name,
+            al.id as album_id, al.name as album_name
+          FROM public.tracks t
+          JOIN public.artists a ON t.artist_id = a.id
+          JOIN public.albums al ON t.album_id = al.id
+          WHERE t.id = ${spotifyId}
+          LIMIT 1
+        `;
 
-      if (dbTrack.length > 0) {
-        const track = dbTrack[0];
-        return {
-          id: spotifyId,
-          title: track.title,
-          artist: { id: track.artist_id, name: track.artist_name },
-          album: { id: track.album_id, name: track.album_name, coverUrl: row.album_art, releaseDate: row.release_date },
-          artistImage: row.artist_image,
-          durationMs: row.duration,
-          explicit: false,
-          genres: row.genres || [],
-          popularity: track.popularity || 0,
-          sourceType: 'youtube',
-          sourceId: row.youtube_video_id,
-        };
+        if (dbTrack.length > 0) {
+          const track = dbTrack[0];
+          return {
+            id: spotifyId,
+            title: track.title,
+            artist: { id: track.artist_id, name: track.artist_name },
+            album: { id: track.album_id, name: track.album_name, coverUrl: row.album_art, releaseDate: row.release_date },
+            artistImage: row.artist_image,
+            durationMs: row.duration,
+            explicit: false,
+            genres: row.genres || [],
+            popularity: track.popularity || 0,
+            sourceType: 'youtube',
+            sourceId: row.youtube_video_id,
+          };
+        }
+      }
+    } catch (err) {
+      if (!markDbUnavailable(err)) {
+        console.warn('Database cache check failed, running full resolution:', err);
       }
     }
-  } catch (err) {
-    console.warn('Database cache check failed, running full resolution:', err);
   }
 
   // Determine search terms if we need to fall back
   let searchTitle = title;
   let searchArtist = artist;
 
-  if (!searchTitle || !searchArtist) {
+  if ((!searchTitle || !searchArtist) && isDbAvailable()) {
     try {
       const dbTrack = await sql`
         SELECT t.title, a.name as artist_name
@@ -334,7 +340,9 @@ export async function resolveTrack(spotifyId: string, title?: string, artist?: s
         searchArtist = dbTrack[0].artist_name;
       }
     } catch (dbErr) {
-      console.warn('DB lookup for search metadata failed:', dbErr);
+      if (!markDbUnavailable(dbErr)) {
+        console.warn('DB lookup for search metadata failed:', dbErr);
+      }
     }
   }
 
@@ -435,87 +443,89 @@ export async function resolveTrack(spotifyId: string, title?: string, artist?: s
 
   // 3. YouTube Playback Resolution
   const apiKey = process.env.YOUTUBE_API_KEY;
-  if (!apiKey) {
-    throw new Error('YOUTUBE_API_KEY is not configured.');
-  }
-
   const cleanArtist = artistName.replace(/&|feat\.|ft\./gi, ' ').replace(/\s+/g, ' ').trim();
   const cleanSongTitle = trackTitle.split('(')[0].split('-')[0].trim();
   const query = `${cleanSongTitle} ${cleanArtist}`;
-  const ytSearchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(
-    query
-  )}&type=video&key=${apiKey}&maxResults=4`;
 
   let videoId = '';
   let finalYtChannel = 'Unknown';
   let verified = false;
 
-  try {
-    let ytResponse = await fetch(ytSearchUrl);
-    if (!ytResponse.ok) {
-      const fallbackYtUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(
-        `${cleanSongTitle} audio`
-      )}&type=video&key=${apiKey}&maxResults=4`;
-      ytResponse = await fetch(fallbackYtUrl);
-    }
+  if (apiKey) {
+    const ytSearchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(
+      query
+    )}&type=video&key=${apiKey}&maxResults=4`;
 
-    const searchData = await ytResponse.json();
-    const videoItems = searchData.items || [];
-    const videoIds = videoItems.map((item: any) => item.id?.videoId).filter(Boolean);
+    try {
+      let ytResponse = await fetch(ytSearchUrl);
+      if (!ytResponse.ok) {
+        const fallbackYtUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(
+          `${cleanSongTitle} audio`
+        )}&type=video&key=${apiKey}&maxResults=4`;
+        ytResponse = await fetch(fallbackYtUrl);
+      }
 
-    if (videoIds.length > 0) {
-      // Batch fetch durations and details
-      const detailsRes = await fetch(
-        `https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics,snippet&id=${videoIds.join(
-          ','
-        )}&key=${apiKey}`
-      );
-      
-      if (detailsRes.ok) {
-        const detailsData = await detailsRes.json();
-        let bestConfidence = -1;
-        let bestVideoId = '';
-        let bestChannel = '';
+      const searchData = await ytResponse.json();
+      const videoItems = searchData.items || [];
+      const videoIds = videoItems.map((item: any) => item.id?.videoId).filter(Boolean);
 
-        for (const item of detailsData.items || []) {
-          const ytVideo = {
-            title: item.snippet?.title || '',
-            channelTitle: item.snippet?.channelTitle || '',
-            durationMs: parseYouTubeDuration(item.contentDetails?.duration || ''),
-          };
+      if (videoIds.length > 0) {
+        // Batch fetch durations and details
+        const detailsRes = await fetch(
+          `https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics,snippet&id=${videoIds.join(
+            ','
+          )}&key=${apiKey}`
+        );
+        
+        if (detailsRes.ok) {
+          const detailsData = await detailsRes.json();
+          let bestConfidence = -1;
+          let bestVideoId = '';
+          let bestChannel = '';
 
-          const confidence = calculateYoutubeConfidence(
-            { title: trackTitle, artist: artistName, durationMs: durationMs },
-            ytVideo
-          );
+          for (const item of detailsData.items || []) {
+            const ytVideo = {
+              title: item.snippet?.title || '',
+              channelTitle: item.snippet?.channelTitle || '',
+              durationMs: parseYouTubeDuration(item.contentDetails?.duration || ''),
+            };
 
-          if (confidence > bestConfidence) {
-            bestConfidence = confidence;
-            bestVideoId = item.id;
-            bestChannel = item.snippet?.channelTitle;
+            const confidence = calculateYoutubeConfidence(
+              { title: trackTitle, artist: artistName, durationMs: durationMs },
+              ytVideo
+            );
+
+            if (confidence > bestConfidence) {
+              bestConfidence = confidence;
+              bestVideoId = item.id;
+              bestChannel = item.snippet?.channelTitle;
+            }
+          }
+
+          // High confidence match >95%
+          if (bestConfidence >= 95) {
+            videoId = bestVideoId;
+            finalYtChannel = bestChannel;
+            verified = true;
+          } else {
+            videoId = bestVideoId || videoIds[0];
+            finalYtChannel = bestChannel || videoItems[0]?.snippet?.channelTitle || '';
           }
         }
-
-        // High confidence match >95%
-        if (bestConfidence >= 95) {
-          videoId = bestVideoId;
-          finalYtChannel = bestChannel;
-          verified = true;
-        } else {
-          videoId = bestVideoId || videoIds[0];
-          finalYtChannel = bestChannel || videoItems[0]?.snippet?.channelTitle || '';
-        }
       }
+    } catch (err) {
+      console.warn('YouTube Data API search failed:', err);
     }
-  } catch (err) {
-    console.warn('YouTube Data API search failed:', err);
   }
 
   // Keyless Fallback 1: Piped Public API
   if (!videoId) {
     try {
       const searchStr = `${artistName} ${trackTitle}`;
-      const pipedRes = await fetch(`https://pipedapi.kavin.rocks/search?q=${encodeURIComponent(searchStr)}&filter=music_videos`);
+      const pipedRes = await fetch(
+        `https://pipedapi.kavin.rocks/search?q=${encodeURIComponent(searchStr)}&filter=music_videos`,
+        { signal: AbortSignal.timeout(2500) }
+      );
       if (pipedRes.ok) {
         const pipedData = await pipedRes.json();
         const items = pipedData.items || [];
@@ -528,29 +538,12 @@ export async function resolveTrack(spotifyId: string, title?: string, artist?: s
           }
         }
       }
-    } catch (pipedErr) {
-      console.warn('Piped API fallback resolution failed:', pipedErr);
+    } catch {
+      // Quietly continue to direct HTML lookup
     }
   }
 
-  // Keyless Fallback 2: Invidious Public API
-  if (!videoId) {
-    try {
-      const searchStr = `${artistName} ${trackTitle}`;
-      const invRes = await fetch(`https://invidious.privacydev.net/api/v1/search?q=${encodeURIComponent(searchStr)}&type=video`);
-      if (invRes.ok) {
-        const invData = await invRes.json();
-        if (Array.isArray(invData) && invData[0]?.videoId) {
-          videoId = invData[0].videoId;
-          finalYtChannel = invData[0].author || 'YouTube';
-        }
-      }
-    } catch (invErr) {
-      console.warn('Invidious API fallback failed:', invErr);
-    }
-  }
-
-  // Keyless Fallback 3: Direct YouTube Web Scraper
+  // Keyless Fallback 2: Direct YouTube Web Search HTML (zero third-party proxy dependency)
   if (!videoId) {
     try {
       const searchStr = `${artistName} ${trackTitle} audio`;
@@ -560,6 +553,7 @@ export async function resolveTrack(spotifyId: string, title?: string, artist?: s
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
           'Accept-Language': 'en-US,en;q=0.9',
         },
+        signal: AbortSignal.timeout(3500),
       });
       if (scrapeRes.ok) {
         const html = await scrapeRes.text();
@@ -585,59 +579,45 @@ export async function resolveTrack(spotifyId: string, title?: string, artist?: s
   }
 
   // 4. Save/Update cache in Supabase
-  try {
-    // Save Artist
-    await sql`
-      INSERT INTO public.artists (id, name, genres, popularity, images)
-      VALUES (${artistId}, ${artistName}, ${genres}, ${popularity}, ${JSON.stringify([{ url: artistImage }])})
-      ON CONFLICT (id) DO UPDATE SET 
-        genres = EXCLUDED.genres,
-        popularity = EXCLUDED.popularity,
-        images = EXCLUDED.images
-    `;
-
-    // Save Album
-    await sql`
-      INSERT INTO public.albums (id, name, artist_id, images, release_date)
-      VALUES (${albumId}, ${albumName}, ${artistId}, ${JSON.stringify([{ url: albumArt }])}, ${albumReleaseDate})
-      ON CONFLICT (id) DO UPDATE SET 
-        images = EXCLUDED.images,
-        release_date = EXCLUDED.release_date
-    `;
-
-    // Save Track
-    await sql`
-      INSERT INTO public.tracks (id, title, artist_id, album_id, duration_ms, popularity, preview_url)
-      VALUES (${spotifyId}, ${trackTitle}, ${artistId}, ${albumId}, ${durationMs}, ${popularity}, ${previewUrl})
-      ON CONFLICT (id) DO UPDATE SET 
-        popularity = EXCLUDED.popularity
-    `;
-
-    // Save Track Source
-    await sql`
-      INSERT INTO public.track_sources (track_id, source_type, source_id)
-      VALUES (${spotifyId}, 'youtube', ${videoId})
-      ON CONFLICT (track_id, source_type) DO UPDATE SET 
-        source_id = EXCLUDED.source_id
-    `;
-
-    // Save Metadata Cache (valid for 30 days)
+  if (isDbAvailable()) {
     try {
+      // Save Artist
       await sql`
-        INSERT INTO public.metadata_cache (spotify_id, youtube_video_id, album_art, artist_image, duration, release_date, genres, last_updated)
-        VALUES (${spotifyId}, ${videoId}, ${albumArt}, ${artistImage}, ${durationMs}, ${albumReleaseDate}, ${genres}, NOW())
-        ON CONFLICT (spotify_id) DO UPDATE SET
-          youtube_video_id = EXCLUDED.youtube_video_id,
-          album_art = EXCLUDED.album_art,
-          artist_image = EXCLUDED.artist_image,
-          duration = EXCLUDED.duration,
-          release_date = EXCLUDED.release_date,
+        INSERT INTO public.artists (id, name, genres, popularity, images)
+        VALUES (${artistId}, ${artistName}, ${genres}, ${popularity}, ${JSON.stringify([{ url: artistImage }])})
+        ON CONFLICT (id) DO UPDATE SET 
           genres = EXCLUDED.genres,
-          last_updated = NOW()
+          popularity = EXCLUDED.popularity,
+          images = EXCLUDED.images
       `;
-    } catch (cacheErr: any) {
-      if (cacheErr?.code === '42P01') {
-        await ensureMetadataCacheTable();
+
+      // Save Album
+      await sql`
+        INSERT INTO public.albums (id, name, artist_id, images, release_date)
+        VALUES (${albumId}, ${albumName}, ${artistId}, ${JSON.stringify([{ url: albumArt }])}, ${albumReleaseDate})
+        ON CONFLICT (id) DO UPDATE SET 
+          images = EXCLUDED.images,
+          release_date = EXCLUDED.release_date
+      `;
+
+      // Save Track
+      await sql`
+        INSERT INTO public.tracks (id, title, artist_id, album_id, duration_ms, popularity, preview_url)
+        VALUES (${spotifyId}, ${trackTitle}, ${artistId}, ${albumId}, ${durationMs}, ${popularity}, ${previewUrl})
+        ON CONFLICT (id) DO UPDATE SET 
+          popularity = EXCLUDED.popularity
+      `;
+
+      // Save Track Source
+      await sql`
+        INSERT INTO public.track_sources (track_id, source_type, source_id)
+        VALUES (${spotifyId}, 'youtube', ${videoId})
+        ON CONFLICT (track_id, source_type) DO UPDATE SET 
+          source_id = EXCLUDED.source_id
+      `;
+
+      // Save Metadata Cache (valid for 30 days)
+      try {
         await sql`
           INSERT INTO public.metadata_cache (spotify_id, youtube_video_id, album_art, artist_image, duration, release_date, genres, last_updated)
           VALUES (${spotifyId}, ${videoId}, ${albumArt}, ${artistImage}, ${durationMs}, ${albumReleaseDate}, ${genres}, NOW())
@@ -649,11 +629,31 @@ export async function resolveTrack(spotifyId: string, title?: string, artist?: s
             release_date = EXCLUDED.release_date,
             genres = EXCLUDED.genres,
             last_updated = NOW()
-        `.catch(() => {});
+        `;
+      } catch (cacheErr: any) {
+        if (cacheErr?.code === '42P01') {
+          await ensureMetadataCacheTable();
+          await sql`
+            INSERT INTO public.metadata_cache (spotify_id, youtube_video_id, album_art, artist_image, duration, release_date, genres, last_updated)
+            VALUES (${spotifyId}, ${videoId}, ${albumArt}, ${artistImage}, ${durationMs}, ${albumReleaseDate}, ${genres}, NOW())
+            ON CONFLICT (spotify_id) DO UPDATE SET
+              youtube_video_id = EXCLUDED.youtube_video_id,
+              album_art = EXCLUDED.album_art,
+              artist_image = EXCLUDED.artist_image,
+              duration = EXCLUDED.duration,
+              release_date = EXCLUDED.release_date,
+              genres = EXCLUDED.genres,
+              last_updated = NOW()
+          `.catch(() => {});
+        } else {
+          markDbUnavailable(cacheErr);
+        }
+      }
+    } catch (err) {
+      if (!markDbUnavailable(err)) {
+        console.error('Failed to update cache in Supabase:', err);
       }
     }
-  } catch (err) {
-    console.error('Failed to update cache in Supabase:', err);
   }
 
   return {

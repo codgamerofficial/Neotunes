@@ -9,7 +9,7 @@ export default function PlayerPage() {
     <FeatureErrorBoundary featureName="Now Playing">
       <Suspense
         fallback={
-          <div className="w-full h-[100dvh] flex items-center justify-center bg-[#050608] text-white/50 text-xs font-semibold animate-pulse">
+          <div className="w-full h-[100dvh] flex items-center justify-center bg-black/70 text-white/50 text-xs font-semibold animate-pulse">
             Loading Immersive Player...
           </div>
         }

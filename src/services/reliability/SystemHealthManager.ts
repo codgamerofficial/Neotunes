@@ -2,6 +2,8 @@
 
 import { SubsystemName, SubsystemState, SystemHealthReport } from '@/types/reliability';
 import { usePlaybackStore } from '@/store/playback-store';
+import { useAddonsStore } from '@/store/addons-store';
+import { neoAudioGraph } from '@/services/neocore/audioGraph';
 
 const START_TIME = Date.now();
 
@@ -31,17 +33,36 @@ export class SystemHealthManager {
   }
 
   /**
-   * Generates a complete system health report (Section 3 & 94)
+   * Generates a real telemetry-derived system health report from browser APIs & active stores.
    */
   public static getHealthReport(): SystemHealthReport {
     const store = usePlaybackStore.getState();
-    if (!store) {
-      SystemHealthManager.setStatus('PLAYER', 'DEGRADED');
-    } else {
-      SystemHealthManager.setStatus('PLAYER', 'HEALTHY');
-    }
+    const addons = useAddonsStore.getState().addons;
 
-    const subsystemsObj: any = {};
+    const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    SystemHealthManager.setStatus('NETWORK', online ? 'HEALTHY' : 'OFFLINE');
+    SystemHealthManager.setStatus('PLAYER', store ? 'HEALTHY' : 'DEGRADED');
+
+    const hasStorage = typeof indexedDB !== 'undefined' && typeof localStorage !== 'undefined';
+    SystemHealthManager.setStatus('STORAGE', hasStorage ? 'HEALTHY' : 'DEGRADED');
+    SystemHealthManager.setStatus('DOWNLOADS', hasStorage ? 'HEALTHY' : 'DEGRADED');
+
+    const hasAudioCtx =
+      typeof window !== 'undefined' &&
+      Boolean((window as any).AudioContext || (window as any).webkitAudioContext);
+    SystemHealthManager.setStatus(
+      'AUDIO',
+      !hasAudioCtx
+        ? 'DEGRADED'
+        : neoAudioGraph.isCorsFallback()
+          ? 'DEGRADED'
+          : 'HEALTHY'
+    );
+
+    const erroredAddon = addons.some((a) => a.enabled && a.status === 'error');
+    SystemHealthManager.setStatus('REALTIME', erroredAddon ? 'DEGRADED' : 'HEALTHY');
+
+    const subsystemsObj: Record<string, SubsystemState> = {};
     let hasError = false;
     let hasDegraded = false;
 
@@ -57,7 +78,7 @@ export class SystemHealthManager {
 
     return {
       overallStatus,
-      subsystems: subsystemsObj,
+      subsystems: subsystemsObj as SystemHealthReport['subsystems'],
       uptimeSeconds: Math.floor((Date.now() - START_TIME) / 1000),
       lastAuditTimestamp: Date.now(),
     };

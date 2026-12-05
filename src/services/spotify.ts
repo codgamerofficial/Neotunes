@@ -17,7 +17,23 @@ export function validateSpotifyCredentials(clientId: string | undefined, clientS
   return true;
 }
 
-export async function getSpotifyAccessToken(): Promise<string> {
+const gSpotify = globalThis as unknown as {
+  __neoSpotifyBlockedUntil?: number;
+  __neoSpotifyTokenPromise?: Promise<string> | null;
+};
+
+export function isSpotifyApiAvailable(): boolean {
+  return Date.now() >= (gSpotify.__neoSpotifyBlockedUntil || 0);
+}
+
+export function markSpotifyApiBlocked(minutes = 15): void {
+  gSpotify.__neoSpotifyBlockedUntil = Date.now() + minutes * 60_000;
+}
+
+async function fetchSpotifyTokenInternal(): Promise<string> {
+  if (!isSpotifyApiAvailable()) {
+    throw new Error('Spotify API temporarily unavailable (circuit open).');
+  }
   const cacheKey = 'spotify_access_token';
   
   if (redis) {
@@ -40,8 +56,8 @@ export async function getSpotifyAccessToken(): Promise<string> {
 
   let response: Response | null = null;
   let attempt = 0;
-  const maxAttempts = 3;
-  let backoffDelay = 1000;
+  const maxAttempts = 2;
+  let backoffDelay = 400;
 
   while (attempt < maxAttempts) {
     try {
@@ -53,9 +69,15 @@ export async function getSpotifyAccessToken(): Promise<string> {
         },
         body: 'grant_type=client_credentials',
         cache: 'no-store',
+        signal: AbortSignal.timeout(3500),
       });
 
       if (response.ok) {
+        break;
+      }
+
+      if (response.status === 401 || response.status === 403) {
+        markSpotifyApiBlocked(15);
         break;
       }
       
@@ -63,17 +85,19 @@ export async function getSpotifyAccessToken(): Promise<string> {
       console.warn(`Spotify token attempt ${attempt + 1} returned status ${response.status}: ${errText}`);
     } catch (err: any) {
       console.warn(`Spotify token attempt ${attempt + 1} threw error: ${err.message}`);
+      markSpotifyApiBlocked(3);
+      break;
     }
 
     attempt++;
     if (attempt < maxAttempts) {
-      console.log(`Retrying Spotify token fetch in ${backoffDelay}ms...`);
       await new Promise((resolve) => setTimeout(resolve, backoffDelay));
       backoffDelay *= 2;
     }
   }
 
   if (!response || !response.ok) {
+    if (!response) markSpotifyApiBlocked(3);
     const errText = response ? await response.text() : 'Connection timeout or network failure';
     const status = response ? response.status : 500;
     throw new Error(`Failed to fetch Spotify token: ${status} - ${errText}`);
@@ -93,4 +117,16 @@ export async function getSpotifyAccessToken(): Promise<string> {
   }
 
   return token;
+}
+
+export async function getSpotifyAccessToken(): Promise<string> {
+  if (!isSpotifyApiAvailable()) {
+    throw new Error('Spotify API temporarily unavailable (circuit open).');
+  }
+  if (!gSpotify.__neoSpotifyTokenPromise) {
+    gSpotify.__neoSpotifyTokenPromise = fetchSpotifyTokenInternal().finally(() => {
+      gSpotify.__neoSpotifyTokenPromise = null;
+    });
+  }
+  return gSpotify.__neoSpotifyTokenPromise;
 }

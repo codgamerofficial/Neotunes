@@ -120,7 +120,7 @@ export default function PlayerOptionsSheet({ isOpen, onClose, track: customTrack
               <h2 className="text-sm sm:text-base font-bold text-white truncate">
                 {activeTrack.title}
               </h2>
-              <p className="text-xs text-[#9AA1AD] truncate font-medium">
+              <p className="text-xs text-[var(--systemSecondary)] truncate font-medium">
                 {artistName} · {formatTime(activeTrack.duration)}
               </p>
             </div>
@@ -135,17 +135,17 @@ export default function PlayerOptionsSheet({ isOpen, onClose, track: customTrack
               }}
               className={`p-2.5 rounded-full border transition-all cursor-pointer ${
                 isLiked 
-                  ? 'bg-[#DFFF00]/15 border-[#DFFF00]/50 text-[#DFFF00]' 
-                  : 'bg-white/5 border-white/10 text-[#9AA1AD] hover:text-white'
+                  ? 'bg-[var(--keyColor)]/15 border-[var(--keyColor)]/50 text-[var(--keyColor)]' 
+                  : 'bg-white/5 border-white/10 text-[var(--systemSecondary)] hover:text-white'
               }`}
               aria-label="Like song"
             >
-              <Heart className={`w-4 h-4 ${isLiked ? 'fill-[#DFFF00]' : ''}`} />
+              <Heart className={`w-4 h-4 ${isLiked ? 'fill-[var(--keyColor)]' : ''}`} />
             </button>
 
             <button
               onClick={onClose}
-              className="p-2.5 rounded-full bg-white/5 border border-white/10 text-[#9AA1AD] hover:text-white transition-all cursor-pointer"
+              className="p-2.5 rounded-full bg-white/5 border border-white/10 text-[var(--systemSecondary)] hover:text-white transition-all cursor-pointer"
               aria-label="Close menu"
             >
               <X className="w-4 h-4" />
@@ -161,12 +161,12 @@ export default function PlayerOptionsSheet({ isOpen, onClose, track: customTrack
               showToast('Added as next track in queue');
               onClose();
             }}
-            className="p-3 rounded-2xl bg-[#171A21] border border-white/5 hover:border-white/20 hover:bg-[#1E222B] flex flex-col items-center justify-center gap-1.5 text-center transition-all cursor-pointer group shadow-sm"
+            className="p-3 rounded-2xl bg-[var(--surface-elevated)] border border-white/5 hover:border-white/20 hover:bg-[var(--systemQuaternary)] flex flex-col items-center justify-center gap-1.5 text-center transition-all cursor-pointer group shadow-sm"
           >
-            <div className="p-2 rounded-xl bg-white/5 group-hover:bg-[#DFFF00]/10 text-[#DFFF00] transition-colors">
+            <div className="p-2 rounded-xl bg-white/5 group-hover:bg-[var(--keyColor)]/10 text-[var(--keyColor)] transition-colors">
               <ListPlus className="w-4 h-4" />
             </div>
-            <span className="text-xs font-semibold text-[#F5F7FA]">Play next</span>
+            <span className="text-xs font-semibold text-[var(--systemPrimary)]">Play next</span>
           </button>
 
           <button
@@ -175,12 +175,12 @@ export default function PlayerOptionsSheet({ isOpen, onClose, track: customTrack
               showToast('Added to Queue');
               onClose();
             }}
-            className="p-3 rounded-2xl bg-[#171A21] border border-white/5 hover:border-white/20 hover:bg-[#1E222B] flex flex-col items-center justify-center gap-1.5 text-center transition-all cursor-pointer group shadow-sm"
+            className="p-3 rounded-2xl bg-[var(--surface-elevated)] border border-white/5 hover:border-white/20 hover:bg-[var(--systemQuaternary)] flex flex-col items-center justify-center gap-1.5 text-center transition-all cursor-pointer group shadow-sm"
           >
             <div className="p-2 rounded-xl bg-white/5 group-hover:bg-[#00E5FF]/10 text-[#00E5FF] transition-colors">
               <PlusSquare className="w-4 h-4" />
             </div>
-            <span className="text-xs font-semibold text-[#F5F7FA]">Add to queue</span>
+            <span className="text-xs font-semibold text-[var(--systemPrimary)]">Add to queue</span>
           </button>
 
           <button
@@ -200,18 +200,18 @@ export default function PlayerOptionsSheet({ isOpen, onClose, track: customTrack
                 onClose();
               }
             }}
-            className="p-3 rounded-2xl bg-[#171A21] border border-white/5 hover:border-white/20 hover:bg-[#1E222B] flex flex-col items-center justify-center gap-1.5 text-center transition-all cursor-pointer group shadow-sm"
+            className="p-3 rounded-2xl bg-[var(--surface-elevated)] border border-white/5 hover:border-white/20 hover:bg-[var(--systemQuaternary)] flex flex-col items-center justify-center gap-1.5 text-center transition-all cursor-pointer group shadow-sm"
           >
             <div className="p-2 rounded-xl bg-white/5 group-hover:bg-white/10 text-white transition-colors">
               <Share2 className="w-4 h-4" />
             </div>
-            <span className="text-xs font-semibold text-[#F5F7FA]">Share</span>
+            <span className="text-xs font-semibold text-[var(--systemPrimary)]">Share</span>
           </button>
         </div>
 
         {/* Volume Level Control */}
-        <div className="flex items-center gap-3 bg-[#11141A] p-3 rounded-2xl border border-white/5">
-          <Volume2 className="w-4 h-4 text-[#DFFF00] shrink-0" />
+        <div className="flex items-center gap-3 bg-[var(--surface-glass)] p-3 rounded-2xl border border-white/5">
+          <Volume2 className="w-4 h-4 text-[var(--keyColor)] shrink-0" />
           <input
             type="range"
             min="0"
@@ -219,9 +219,9 @@ export default function PlayerOptionsSheet({ isOpen, onClose, track: customTrack
             step="0.01"
             value={volume}
             onChange={(e) => setVolume(parseFloat(e.target.value))}
-            className="w-full h-1.5 bg-white/20 rounded-lg appearance-none cursor-pointer accent-[#DFFF00]"
+            className="w-full h-1.5 bg-white/20 rounded-lg appearance-none cursor-pointer accent-[var(--keyColor)]"
           />
-          <span className="text-xs font-mono font-bold text-[#9AA1AD] w-8 text-right">
+          <span className="text-xs font-mono font-bold text-[var(--systemSecondary)] w-8 text-right">
             {Math.round(volume * 100)}%
           </span>
         </div>
@@ -230,39 +230,39 @@ export default function PlayerOptionsSheet({ isOpen, onClose, track: customTrack
         <div className="space-y-0.5 pt-1 border-t border-white/[0.06]">
           <button
             onClick={() => setShowAddToPlaylistModal(true)}
-            className="w-full flex items-center gap-3.5 py-3 px-3 rounded-xl hover:bg-white/5 transition-all cursor-pointer text-left text-[#F5F7FA]"
+            className="w-full flex items-center gap-3.5 py-3 px-3 rounded-xl hover:bg-white/5 transition-all cursor-pointer text-left text-[var(--systemPrimary)]"
           >
-            <ListMusic className="w-4 h-4 text-[#DFFF00] shrink-0" />
+            <ListMusic className="w-4 h-4 text-[var(--keyColor)] shrink-0" />
             <span className="text-xs sm:text-sm font-semibold">Add to playlist</span>
           </button>
 
           <button
             onClick={handleGoToAlbum}
-            className="w-full flex items-center gap-3.5 py-3 px-3 rounded-xl hover:bg-white/5 transition-all cursor-pointer text-left text-[#F5F7FA]"
+            className="w-full flex items-center gap-3.5 py-3 px-3 rounded-xl hover:bg-white/5 transition-all cursor-pointer text-left text-[var(--systemPrimary)]"
           >
-            <Disc className="w-4 h-4 text-[#9AA1AD] shrink-0" />
+            <Disc className="w-4 h-4 text-[var(--systemSecondary)] shrink-0" />
             <span className="text-xs sm:text-sm font-semibold">Go to album</span>
           </button>
 
           <button
             onClick={handleGoToArtist}
-            className="w-full flex items-center gap-3.5 py-3 px-3 rounded-xl hover:bg-white/5 transition-all cursor-pointer text-left text-[#F5F7FA]"
+            className="w-full flex items-center gap-3.5 py-3 px-3 rounded-xl hover:bg-white/5 transition-all cursor-pointer text-left text-[var(--systemPrimary)]"
           >
-            <User className="w-4 h-4 text-[#9AA1AD] shrink-0" />
+            <User className="w-4 h-4 text-[var(--systemSecondary)] shrink-0" />
             <span className="text-xs sm:text-sm font-semibold">Go to artist</span>
           </button>
 
           <button
             onClick={() => setShowCreditsModal(true)}
-            className="w-full flex items-center gap-3.5 py-3 px-3 rounded-xl hover:bg-white/5 transition-all cursor-pointer text-left text-[#F5F7FA]"
+            className="w-full flex items-center gap-3.5 py-3 px-3 rounded-xl hover:bg-white/5 transition-all cursor-pointer text-left text-[var(--systemPrimary)]"
           >
-            <Users className="w-4 h-4 text-[#9AA1AD] shrink-0" />
+            <Users className="w-4 h-4 text-[var(--systemSecondary)] shrink-0" />
             <span className="text-xs sm:text-sm font-semibold">View song credits</span>
           </button>
 
           <button
             onClick={() => setShowEqModal(true)}
-            className="w-full flex items-center gap-3.5 py-3 px-3 rounded-xl hover:bg-white/5 transition-all cursor-pointer text-left text-[#F5F7FA]"
+            className="w-full flex items-center gap-3.5 py-3 px-3 rounded-xl hover:bg-white/5 transition-all cursor-pointer text-left text-[var(--systemPrimary)]"
           >
             <Sliders className="w-4 h-4 text-[#00E5FF] shrink-0" />
             <span className="text-xs sm:text-sm font-semibold">Studio Equalizer</span>
@@ -270,14 +270,14 @@ export default function PlayerOptionsSheet({ isOpen, onClose, track: customTrack
 
           <button
             onClick={() => setShowSleepTimerModal(true)}
-            className="w-full flex items-center justify-between py-3 px-3 rounded-xl hover:bg-white/5 transition-all cursor-pointer text-left text-[#F5F7FA]"
+            className="w-full flex items-center justify-between py-3 px-3 rounded-xl hover:bg-white/5 transition-all cursor-pointer text-left text-[var(--systemPrimary)]"
           >
             <div className="flex items-center gap-3.5">
-              <Moon className="w-4 h-4 text-[#9AA1AD] shrink-0" />
+              <Moon className="w-4 h-4 text-[var(--systemSecondary)] shrink-0" />
               <span className="text-xs sm:text-sm font-semibold">Sleep timer</span>
             </div>
             {sleepTimerMinutes && (
-              <span className="text-xs text-[#DFFF00] font-bold">{sleepTimerMinutes}m active</span>
+              <span className="text-xs text-[var(--keyColor)] font-bold">{sleepTimerMinutes}m active</span>
             )}
           </button>
 
@@ -298,7 +298,7 @@ export default function PlayerOptionsSheet({ isOpen, onClose, track: customTrack
       {/* Studio Equalizer Sub-modal */}
       {showEqModal && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-xl z-50 flex items-center justify-center p-4">
-          <div className="bg-[#11141A] border border-white/10 rounded-3xl p-6 w-full max-w-lg space-y-4">
+          <div className="bg-[var(--surface-glass)] border border-white/10 rounded-3xl p-6 w-full max-w-lg space-y-4">
             <div className="flex items-center justify-between border-b border-white/10 pb-4">
               <span className="text-base font-bold text-white">Studio Equalizer</span>
               <button 
@@ -316,7 +316,7 @@ export default function PlayerOptionsSheet({ isOpen, onClose, track: customTrack
       {/* Sleep Timer Sub-modal */}
       {showSleepTimerModal && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-xl z-50 flex items-center justify-center p-4">
-          <div className="bg-[#11141A] border border-white/10 rounded-3xl p-6 w-full max-w-sm space-y-4 text-center">
+          <div className="bg-[var(--surface-glass)] border border-white/10 rounded-3xl p-6 w-full max-w-sm space-y-4 text-center">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <span className="text-base font-bold text-white">Sleep Timer</span>
               <button 
@@ -335,7 +335,7 @@ export default function PlayerOptionsSheet({ isOpen, onClose, track: customTrack
                     setShowSleepTimerModal(false);
                     showToast(`Sleep timer set for ${m} minutes`);
                   }}
-                  className="py-2.5 px-4 rounded-xl bg-white/5 border border-white/10 hover:border-[#DFFF00] hover:bg-[#DFFF00]/10 text-white font-semibold text-sm transition-all cursor-pointer"
+                  className="py-2.5 px-4 rounded-xl bg-white/5 border border-white/10 hover:border-[var(--keyColor)] hover:bg-[var(--keyColor)]/10 text-white font-semibold text-sm transition-all cursor-pointer"
                 >
                   {m} minutes
                 </button>
@@ -358,7 +358,7 @@ export default function PlayerOptionsSheet({ isOpen, onClose, track: customTrack
       {/* Song Credits Sub-modal */}
       {showCreditsModal && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-xl z-50 flex items-center justify-center p-4">
-          <div className="bg-[#11141A] border border-white/10 rounded-3xl p-6 w-full max-w-md space-y-4 text-white">
+          <div className="bg-[var(--surface-glass)] border border-white/10 rounded-3xl p-6 w-full max-w-md space-y-4 text-white">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <span className="text-base font-bold">Song Credits</span>
               <button 
@@ -370,15 +370,15 @@ export default function PlayerOptionsSheet({ isOpen, onClose, track: customTrack
             </div>
             <div className="space-y-3 text-xs font-sans">
               <div>
-                <div className="text-[#DFFF00] font-bold uppercase tracking-wider text-[10px]">Artist</div>
+                <div className="text-[var(--keyColor)] font-bold uppercase tracking-wider text-[10px]">Artist</div>
                 <div className="text-sm font-bold pt-0.5">{artistName}</div>
               </div>
               <div>
-                <div className="text-[#9AA1AD] font-bold uppercase tracking-wider text-[10px]">Track Title</div>
+                <div className="text-[var(--systemSecondary)] font-bold uppercase tracking-wider text-[10px]">Track Title</div>
                 <div className="text-sm font-semibold pt-0.5">{activeTrack.title}</div>
               </div>
               <div>
-                <div className="text-[#9AA1AD] font-bold uppercase tracking-wider text-[10px]">Source & Platform</div>
+                <div className="text-[var(--systemSecondary)] font-bold uppercase tracking-wider text-[10px]">Source & Platform</div>
                 <div className="text-sm font-semibold pt-0.5">NeoTunes Music Engine</div>
               </div>
             </div>

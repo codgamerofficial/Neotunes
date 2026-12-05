@@ -46,7 +46,7 @@ export default function CampaignHubPage() {
 
   if (!state || !state.isActive) {
     return (
-      <div className="min-h-screen bg-[#050505] text-white flex flex-col items-center justify-center p-6 text-center space-y-4">
+      <div className="min-h-screen bg-[#050505] text-[var(--systemPrimary)] flex flex-col items-center justify-center p-6 text-center space-y-4">
         <Trophy className="h-16 w-16 text-neutral-600 animate-pulse" />
         <h1 className="text-xl font-bold">Campaign is currently expired.</h1>
         <p className="text-sm text-neutral-500 max-w-sm">The World Cup Final campaign has ended and is automatically disabled.</p>
@@ -78,11 +78,11 @@ export default function CampaignHubPage() {
 
       {/* Top Navigation */}
       <header className="max-w-6xl mx-auto px-6 py-6 flex items-center justify-between z-10 relative">
-        <Link href="/home" className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-neutral-450 hover:text-white transition-colors">
+        <Link href="/home" className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-neutral-450 hover:text-[var(--systemPrimary)] transition-colors">
           <ArrowLeft className="h-4.5 w-4.5" />
           <span>Back to Home</span>
         </Link>
-        <div className="flex items-center gap-1.5 bg-neutral-900/60 border border-white/[0.08] px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest text-cyan-400">
+        <div className="flex items-center gap-1.5 bg-neutral-900/60 border border-[var(--labelDivider)] px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest text-cyan-400">
           <Sparkles className="h-3.5 w-3.5 animate-spin [animation-duration:8s]" />
           <span>World Cup Campaign Center</span>
         </div>
@@ -94,7 +94,7 @@ export default function CampaignHubPage() {
         <div className="lg:col-span-8 space-y-8">
           
           {/* A. HERO MATCH HEADER CARD */}
-          <div className="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0c0c0c]/60 p-6 md:p-8 flex flex-col items-center text-center shadow-xl">
+          <div className="relative overflow-hidden rounded-3xl border border-[var(--labelDivider)] bg-[#0c0c0c]/60 p-6 md:p-8 flex flex-col items-center text-center shadow-xl">
             <span className="text-[10px] font-black text-cyan-400 tracking-[0.25em] uppercase mb-4">{state.hero.matchName}</span>
             
             {/* Visual Teams Grid */}
@@ -102,7 +102,7 @@ export default function CampaignHubPage() {
               {/* Argentina */}
               <div className="flex flex-col items-center space-y-2">
                 <span className="text-5xl md:text-6xl drop-shadow-lg">{state.hero.teams.argentina.flag}</span>
-                <span className="text-lg md:text-xl font-black text-white">{state.hero.teams.argentina.name}</span>
+                <span className="text-lg md:text-xl font-black text-[var(--systemPrimary)]">{state.hero.teams.argentina.name}</span>
                 <span className="text-[10px] text-neutral-400 font-bold uppercase tracking-wider">Lionel Messi (C)</span>
               </div>
 
@@ -112,7 +112,7 @@ export default function CampaignHubPage() {
                   <span className="text-xs font-black uppercase tracking-wider text-cyan-400 bg-cyan-400/10 px-3 py-1 rounded border border-cyan-500/20 animate-pulse">VS</span>
                 ) : (
                   <div className="flex flex-col items-center">
-                    <span className="text-4xl md:text-5xl font-black text-white tracking-tight drop-shadow-[0_0_15px_rgba(255,255,255,0.1)]">
+                    <span className="text-4xl md:text-5xl font-black text-[var(--systemPrimary)] tracking-tight drop-shadow-[0_0_15px_rgba(255,255,255,0.1)]">
                       {isLive ? '2 - 2' : '2(4) - 2(3)'}
                     </span>
                     <span className="text-[9px] font-black uppercase bg-cyan-500/10 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/20 mt-2">
@@ -125,7 +125,7 @@ export default function CampaignHubPage() {
               {/* Spain */}
               <div className="flex flex-col items-center space-y-2">
                 <span className="text-5xl md:text-6xl drop-shadow-lg">{state.hero.teams.spain.flag}</span>
-                <span className="text-lg md:text-xl font-black text-white">{state.hero.teams.spain.name}</span>
+                <span className="text-lg md:text-xl font-black text-[var(--systemPrimary)]">{state.hero.teams.spain.name}</span>
                 <span className="text-[10px] text-neutral-405 font-bold uppercase tracking-wider">Alvaro Morata (C)</span>
               </div>
             </div>
@@ -137,7 +137,7 @@ export default function CampaignHubPage() {
           </div>
 
           {/* B. TABBED SUBVIEW SELECTOR */}
-          <div className="flex border-b border-white/[0.04]">
+          <div className="flex border-b border-[var(--labelDivider)]">
             {[
               { id: 'match', label: 'Match Center' },
               { id: 'stats', label: 'Incidents & Stats' },
@@ -147,7 +147,7 @@ export default function CampaignHubPage() {
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
                 className={`relative px-6 py-4 text-xs font-black uppercase tracking-wider transition-colors ${
-                  activeTab === tab.id ? 'text-cyan-400' : 'text-neutral-400 hover:text-white'
+                  activeTab === tab.id ? 'text-cyan-400' : 'text-neutral-400 hover:text-[var(--systemPrimary)]'
                 }`}
               >
                 {activeTab === tab.id && (
@@ -170,7 +170,7 @@ export default function CampaignHubPage() {
                 
                 {/* Countdown Card (Only before kickoff) */}
                 {isCountdown && (
-                  <div className="rounded-2xl border border-white/[0.06] bg-[#0c0c0c]/40 p-6 flex flex-col items-center space-y-4">
+                  <div className="rounded-2xl border border-[var(--labelDivider)] bg-[#0c0c0c]/40 p-6 flex flex-col items-center space-y-4">
                     <h3 className="text-xs font-black uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
                       <Clock className="h-4 w-4" />
                       <span>Kickoff Countdown Clock</span>
@@ -181,16 +181,16 @@ export default function CampaignHubPage() {
 
                 {/* Match Summary / Score Card */}
                 {!isCountdown && (
-                  <div className="rounded-3xl border border-white/[0.06] bg-[#0c0c0c]/40 p-6 space-y-4 text-left">
+                  <div className="rounded-3xl border border-[var(--labelDivider)] bg-[#0c0c0c]/40 p-6 space-y-4 text-left">
                     <h3 className="text-xs font-black uppercase tracking-wider text-neutral-400">Match Summary</h3>
                     
-                    <div className="bg-[#050505]/60 border border-white/[0.04] p-4.5 rounded-2xl text-xs space-y-3 leading-relaxed">
+                    <div className="bg-[#050505]/60 border border-[var(--labelDivider)] p-4.5 rounded-2xl text-xs space-y-3 leading-relaxed">
                       <p className="font-semibold text-neutral-350">
                         {isLive && 'The match is in its final phase of extra time! Spain struck a dramatic late equalizer in the 88th minute through Dani Olmo to cancel out Julián Álvarez’s lead.'}
                         {isChampion && 'Argentina claim their second title in three tournaments! In an absolute thriller at MetLife Stadium, Gonzalo Montiel struck the winning penalty to secure Argentina a 4-3 penalty victory after a 2-2 scoreline at the end of extra time.'}
                       </p>
                       
-                      <div className="grid grid-cols-2 gap-4 text-left border-t border-white/[0.04] pt-3 text-[11px] font-bold text-neutral-400">
+                      <div className="grid grid-cols-2 gap-4 text-left border-t border-[var(--labelDivider)] pt-3 text-[11px] font-bold text-neutral-400">
                         <div>
                           <span className="text-[9px] text-neutral-500 uppercase block mb-1">Argentina scorers</span>
                           <p>⚽ Lionel Messi (34&apos; Pen)</p>
@@ -209,44 +209,44 @@ export default function CampaignHubPage() {
                 {/* Team Hero Player Matchup Comparison */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {/* Lionel Messi Profile */}
-                  <div className="rounded-2xl border border-white/[0.06] bg-[#0c0c0c]/40 p-5 text-left relative overflow-hidden">
+                  <div className="rounded-2xl border border-[var(--labelDivider)] bg-[#0c0c0c]/40 p-5 text-left relative overflow-hidden">
                     <div className="absolute top-0 right-0 p-4 opacity-5 text-3xl font-black">10</div>
                     <span className="text-[8px] font-black uppercase tracking-wider text-cyan-400 bg-cyan-500/10 px-2.5 py-1 rounded border border-cyan-500/20 mb-3.5 inline-block">Argentina Hero</span>
-                    <h4 className="text-base font-black text-white">Lionel Messi</h4>
+                    <h4 className="text-base font-black text-[var(--systemPrimary)]">Lionel Messi</h4>
                     <p className="text-xs text-neutral-450 font-bold mb-4">Inter Miami · Forward</p>
-                    <div className="grid grid-cols-3 gap-2 border-t border-white/[0.04] pt-3 text-center">
+                    <div className="grid grid-cols-3 gap-2 border-t border-[var(--labelDivider)] pt-3 text-center">
                       <div>
-                        <span className="text-lg font-black text-white">5</span>
+                        <span className="text-lg font-black text-[var(--systemPrimary)]">5</span>
                         <span className="text-[9px] text-neutral-500 uppercase block">Goals</span>
                       </div>
                       <div>
-                        <span className="text-lg font-black text-white">3</span>
+                        <span className="text-lg font-black text-[var(--systemPrimary)]">3</span>
                         <span className="text-[9px] text-neutral-500 uppercase block">Assists</span>
                       </div>
                       <div>
-                        <span className="text-lg font-black text-white">22</span>
+                        <span className="text-lg font-black text-[var(--systemPrimary)]">22</span>
                         <span className="text-[9px] text-neutral-500 uppercase block">Shots</span>
                       </div>
                     </div>
                   </div>
 
                   {/* Lamine Yamal Profile */}
-                  <div className="rounded-2xl border border-white/[0.06] bg-[#0c0c0c]/40 p-5 text-left relative overflow-hidden">
+                  <div className="rounded-2xl border border-[var(--labelDivider)] bg-[#0c0c0c]/40 p-5 text-left relative overflow-hidden">
                     <div className="absolute top-0 right-0 p-4 opacity-5 text-3xl font-black">19</div>
                     <span className="text-[8px] font-black uppercase tracking-wider text-[#F1A80A] bg-[#F1A80A]/10 px-2.5 py-1 rounded border border-[#F1A80A]/20 mb-3.5 inline-block">Spain Hero</span>
-                    <h4 className="text-base font-black text-white">Lamine Yamal</h4>
+                    <h4 className="text-base font-black text-[var(--systemPrimary)]">Lamine Yamal</h4>
                     <p className="text-xs text-neutral-450 font-bold mb-4">Barcelona · Forward</p>
-                    <div className="grid grid-cols-3 gap-2 border-t border-white/[0.04] pt-3 text-center">
+                    <div className="grid grid-cols-3 gap-2 border-t border-[var(--labelDivider)] pt-3 text-center">
                       <div>
-                        <span className="text-lg font-black text-white">3</span>
+                        <span className="text-lg font-black text-[var(--systemPrimary)]">3</span>
                         <span className="text-[9px] text-neutral-500 uppercase block">Goals</span>
                       </div>
                       <div>
-                        <span className="text-lg font-black text-white">5</span>
+                        <span className="text-lg font-black text-[var(--systemPrimary)]">5</span>
                         <span className="text-[9px] text-neutral-500 uppercase block">Assists</span>
                       </div>
                       <div>
-                        <span className="text-lg font-black text-white">18</span>
+                        <span className="text-lg font-black text-[var(--systemPrimary)]">18</span>
                         <span className="text-[9px] text-neutral-500 uppercase block">Shots</span>
                       </div>
                     </div>
@@ -261,15 +261,15 @@ export default function CampaignHubPage() {
               <div className="space-y-6">
                 
                 {/* Timeline events */}
-                <div className="rounded-3xl border border-white/[0.06] bg-[#0c0c0c]/40 p-6 text-left space-y-6">
+                <div className="rounded-3xl border border-[var(--labelDivider)] bg-[#0c0c0c]/40 p-6 text-left space-y-6">
                   <h3 className="text-xs font-black uppercase tracking-wider text-neutral-450">Match Timeline & Key Events</h3>
                   
                   {isCountdown ? (
-                    <div className="py-12 text-center text-xs text-neutral-500 border border-dashed border-white/[0.06] bg-black/10 rounded-2xl">
+                    <div className="py-12 text-center text-xs text-neutral-500 border border-dashed border-[var(--labelDivider)] bg-black/10 rounded-2xl">
                       Timeline will start recording incidents once kickoff begins.
                     </div>
                   ) : (
-                    <div className="relative pl-6 border-l border-white/[0.08] space-y-6 ml-3">
+                    <div className="relative pl-6 border-l border-[var(--labelDivider)] space-y-6 ml-3">
                       {state.hero.timeline.map((event, idx) => {
                         const isGoal = event.type === 'goal';
                         const isPenalty = event.type === 'penalty';
@@ -278,7 +278,7 @@ export default function CampaignHubPage() {
                           <div key={idx} className="relative text-xs">
                             {/* Bullet icon */}
                             <span className={`absolute -left-[31px] top-0 h-4.5 w-4.5 rounded-full border border-neutral-950 flex items-center justify-center text-[10px] ${
-                              isGoal || isPenalty ? 'bg-cyan-400 text-black font-black' : 'bg-neutral-800 text-white'
+                              isGoal || isPenalty ? 'bg-cyan-400 text-black font-black' : 'bg-neutral-800 text-[var(--systemPrimary)]'
                             }`}>
                               {isGoal || isPenalty ? '⚽' : '•'}
                             </span>
@@ -286,11 +286,11 @@ export default function CampaignHubPage() {
                             <div className="flex justify-between items-start gap-4">
                               <div>
                                 <span className="text-[9px] font-black text-cyan-400 bg-cyan-400/10 border border-cyan-500/20 px-1.5 py-0.5 rounded">{event.minute}</span>
-                                <h4 className="text-sm font-bold text-white mt-1.5">{event.player}</h4>
+                                <h4 className="text-sm font-bold text-[var(--systemPrimary)] mt-1.5">{event.player}</h4>
                                 <p className="text-[11px] text-neutral-500 font-semibold">{event.detail}</p>
                               </div>
                               {event.score && (
-                                <span className="text-xs font-black text-white bg-white/[0.04] px-2.5 py-1 rounded border border-white/[0.05]">{event.score}</span>
+                                <span className="text-xs font-black text-[var(--systemPrimary)] bg-[var(--systemQuinary)] px-2.5 py-1 rounded border border-[var(--labelDivider)]">{event.score}</span>
                               )}
                             </div>
                           </div>
@@ -302,7 +302,7 @@ export default function CampaignHubPage() {
 
                 {/* Match Statistics */}
                 {!isCountdown && (
-                  <div className="rounded-3xl border border-white/[0.06] bg-[#0c0c0c]/40 p-6 text-left space-y-5">
+                  <div className="rounded-3xl border border-[var(--labelDivider)] bg-[#0c0c0c]/40 p-6 text-left space-y-5">
                     <h3 className="text-xs font-black uppercase tracking-wider text-neutral-450">Match Statistics</h3>
                     
                     {[
@@ -316,7 +316,7 @@ export default function CampaignHubPage() {
                       const argPct = total > 0 ? (stat.arg / total) * 100 : 50;
                       
                       return (
-                        <div key={i} className="space-y-1 text-xs font-bold text-white">
+                        <div key={i} className="space-y-1 text-xs font-bold text-[var(--systemPrimary)]">
                           <div className="flex justify-between">
                             <span>{stat.arg}{stat.unit}</span>
                             <span className="text-neutral-500 uppercase text-[10px]">{stat.label}</span>
@@ -337,14 +337,14 @@ export default function CampaignHubPage() {
 
             {/* 3. LINEUPS SUBVIEW */}
             {activeTab === 'lineups' && (
-              <div className="rounded-3xl border border-white/[0.06] bg-[#0c0c0c]/40 p-6 text-left space-y-6">
+              <div className="rounded-3xl border border-[var(--labelDivider)] bg-[#0c0c0c]/40 p-6 text-left space-y-6">
                 <h3 className="text-xs font-black uppercase tracking-wider text-neutral-450">Predicted Match Day Lineups</h3>
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   {/* Argentina Lineup */}
                   <div className="space-y-3.5">
-                    <div className="flex justify-between items-center border-b border-white/[0.04] pb-2">
-                      <h4 className="text-xs font-black text-white flex items-center gap-1.5">
+                    <div className="flex justify-between items-center border-b border-[var(--labelDivider)] pb-2">
+                      <h4 className="text-xs font-black text-[var(--systemPrimary)] flex items-center gap-1.5">
                         <span>🇦🇷 Argentina Lineup</span>
                       </h4>
                       <span className="text-[10px] font-bold text-cyan-400">4-3-3 Attacking</span>
@@ -361,8 +361,8 @@ export default function CampaignHubPage() {
 
                   {/* Spain Lineup */}
                   <div className="space-y-3.5">
-                    <div className="flex justify-between items-center border-b border-white/[0.04] pb-2">
-                      <h4 className="text-xs font-black text-white flex items-center gap-1.5">
+                    <div className="flex justify-between items-center border-b border-[var(--labelDivider)] pb-2">
+                      <h4 className="text-xs font-black text-[var(--systemPrimary)] flex items-center gap-1.5">
                         <span>🇪🇸 Spain Lineup</span>
                       </h4>
                       <span className="text-[10px] font-bold text-rose-450">4-2-3-1 Fluid</span>
@@ -388,7 +388,7 @@ export default function CampaignHubPage() {
         <div className="lg:col-span-4 space-y-8 text-left">
           
           {/* A. AI ANALYSIS & PREDICTION */}
-          <div className="rounded-3xl border border-white/[0.08] bg-[#0c0c0c]/60 p-6 space-y-4">
+          <div className="rounded-3xl border border-[var(--labelDivider)] bg-[#0c0c0c]/60 p-6 space-y-4">
             <h3 className="text-xs font-black uppercase tracking-wider text-cyan-400 flex items-center gap-2">
               <Sparkles className="h-4.5 w-4.5 text-cyan-400" />
               <span>AI Match Predictor</span>
@@ -396,11 +396,11 @@ export default function CampaignHubPage() {
             
             <div className="space-y-3">
               {/* Pie comparison line */}
-              <div className="flex justify-between text-xs font-bold text-white">
+              <div className="flex justify-between text-xs font-bold text-[var(--systemPrimary)]">
                 <span>ARG: {state.hero.aiPrediction.argentina}%</span>
                 <span>ESP: {state.hero.aiPrediction.spain}%</span>
               </div>
-              <div className="w-full h-2.5 bg-neutral-850 rounded-full flex overflow-hidden border border-white/[0.06]">
+              <div className="w-full h-2.5 bg-neutral-850 rounded-full flex overflow-hidden border border-[var(--labelDivider)]">
                 <div className="h-full bg-gradient-to-r from-cyan-400 to-cyan-500" style={{ width: `${state.hero.aiPrediction.argentina}%` }} />
                 <div className="h-full bg-gradient-to-r from-rose-500 to-rose-600" style={{ width: `${state.hero.aiPrediction.spain}%` }} />
               </div>
@@ -412,7 +412,7 @@ export default function CampaignHubPage() {
           </div>
 
           {/* B. INTERACTIVE FAN POLL */}
-          <div className="rounded-3xl border border-white/[0.08] bg-[#0c0c0c]/60 p-6 space-y-4">
+          <div className="rounded-3xl border border-[var(--labelDivider)] bg-[#0c0c0c]/60 p-6 space-y-4">
             <h3 className="text-xs font-black uppercase tracking-wider text-neutral-450 flex items-center gap-2">
               <Activity className="h-4.5 w-4.5 text-neutral-500" />
               <span>Fan Opinion Poll</span>
@@ -428,10 +428,10 @@ export default function CampaignHubPage() {
                 onClick={() => handleVote('arg')}
                 className={`w-full flex items-center justify-between p-3.5 rounded-2xl border transition-all text-xs font-bold text-left ${
                   votedTeam === 'arg'
-                    ? 'border-cyan-500/40 bg-cyan-500/10 text-white'
+                    ? 'border-cyan-500/40 bg-cyan-500/10 text-[var(--systemPrimary)]'
                     : votedTeam
                     ? 'border-white/[0.03] bg-neutral-900/10 text-neutral-500'
-                    : 'border-white/[0.06] bg-neutral-900/30 hover:border-cyan-500/30 hover:bg-neutral-850/40 text-neutral-300'
+                    : 'border-[var(--labelDivider)] bg-neutral-900/30 hover:border-cyan-500/30 hover:bg-neutral-850/40 text-neutral-300'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
@@ -447,10 +447,10 @@ export default function CampaignHubPage() {
                 onClick={() => handleVote('esp')}
                 className={`w-full flex items-center justify-between p-3.5 rounded-2xl border transition-all text-xs font-bold text-left ${
                   votedTeam === 'esp'
-                    ? 'border-rose-500/40 bg-rose-500/10 text-white'
+                    ? 'border-rose-500/40 bg-rose-500/10 text-[var(--systemPrimary)]'
                     : votedTeam
                     ? 'border-white/[0.03] bg-neutral-900/10 text-neutral-500'
-                    : 'border-white/[0.06] bg-neutral-900/30 hover:border-rose-500/30 hover:bg-neutral-850/40 text-neutral-300'
+                    : 'border-[var(--labelDivider)] bg-neutral-900/30 hover:border-rose-500/30 hover:bg-neutral-850/40 text-neutral-300'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
@@ -463,7 +463,7 @@ export default function CampaignHubPage() {
           </div>
 
           {/* C. QUICK MATCH TIPS CARD */}
-          <div className="rounded-3xl border border-white/[0.08] bg-[#0c0c0c]/60 p-6 space-y-3">
+          <div className="rounded-3xl border border-[var(--labelDivider)] bg-[#0c0c0c]/60 p-6 space-y-3">
             <h4 className="text-[10px] font-black uppercase text-neutral-450 tracking-wider">Broadcaster Info</h4>
             <p className="text-xs text-neutral-400 leading-normal font-semibold">
               Live broadcast begins July 20 at 12:30 AM IST. Watch full match coverage on official regional networks.

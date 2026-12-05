@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { pickBestMatch, scoreCandidate } from '../trackMatcher';
+import {
+  buildManualEqCurve,
+  buildTonePadEqCurve,
+  computeCurveResponseDb,
+  matchEqPreset,
+} from '../equalizerCurve';
+import {
+  estimateTrackMixProfile,
+  formatCamelot,
+  harmonicCompatibility,
+  planDjTransition,
+} from '../automixAnalyzer';
+import {
+  detectTimingKind,
+  parseLrcLyrics,
+  parseTtmlLyrics,
+  withInstrumentalGaps,
+} from '../lyricsParser';
+import { LyricClock } from '../lyricClock';
+
+describe('NeoTunes TrackMatcher', () => {
+  it('prefers exact version match and rejects slowed/karaoke takes for original target', () => {
+    const picked = pickBestMatch(
+      [
+        { title: 'Kesariya (Slowed + Reverb)', artist: 'Pritam, Arijit Singh', durationSec: 280, album: null },
+        { title: 'Kesariya (Karaoke Version)', artist: 'Pritam', durationSec: 268, album: null },
+        { title: 'Kesariya', artist: 'Pritam, Arijit Singh', durationSec: 268, album: 'Brahmastra' },
+      ],
+      { title: 'Kesariya', artist: 'Arijit Singh', durationSec: 268, album: 'Brahmastra' }
+    );
+    expect(picked?.title).toBe('Kesariya');
+    expect(picked?.album).toBe('Brahmastra');
+  });
+
+  it('rejects candidates whose duration drifts beyond tolerance', () => {
+    const score = scoreCandidate(
+      { title: 'Blinding Lights', artist: 'The Weeknd', durationSec: 390, album: 'After Hours' },
+      { title: 'Blinding Lights', artist: 'The Weeknd', durationSec: 200, album: 'After Hours' }
+    );
+    expect(score).toBeNull();
+  });
+});
+
+describe('NeoTunes EqualizerCurve & Tone Pad', () => {
+  it('computes asymmetric tone tilt with negative preamp trim', () => {
+    const curve = buildTonePadEqCurve(-4, 2, true);
+    expect(curve.gainsDb).toHaveLength(10);
+    expect(curve.gainsDb[7]).toBeCloseTo(4.8, 2); // Warm boost on lows
+    expect(curve.gainsDb[9]).toBeCloseTo(-4.8, 2);
+    expect(curve.preampDb).toBeLessThan(0);
+    expect(computeCurveResponseDb(curve.gainsDb, curve.qs, 80)).toBeGreaterThan(2);
+  });
+
+  it('matches known preset ids and falls back to custom', () => {
+    expect(matchEqPreset([0, 0, 0, 0, 0, 0, 0])).toBe('flat');
+    expect(matchEqPreset([6, 4, 1.5, 0, 0, 0, 0])).toBe('bass_boost');
+    expect(matchEqPreset([2, 1, -1, 0, 3, 2, 1])).toBe('custom');
+    expect(buildManualEqCurve([6, 4, 1.5, 0, 0, 0, 0]).gainsDb[0]).toBe(6);
+  });
+});
+
+describe('NeoTunes Clean-Room AutoMix Analyzer', () => {
+  it('scores Camelot compatibility and builds beat-matched transition plan', () => {
+    expect(harmonicCompatibility({ num: 8, letter: 'A' }, { num: 8, letter: 'A' })).toBe(1.0);
+    expect(harmonicCompatibility({ num: 8, letter: 'A' }, { num: 9, letter: 'A' })).toBe(0.88);
+    expect(formatCamelot({ num: 8, letter: 'B' })).toBe('8B');
+
+    const a = estimateTrackMixProfile('trk_house_a', 210, 'electronic house');
+    const b = estimateTrackMixProfile('trk_house_b', 205, 'dance club');
+    const plan = planDjTransition(a, b, 'smart_dj', 6, 210);
+    expect(plan.style).toBe('smart_dj');
+    expect(plan.overlapSec).toBe(6);
+    expect(plan.tempoRatio).toBeGreaterThanOrEqual(0.92);
+    expect(plan.tempoRatio).toBeLessThanOrEqual(1.08);
+  });
+});
+
+describe('NeoTunes SyllaSync Lyrics & Clock', () => {
+  it('parses Enhanced LRC syllable timings and inserts instrumental gaps', () => {
+    const raw = [
+      '[00:08.00]<00:08.00>Hello <00:08.50>world',
+      '[00:19.00]<00:19.00>Back <00:19.40>again',
+    ].join('\n');
+    const parsed = parseLrcLyrics(raw);
+    expect(detectTimingKind(parsed)).toBe('syllable');
+    expect(parsed[0]?.words.map((w) => w.text)).toEqual(['Hello', 'world']);
+    const withGaps = withInstrumentalGaps(parsed);
+    expect(withGaps.some((l) => l.isGap)).toBe(true);
+  });
+
+  it('parses TTML backing vocals and steers LyricClock monotonically without stepping back', () => {
+    const ttml = `<tt><body><div><p begin="00:05.000" end="00:08.000"><span begin="00:05.000" end="00:06.000">Lead</span></p></div></body></tt>`;
+    const lines = parseTtmlLyrics(ttml);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.words[0]?.text).toBe('Lead');
+
+    const clock = new LyricClock(1000);
+    const f1 = clock.frame(1000, 1000, 1000, 0);
+    const f2 = clock.frame(1050, 1045, 1045, 0);
+    expect(f2).toBeGreaterThanOrEqual(f1);
+  });
+});

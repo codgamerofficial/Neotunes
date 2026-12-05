@@ -4,11 +4,13 @@ const TRUSTED_ARTWORK_DOMAINS = [
   'ytimg.com',
   'ggpht.com',
   'deezer.com',
+  'dzcdn.net',
   'spotify.com',
   'musicbrainz.org',
   'coverartarchive.org',
   'cloudinary.com',
   'unsplash.com',
+  'archive.org',
 ];
 
 export async function validateArtworkUrl(url: string, timeoutMs: number = 4000): Promise<boolean> {

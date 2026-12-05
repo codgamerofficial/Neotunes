@@ -42,13 +42,26 @@ export default function PlaylistsPage() {
   const [selectedCover, setSelectedCover] = useState(PRESET_COVERS[0]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Load custom playlists from localStorage on mount
+  // Load unified custom playlists from neotunes_local_playlists (migrating legacy neotunes_playlists if any)
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('neotunes_playlists');
-      if (saved) {
-        const parsed: Playlist[] = JSON.parse(saved);
-        setPlaylists([...parsed, ...DEFAULT_PLAYLISTS]);
+      const legacyRaw = localStorage.getItem('neotunes_playlists');
+      const localRaw = localStorage.getItem('neotunes_local_playlists');
+      const legacyParsed: Playlist[] = legacyRaw ? JSON.parse(legacyRaw) : [];
+      const localMapped: Playlist[] = localRaw
+        ? JSON.parse(localRaw).map((p: any) => ({
+            id: p.id,
+            title: p.name || p.title || 'Untitled Playlist',
+            desc: p.description || p.desc || 'Custom playlist',
+            count: `${p.trackCount ?? 0} songs`,
+            coverUrl: p.coverUrl || p.cover_url || PRESET_COVERS[0],
+            isCustom: true,
+          }))
+        : [];
+      const mergedMap = new Map<string, Playlist>();
+      [...localMapped, ...legacyParsed].forEach((p) => mergedMap.set(p.id, p));
+      if (mergedMap.size > 0) {
+        setPlaylists([...Array.from(mergedMap.values()), ...DEFAULT_PLAYLISTS]);
       }
     } catch {}
   }, []);
@@ -58,18 +71,34 @@ export default function PlaylistsPage() {
       particleCount: 70,
       spread: 60,
       origin: { y: 0.6 },
-      colors: ['#00D4FF', '#7A3CFF', '#FF2D95'],
+      colors: ['#fa586a', '#fa586a', '#00D4FF'],
     });
   };
 
-  const handleCreatePlaylist = (e: React.FormEvent) => {
+  const handleCreatePlaylist = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
 
+    const title = newTitle.trim();
+    const desc = newDesc.trim() || 'Custom user playlist on NeoTunes OS';
+    let finalId = `local_pl_${Date.now()}`;
+
+    try {
+      const apiRes = await fetch('/api/playlists', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: title, description: desc }),
+      });
+      if (apiRes.ok) {
+        const data = await apiRes.json();
+        if (data?.playlist?.id) finalId = data.playlist.id;
+      }
+    } catch {}
+
     const newPlaylist: Playlist = {
-      id: `custom-${Date.now()}`,
-      title: newTitle.trim(),
-      desc: newDesc.trim() || 'Custom user playlist on NeoTunes OS',
+      id: finalId,
+      title,
+      desc,
       count: '0 songs',
       coverUrl: selectedCover,
       isCustom: true,
@@ -78,10 +107,13 @@ export default function PlaylistsPage() {
     const updated = [newPlaylist, ...playlists];
     setPlaylists(updated);
 
-    // Save only custom playlists to localStorage
     try {
-      const customOnly = updated.filter((p) => p.isCustom);
-      localStorage.setItem('neotunes_playlists', JSON.stringify(customOnly));
+      const stored = localStorage.getItem('neotunes_local_playlists');
+      const existing = stored ? JSON.parse(stored) : [];
+      localStorage.setItem(
+        'neotunes_local_playlists',
+        JSON.stringify([{ id: finalId, name: title, description: desc, trackCount: 0, coverUrl: selectedCover }, ...existing])
+      );
     } catch {}
 
     triggerConfetti();
@@ -94,14 +126,22 @@ export default function PlaylistsPage() {
     setIsModalOpen(false);
   };
 
-  const handleDeletePlaylist = (id: string, e: React.MouseEvent) => {
+  const handleDeletePlaylist = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     const updated = playlists.filter((p) => p.id !== id);
     setPlaylists(updated);
 
     try {
-      const customOnly = updated.filter((p) => p.isCustom);
-      localStorage.setItem('neotunes_playlists', JSON.stringify(customOnly));
+      const stored = localStorage.getItem('neotunes_local_playlists');
+      if (stored) {
+        const filtered = JSON.parse(stored).filter((p: any) => p.id !== id);
+        localStorage.setItem('neotunes_local_playlists', JSON.stringify(filtered));
+      }
+      const legacy = localStorage.getItem('neotunes_playlists');
+      if (legacy) {
+        localStorage.setItem('neotunes_playlists', JSON.stringify(JSON.parse(legacy).filter((p: any) => p.id !== id)));
+      }
+      fetch(`/api/playlists/${id}`, { method: 'DELETE' }).catch(() => {});
     } catch {}
 
     setToastMessage('Playlist deleted.');
@@ -109,7 +149,7 @@ export default function PlaylistsPage() {
   };
 
   return (
-    <div className="p-6 md:p-10 space-y-8 bg-[#050505] text-white font-sans select-none pb-36">
+    <div className="p-6 md:p-10 space-y-8 font-sans select-none pb-36" style={{ color: 'var(--textPrimary)' }}>
       
       {/* Toast Notification */}
       <AnimatePresence>
@@ -118,7 +158,8 @@ export default function PlaylistsPage() {
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="fixed top-20 right-6 z-50 px-5 py-3 rounded-2xl bg-[#00D4FF] text-black font-bold text-xs shadow-[0_0_20px_rgba(0,212,255,0.6)] flex items-center gap-2"
+            className="fixed top-20 right-6 z-50 px-5 py-3 rounded-2xl font-bold text-xs shadow-xl flex items-center gap-2"
+            style={{ backgroundColor: 'var(--keyColor)', color: 'var(--keyOnColor)' }}
           >
             <Check className="h-4 w-4" /> {toastMessage}
           </motion.div>
@@ -126,17 +167,18 @@ export default function PlaylistsPage() {
       </AnimatePresence>
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-6" style={{ borderColor: 'var(--border-subtle)' }}>
         <div>
-          <h1 className="text-3xl font-black text-white tracking-tight flex items-center gap-3">
-            <ListMusic className="h-8 w-8 text-[#00D4FF]" /> Playlists &amp; Collections
+          <h1 className="text-3xl font-black tracking-tight flex items-center gap-3">
+            <ListMusic className="h-8 w-8" style={{ color: 'var(--keyColor)' }} /> Playlists &amp; Collections
           </h1>
-          <p className="text-sm text-white/50 mt-1">Explore your curated mixes, collaborative playlists, and saved albums.</p>
+          <p className="text-sm mt-1" style={{ color: 'var(--textSecondary)' }}>Explore your curated mixes, collaborative playlists, and saved albums.</p>
         </div>
 
         <button
           onClick={() => setIsModalOpen(true)}
-          className="flex items-center gap-2 px-5 py-3 rounded-full bg-gradient-to-r from-[#00D4FF] to-[#7A3CFF] text-black font-bold text-xs shadow-[0_0_15px_#00D4FF] hover:scale-105 transition-transform"
+          className="flex items-center gap-2 px-5 py-3 rounded-full font-bold text-xs shadow-lg hover:scale-105 transition-transform cursor-pointer"
+          style={{ backgroundColor: 'var(--keyColor)', color: 'var(--keyOnColor)' }}
         >
           <Plus className="h-4 w-4" /> Create Playlist
         </button>
@@ -149,13 +191,14 @@ export default function PlaylistsPage() {
             key={pl.id}
             onClick={() => router.push(`/playlists/${pl.id}`)}
             whileHover={{ y: -4 }}
-            className="relative p-4 rounded-3xl bg-[#101010] border border-white/10 hover:border-[#00D4FF]/40 cursor-pointer transition-all space-y-3 group"
+            className="relative p-4 rounded-3xl border cursor-pointer transition-all space-y-3 group backdrop-blur-xl"
+            style={{ backgroundColor: 'var(--surface-glass)', borderColor: 'var(--border-subtle)' }}
           >
             <div className="relative aspect-square rounded-2xl overflow-hidden">
               <img src={pl.coverUrl} alt={pl.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300" />
               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                <div className="p-3.5 rounded-full bg-[#00D4FF] text-black shadow-[0_0_15px_#00D4FF]">
-                  <Play className="h-5 w-5 fill-black ml-0.5" />
+                <div className="p-3.5 rounded-full shadow-lg" style={{ backgroundColor: 'var(--keyColor)', color: 'var(--keyOnColor)' }}>
+                  <Play className="h-5 w-5 fill-current ml-0.5" />
                 </div>
                 {pl.isCustom && (
                   <button
@@ -171,13 +214,22 @@ export default function PlaylistsPage() {
 
             <div>
               <div className="flex items-center justify-between">
-                <div className="font-bold text-sm text-white group-hover:text-[#00D4FF] truncate transition-colors">{pl.title}</div>
+                <div className="font-bold text-sm truncate transition-colors">{pl.title}</div>
                 {pl.isCustom && (
-                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#7A3CFF]/30 text-[#00D4FF] border border-[#7A3CFF]/40">Custom</span>
+                  <span
+                    className="px-1.5 py-0.5 rounded text-[9px] font-bold border"
+                    style={{
+                      backgroundColor: 'color-mix(in srgb, var(--keyColor) 18%, transparent)',
+                      color: 'var(--keyColor)',
+                      borderColor: 'color-mix(in srgb, var(--keyColor) 35%, transparent)',
+                    }}
+                  >
+                    Custom
+                  </span>
                 )}
               </div>
-              <div className="text-xs text-white/50 truncate mt-0.5">{pl.desc}</div>
-              <div className="text-[11px] font-mono text-[#00D4FF] mt-1">{pl.count}</div>
+              <div className="text-xs truncate mt-0.5" style={{ color: 'var(--textSecondary)' }}>{pl.desc}</div>
+              <div className="text-[11px] font-mono mt-1" style={{ color: 'var(--keyColor)' }}>{pl.count}</div>
             </div>
           </motion.div>
         ))}
@@ -201,16 +253,17 @@ export default function PlaylistsPage() {
               initial={{ scale: 0.9, opacity: 0, y: 20 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              className="relative w-full max-w-md rounded-3xl bg-[#0F0F14] border border-white/10 p-6 space-y-6 shadow-[0_0_50px_rgba(0,212,255,0.2)] z-10"
+              className="relative w-full max-w-md rounded-3xl border p-6 space-y-6 shadow-2xl z-10 backdrop-blur-2xl"
+              style={{ backgroundColor: 'var(--surface-elevated)', borderColor: 'var(--border-subtle)' }}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-[#00D4FF]" />
-                  <h3 className="text-lg font-extrabold text-white">Create New Playlist</h3>
+                  <Sparkles className="h-5 w-5" style={{ color: 'var(--keyColor)' }} />
+                  <h3 className="text-lg font-extrabold">Create New Playlist</h3>
                 </div>
                 <button
                   onClick={() => setIsModalOpen(false)}
-                  className="p-1.5 rounded-full hover:bg-white/10 text-white/60 hover:text-white transition-colors"
+                  className="p-1.5 rounded-full hover:bg-white/10 text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] transition-colors"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -218,30 +271,30 @@ export default function PlaylistsPage() {
 
               <form onSubmit={handleCreatePlaylist} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-white/60 mb-1.5">Playlist Name</label>
+                  <label className="block text-xs font-bold text-[var(--systemSecondary)] mb-1.5">Playlist Name</label>
                   <input
                     type="text"
                     required
                     placeholder="e.g. Midnight Vibes 🌙"
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
-                    className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-xs font-bold text-white placeholder-white/40 outline-none focus:border-[#00D4FF] transition-all"
+                    className="w-full rounded-xl bg-[var(--systemQuinary)] border border-[var(--border-subtle)] px-4 py-3 text-xs font-bold text-[var(--systemPrimary)] placeholder-white/40 outline-none focus:border-[#00D4FF] transition-all"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-white/60 mb-1.5">Description (Optional)</label>
+                  <label className="block text-xs font-bold text-[var(--systemSecondary)] mb-1.5">Description (Optional)</label>
                   <textarea
                     rows={2}
                     placeholder="Describe your mood, genre, or vibe..."
                     value={newDesc}
                     onChange={(e) => setNewDesc(e.target.value)}
-                    className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-xs font-medium text-white placeholder-white/40 outline-none focus:border-[#00D4FF] transition-all resize-none"
+                    className="w-full rounded-xl bg-[var(--systemQuinary)] border border-[var(--border-subtle)] px-4 py-2.5 text-xs font-medium text-[var(--systemPrimary)] placeholder-white/40 outline-none focus:border-[#00D4FF] transition-all resize-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-white/60 mb-2">Cover Theme</label>
+                  <label className="block text-xs font-bold text-[var(--systemSecondary)] mb-2">Cover Theme</label>
                   <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-none">
                     {PRESET_COVERS.map((imgUrl, i) => (
                       <div
@@ -261,13 +314,14 @@ export default function PlaylistsPage() {
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="px-4 py-2.5 rounded-full text-xs font-bold text-white/60 hover:text-white transition-colors"
+                    className="px-4 py-2.5 rounded-full text-xs font-bold text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] transition-colors"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#00D4FF] to-[#7A3CFF] text-black font-extrabold text-xs shadow-[0_0_15px_#00D4FF] hover:scale-105 transition-transform"
+                    className="px-6 py-2.5 rounded-full font-extrabold text-xs shadow-lg hover:scale-105 transition-transform cursor-pointer"
+                    style={{ backgroundColor: 'var(--keyColor)', color: 'var(--keyOnColor)' }}
                   >
                     Create Playlist
                   </button>

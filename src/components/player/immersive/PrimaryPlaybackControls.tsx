@@ -21,22 +21,22 @@ export default function PrimaryPlaybackControls({
         onClick={prevTrack}
         aria-label="Previous track"
         title="Previous track"
-        className="w-11 h-11 sm:w-12 sm:h-12 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.06] active:scale-90 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00]"
+        className="w-11 h-11 sm:w-12 sm:h-12 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 active:scale-90 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)]"
       >
         <svg className="w-6 h-6 sm:w-7 sm:h-7 fill-current" viewBox="0 0 24 24">
           <path d="M11 5L3 12L11 19V5ZM20 5L12 12L20 19V5Z" />
         </svg>
       </button>
 
-      {/* Dominant Hero Play / Pause Button with responsive clamp sizing */}
+      {/* Dominant Hero Liquid Glass Play / Pause Button */}
       <button
         onClick={() => setPlaying(!isPlaying)}
         aria-label={isPlaying ? 'Pause' : 'Play'}
         title={isPlaying ? 'Pause' : 'Play'}
-        className={`w-[clamp(56px,7.5vh,76px)] h-[clamp(56px,7.5vh,76px)] min-w-[56px] min-h-[56px] rounded-full flex items-center justify-center transition-all cursor-pointer relative group active:scale-95 shadow-[0_10px_35px_rgba(0,0,0,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#050608] shrink-0 ${
+        className={`w-[clamp(56px,7.5vh,76px)] h-[clamp(56px,7.5vh,76px)] min-w-[56px] min-h-[56px] rounded-full flex items-center justify-center transition-all cursor-pointer relative group active:scale-95 shadow-[0_10px_35px_rgba(0,0,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)] shrink-0 ${
           isPlaying
-            ? 'bg-[#DFFF00] text-black hover:scale-105 shadow-[0_0_30px_rgba(223,255,0,0.35)]'
-            : 'bg-white text-black hover:scale-105 shadow-[0_10px_30px_rgba(255,255,255,0.2)]'
+            ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] hover:scale-105'
+            : 'bg-white text-black hover:scale-105'
         }`}
       >
         {isPlaying ? (
@@ -56,7 +56,7 @@ export default function PrimaryPlaybackControls({
         onClick={nextTrack}
         aria-label="Next track"
         title="Next track"
-        className="w-11 h-11 sm:w-12 sm:h-12 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.06] active:scale-90 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00]"
+        className="w-11 h-11 sm:w-12 sm:h-12 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 active:scale-90 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)]"
       >
         <svg className="w-6 h-6 sm:w-7 sm:h-7 fill-current" viewBox="0 0 24 24">
           <path d="M4 5L12 12L4 19V5ZM13 5L21 12L13 19V5Z" />

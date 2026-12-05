@@ -40,5 +40,6 @@ export interface AICopilotMessage {
   attachedTrack?: Track;
   attachedIntent?: MusicIntent;
   requiresConfirmation?: boolean;
+  pendingAction?: { actionId: string; summary: string } | null;
   createdAt: number;
 }

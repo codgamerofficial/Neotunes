@@ -62,12 +62,12 @@ export default function SynchronizedLyricsView({
 
   if (!hasLyrics) {
     return (
-      <div className={`w-full h-full flex flex-col items-center justify-center p-6 text-center text-[#9AA1AD] select-none ${className}`}>
+      <div className={`w-full h-full flex flex-col items-center justify-center p-6 text-center text-[var(--systemSecondary)] select-none ${className}`}>
         <Mic2 className="h-8 w-8 text-white/20 mb-3" />
         <p className="text-sm font-semibold text-white/80">
           Lyrics aren&apos;t available for this track.
         </p>
-        <p className="text-xs text-[#9AA1AD]/60 mt-1">
+        <p className="text-xs text-[var(--systemSecondary)] mt-1">
           Enjoy the high-fidelity sound stream.
         </p>
       </div>
@@ -75,14 +75,14 @@ export default function SynchronizedLyricsView({
   }
 
   return (
-    <div className={`w-full h-full flex flex-col justify-between p-4 bg-[#11141A]/95 rounded-3xl border border-white/[0.08] backdrop-blur-2xl select-none relative overflow-hidden font-sans ${className}`}>
+    <div className={`w-full h-full flex flex-col justify-between p-4 bg-[var(--surface-glass)]/95 rounded-3xl border border-white/[0.08] backdrop-blur-2xl select-none relative overflow-hidden font-sans ${className}`}>
       
       {/* Header */}
       <div className="flex items-center justify-between border-b border-white/[0.06] pb-2.5 z-20 shrink-0 px-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-[#DFFF00] flex items-center gap-1.5">
-          <Sparkles className="h-3.5 w-3.5 text-[#DFFF00]" /> Synchronized Lyrics
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--keyColor)] flex items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5 text-[var(--keyColor)]" /> Synchronized Lyrics
         </span>
-        <span className="text-[10px] font-medium text-[#9AA1AD]">
+        <span className="text-[10px] font-medium text-[var(--systemSecondary)]">
           Tap line to seek
         </span>
       </div>
@@ -104,7 +104,7 @@ export default function SynchronizedLyricsView({
               onClick={() => onSeek && onSeek(line.timeMs / 1000)}
               className={`transition-all duration-200 py-1.5 cursor-pointer rounded-xl px-3 text-left ${
                 isActive
-                  ? 'text-[#DFFF00] font-extrabold text-base sm:text-lg opacity-100 bg-[#DFFF00]/10 border-l-2 border-[#DFFF00]'
+                  ? 'text-[var(--keyColor)] font-extrabold text-base sm:text-lg opacity-100 bg-[var(--keyColor)]/10 border-l-2 border-[var(--keyColor)]'
                   : isPast
                   ? 'text-white/60 font-medium text-sm sm:text-base hover:text-white/80'
                   : 'text-white/35 font-medium text-sm sm:text-base hover:text-white/70'

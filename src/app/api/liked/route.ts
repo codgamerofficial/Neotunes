@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClientServer } from '@/lib/supabase-server';
-import { sql, ensureDbUser } from '@/lib/db';
+import { sql, ensureDbUser, isDbAvailable, markDbUnavailable } from '@/lib/db';
 
 function normalizeName(str: string): string {
   return (str || '').toLowerCase().replace(/[^\w]/g, '');
@@ -25,6 +25,11 @@ function getSafeAlbumName(track: any): string {
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const trackId = searchParams.get('trackId');
+
+  if (!isDbAvailable()) {
+    if (trackId) return NextResponse.json({ liked: false, offline: true });
+    return NextResponse.json({ tracks: [], offline: true });
+  }
 
   try {
     const supabase = await createClientServer();
@@ -104,12 +109,17 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ tracks: formattedTracks });
   } catch (error: any) {
+    markDbUnavailable(error);
     // If DB is offline or table missing, return empty tracks rather than 500
     return NextResponse.json({ tracks: [], error: error.message });
   }
 }
 
 export async function POST(request: Request) {
+  if (!isDbAvailable()) {
+    return NextResponse.json({ success: true, fallback: 'local' });
+  }
+
   try {
     const supabase = await createClientServer();
     const { data: { user } } = await supabase.auth.getUser();
@@ -166,11 +176,18 @@ export async function POST(request: Request) {
       ON CONFLICT (id) DO NOTHING
     `;
 
-    // 4. Ensure track source is resolved (if applicable)
-    if (track.sourceId) {
+    // 4. Ensure track source is resolved (DB constraint allows 'youtube' | 'cloud')
+    const rawSource = track.sourceType || track.source || '';
+    const dbSourceType = rawSource === 'cloud'
+      ? 'cloud'
+      : (rawSource === 'youtube' || (typeof track.sourceId === 'string' && track.sourceId.length === 11))
+        ? 'youtube'
+        : null;
+
+    if (track.sourceId && dbSourceType) {
       await sql`
         INSERT INTO public.track_sources (track_id, source_type, source_id)
-        VALUES (${track.id}, ${track.sourceType || track.source || 'youtube'}, ${track.sourceId})
+        VALUES (${track.id}, ${dbSourceType}, ${track.sourceId})
         ON CONFLICT (track_id, source_type) DO UPDATE 
         SET source_id = EXCLUDED.source_id
       `;
@@ -185,11 +202,18 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 200 });
+    if (markDbUnavailable(error)) {
+      return NextResponse.json({ success: true, fallback: 'local' });
+    }
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
 
 export async function DELETE(request: Request) {
+  if (!isDbAvailable()) {
+    return NextResponse.json({ success: true, fallback: 'local' });
+  }
+
   try {
     const supabase = await createClientServer();
     const { data: { user } } = await supabase.auth.getUser();
@@ -212,6 +236,9 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 200 });
+    if (markDbUnavailable(error)) {
+      return NextResponse.json({ success: true, fallback: 'local' });
+    }
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

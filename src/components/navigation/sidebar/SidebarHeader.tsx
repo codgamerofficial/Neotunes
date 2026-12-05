@@ -17,13 +17,12 @@ export default function SidebarHeader({
 }: SidebarHeaderProps) {
   return (
     <div
-      className={`h-14 flex items-center border-b border-white/[0.05] select-none shrink-0 transition-all duration-200 ${
+      className={`h-14 flex items-center border-b border-[var(--labelDivider)] select-none shrink-0 transition-all duration-200 ${
         isOpen ? 'px-4 justify-between' : 'px-2 justify-center'
       }`}
     >
       {isOpen ? (
         <>
-          {/* Logo with Text */}
           <div
             onClick={onLogoClick}
             className="cursor-pointer group flex items-center min-w-0"
@@ -32,10 +31,10 @@ export default function SidebarHeader({
             <NeoTuneLogo size="md" showText={true} />
           </div>
 
-          {/* Collapse Toggle Button */}
           <button
+            type="button"
             onClick={onToggle}
-            className="w-8 h-8 rounded-xl flex items-center justify-center text-white/50 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border border-white/5 transition-all cursor-pointer active:scale-95 shrink-0"
+            className="w-8 h-8 rounded-xl flex items-center justify-center text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] bg-[var(--systemQuinary)] hover:bg-[var(--systemQuaternary)] border border-[var(--border-subtle)] transition-all cursor-pointer active:scale-95 shrink-0"
             title="Collapse Sidebar"
             aria-label="Collapse Sidebar"
           >
@@ -43,14 +42,15 @@ export default function SidebarHeader({
           </button>
         </>
       ) : (
-        /* Collapsed: Centered Mark + Hover expand tooltip */
         <button
+          type="button"
           onClick={onToggle}
-          className="w-10 h-10 rounded-2xl flex items-center justify-center hover:bg-white/[0.08] transition-all cursor-pointer relative group"
+          className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[var(--systemQuaternary)] transition-all cursor-pointer relative group"
           title="Expand Sidebar"
           aria-label="Expand Sidebar"
         >
-          <NeoTunesMark size="sm" className="group-hover:scale-110 transition-transform" />
+          <NeoTunesMark size="sm" className="group-hover:opacity-0 transition-opacity duration-150" />
+          <PanelLeftOpen className="w-4 h-4 text-[var(--systemPrimary)] absolute opacity-0 group-hover:opacity-100 transition-opacity duration-150" />
         </button>
       )}
     </div>

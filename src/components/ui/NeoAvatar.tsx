@@ -52,8 +52,8 @@ export function NeoAvatar({
   return (
     <div 
       onClick={onClick}
-      className={`relative inline-flex items-center justify-center rounded-full bg-[#111115] border border-white/15 shadow-xl shrink-0 overflow-hidden ${
-        onClick ? 'cursor-pointer hover:border-[#DFFF00] transition-colors' : ''
+      className={`relative inline-flex items-center justify-center rounded-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] shadow-xl shrink-0 overflow-hidden ${
+        onClick ? 'cursor-pointer hover:border-[var(--keyColor)] transition-colors' : ''
       } ${sizeClass} ${className}`}
     >
       {showImage ? (
@@ -69,14 +69,14 @@ export function NeoAvatar({
       ) : null}
 
       {(!showImage || !loaded) && (
-        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#16161A] to-[#090A0C] text-[#F5F5F7] font-mono font-black tracking-wider uppercase">
+        <div className="absolute inset-0 flex items-center justify-center bg-[var(--surface-glass)] text-[var(--systemPrimary)] font-sans font-bold tracking-wider uppercase">
           {initials}
         </div>
       )}
 
       {verified && (
-        <div className="absolute bottom-0 right-0 bg-[#DFFF00] text-black rounded-full p-1 border-2 border-[#050505] shadow-md">
-          <ShieldCheck className="w-3 h-3 fill-black text-black" />
+        <div className="absolute bottom-0 right-0 bg-[var(--keyColorBG)] text-[var(--keyColorText)] rounded-full p-1 border-2 border-[var(--pageBG)] shadow-md">
+          <ShieldCheck className="w-3 h-3" />
         </div>
       )}
     </div>

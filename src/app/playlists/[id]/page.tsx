@@ -19,7 +19,7 @@ import { Play, Heart, Share2, ArrowLeft, Music, Shuffle, Clock, ListMusic } from
 export default function SinglePlaylistPage() {
   const router = useRouter();
   const rawParams = useParams();
-  const rawId = (rawParams?.id as string || 'chill-hits').toLowerCase();
+  const rawId = decodeURIComponent((rawParams?.id as string) || 'chill-hits');
 
   const { playTrack, currentTrack, isPlaying } = usePlaybackStore();
   const { showToast } = useToast();
@@ -161,12 +161,12 @@ export default function SinglePlaylistPage() {
 
   return (
     <FeatureErrorBoundary featureName="Playlist">
-      <div className="p-4 sm:p-6 md:p-8 space-y-8 max-w-7xl mx-auto min-h-screen text-[#F5F7FA] font-sans select-none pb-44 md:pb-28">
+      <div className="p-4 sm:p-6 md:p-8 space-y-8 max-w-7xl mx-auto min-h-screen text-[var(--systemPrimary)] font-sans select-none pb-44 md:pb-28">
         
         {/* Top Back Navigation */}
         <button
           onClick={() => router.back()}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-semibold text-[#9AA1AD] hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--systemQuinary)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] hover:bg-white/10 transition-all cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Back
         </button>
@@ -187,7 +187,7 @@ export default function SinglePlaylistPage() {
         ) : (
           <>
             {/* ── 1. IMMERSIVE PLAYLIST HERO HEADER ── */}
-            <div className="relative rounded-3xl bg-gradient-to-r from-[#171A21] via-[#11141A] to-[#0B0D12] border border-white/10 p-6 sm:p-8 overflow-hidden shadow-2xl">
+            <div className="relative rounded-3xl bg-gradient-to-r from-[var(--surface-elevated)] via-[var(--surface-glass)] to-[var(--pageBG)] border border-[var(--border-subtle)] p-6 sm:p-8 overflow-hidden shadow-2xl">
               {playlistArtwork && (
                 <div
                   className="absolute right-0 top-0 bottom-0 w-2/3 bg-cover bg-center filter blur-[80px] opacity-20 pointer-events-none"
@@ -201,23 +201,23 @@ export default function SinglePlaylistPage() {
                   size="large"
                   canonicalId={playlist.id}
                   type="playlist"
-                  className="w-40 h-40 sm:w-52 sm:h-52 rounded-2xl object-cover border border-white/10 shadow-2xl shrink-0"
+                  className="w-40 h-40 sm:w-52 sm:h-52 rounded-2xl object-cover border border-[var(--border-subtle)] shadow-2xl shrink-0"
                 />
 
                 <div className="space-y-3 text-center sm:text-left min-w-0 flex-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#DFFF00] px-3 py-1 rounded-full bg-[#DFFF00]/10 border border-[#DFFF00]/20 inline-block">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--keyColor)] px-3 py-1 rounded-full bg-[var(--keyColor)]/10 border border-[var(--keyColor)]/20 inline-block">
                     PLAYLIST
                   </span>
 
-                  <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+                  <h1 className="text-2xl sm:text-4xl font-extrabold text-[var(--systemPrimary)] tracking-tight leading-tight">
                     {playlist.name}
                   </h1>
 
-                  <p className="text-xs sm:text-sm text-[#9AA1AD] leading-relaxed max-w-xl">
+                  <p className="text-xs sm:text-sm text-[var(--systemSecondary)] leading-relaxed max-w-xl">
                     {playlist.description}
                   </p>
 
-                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs font-semibold text-[#9AA1AD] pt-1">
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs font-semibold text-[var(--systemSecondary)] pt-1">
                     <span>By {playlist.owner || 'You'}</span>
                     <span>•</span>
                     <span>{tracks.length} songs</span>
@@ -237,7 +237,7 @@ export default function SinglePlaylistPage() {
                       onClick={handlePlayAll}
                       disabled={tracks.length === 0}
                     >
-                      <Play className="h-4 w-4 fill-black text-black ml-0.5" /> Play All
+                      <Play className="h-4 w-4 fill-current ml-0.5" /> Play All
                     </NeoButton>
 
                     <NeoButton
@@ -256,17 +256,17 @@ export default function SinglePlaylistPage() {
                       }}
                       className={`p-3 rounded-full border transition-all cursor-pointer ${
                         isLiked
-                          ? 'bg-[#DFFF00]/15 border-[#DFFF00]/40 text-[#DFFF00]'
-                          : 'bg-white/5 border-white/10 text-[#9AA1AD] hover:text-white'
+                          ? 'bg-[var(--keyColor)]/15 border-[var(--keyColor)]/40 text-[var(--keyColor)]'
+                          : 'bg-[var(--systemQuinary)] border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
                       }`}
                       title="Save Playlist"
                     >
-                      <Heart className={`h-4 w-4 ${isLiked ? 'fill-[#DFFF00]' : ''}`} />
+                      <Heart className={`h-4 w-4 ${isLiked ? 'fill-[var(--keyColor)]' : ''}`} />
                     </button>
 
                     <button
                       onClick={handleShare}
-                      className="p-3 rounded-full bg-white/5 border border-white/10 text-[#9AA1AD] hover:text-white transition-all cursor-pointer"
+                      className="p-3 rounded-full bg-[var(--systemQuinary)] border border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] transition-all cursor-pointer"
                       title="Share Playlist"
                     >
                       <Share2 className="h-4 w-4" />
@@ -278,7 +278,7 @@ export default function SinglePlaylistPage() {
 
             {/* ── 2. TRACK LIST ── */}
             <div className="space-y-3">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#9AA1AD] px-2">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--systemSecondary)] px-2">
                 Tracks ({tracks.length})
               </h3>
 

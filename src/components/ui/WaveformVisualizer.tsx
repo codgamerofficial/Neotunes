@@ -31,16 +31,16 @@ export function WaveformVisualizer({ track }: WaveformVisualizerProps) {
   ];
 
   return (
-    <div className="w-full p-5 sm:p-6 rounded-3xl bg-[#11141A]/95 backdrop-blur-2xl border border-white/10 space-y-4 shadow-2xl font-sans select-none">
+    <div className="w-full p-5 sm:p-6 rounded-3xl apple-glass-card space-y-4 shadow-2xl font-sans select-none">
       {/* Title & Metadata */}
       <div className="space-y-1 text-left">
-        <span className="text-[10px] font-mono font-bold text-[#DFFF00] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#DFFF00]/10 border border-[#DFFF00]/20">
+        <span className="text-[10px] font-semibold text-[var(--keyColor)] uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[var(--keyColor)]/12 border border-[var(--keyColor)]/25">
           WAVEFORM FREQUENCY
         </span>
-        <h3 className="text-base sm:text-lg font-bold text-white tracking-tight line-clamp-1 pt-1">
+        <h3 className="text-base sm:text-lg font-bold text-[var(--systemPrimary)] tracking-tight line-clamp-1 pt-1">
           {track.title}
         </h3>
-        <p className="text-xs text-[#9AA1AD] font-medium truncate">
+        <p className="text-xs text-[var(--systemSecondary)] font-medium truncate">
           {artistName} • {albumName}
         </p>
       </div>
@@ -66,8 +66,8 @@ export function WaveformVisualizer({ track }: WaveformVisualizerProps) {
               key={idx}
               className={`w-1 rounded-full transition-all duration-200 ${
                 isActive 
-                  ? 'bg-[#DFFF00] opacity-100 scale-y-105' 
-                  : 'bg-white/15 opacity-50 group-hover:bg-white/30'
+                  ? 'bg-[var(--keyColor)] opacity-100 scale-y-105' 
+                  : 'bg-[var(--systemQuaternary)] opacity-70 group-hover:bg-[var(--systemTertiary)]'
               }`}
               style={{
                 height: `${isPlaying ? Math.max(15, (barHeight * (0.6 + Math.sin(idx + progress * 2) * 0.4))) : barHeight}%`
@@ -78,7 +78,7 @@ export function WaveformVisualizer({ track }: WaveformVisualizerProps) {
       </div>
 
       {/* Metadata Detail Row */}
-      <div className="flex items-center justify-between text-xs font-mono text-[#9AA1AD] border-t border-white/[0.08] pt-3">
+      <div className="flex items-center justify-between text-xs font-mono text-[var(--systemSecondary)] border-t border-[var(--labelDivider)] pt-3">
         <span>{formatTime(progress)}</span>
         <span>{formatTime(displayDuration)}</span>
       </div>
@@ -87,7 +87,7 @@ export function WaveformVisualizer({ track }: WaveformVisualizerProps) {
       <div className="flex items-center justify-center gap-6 pt-1">
         <button
           onClick={prevTrack}
-          className="p-3 rounded-full bg-white/5 border border-white/10 text-[#9AA1AD] hover:text-white hover:bg-white/10 transition-all cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"
+          className="p-3 rounded-full bg-[var(--systemQuinary)] border border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] hover:bg-[var(--systemQuaternary)] transition-all cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"
           aria-label="Previous track"
         >
           <SkipBack className="w-5 h-5 fill-current" />
@@ -95,19 +95,19 @@ export function WaveformVisualizer({ track }: WaveformVisualizerProps) {
 
         <button
           onClick={() => setPlaying(!isPlaying)}
-          className="h-14 w-14 rounded-full bg-[#DFFF00] text-black flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer"
+          className="h-14 w-14 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer"
           aria-label={isPlaying ? 'Pause' : 'Play'}
         >
           {isPlaying ? (
-            <Pause className="w-6 h-6 fill-black text-black" />
+            <Pause className="w-6 h-6 fill-current" />
           ) : (
-            <Play className="w-6 h-6 fill-black text-black ml-0.5" />
+            <Play className="w-6 h-6 fill-current ml-0.5" />
           )}
         </button>
 
         <button
           onClick={nextTrack}
-          className="p-3 rounded-full bg-white/5 border border-white/10 text-[#9AA1AD] hover:text-white hover:bg-white/10 transition-all cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"
+          className="p-3 rounded-full bg-[var(--systemQuinary)] border border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] hover:bg-[var(--systemQuaternary)] transition-all cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"
           aria-label="Next track"
         >
           <SkipForward className="w-5 h-5 fill-current" />

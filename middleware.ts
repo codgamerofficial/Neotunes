@@ -47,17 +47,6 @@ export async function middleware(request: NextRequest) {
   }
 
   const pathname = request.nextUrl.pathname;
-  const isPublicRoute = [
-    '/welcome',
-    '/auth',
-    '/auth/preferences',
-    '/auth/forgot-password',
-    '/privacy',
-    '/terms',
-    '/about',
-    '/help'
-  ].some(route => pathname === route || pathname.startsWith(`${route}/`));
-
   const isApiRoute = pathname.startsWith('/api');
   const isStatic = pathname.startsWith('/_next') || pathname.includes('.') || pathname === '/favicon.ico';
 
@@ -65,13 +54,15 @@ export async function middleware(request: NextRequest) {
     return response;
   }
 
-  // If user is not logged in and requesting a protected route, redirect to /welcome
-  if (!user && !isPublicRoute && pathname !== '/') {
-    return NextResponse.redirect(new URL('/welcome', request.url));
-  }
+  // Allow guest access across all listening, browsing, library, DSP, Replay, and Jam routes
+  // (NeoTunes-style zero-friction experience with optional account sign-in).
+  const isAuthPage =
+    pathname === '/auth' ||
+    pathname === '/auth/login' ||
+    pathname === '/auth/signup' ||
+    pathname === '/welcome';
 
-  // If user is logged in and visits /auth or /welcome, redirect to /home or /
-  if (user && (pathname === '/auth' || pathname === '/welcome')) {
+  if (user && isAuthPage) {
     return NextResponse.redirect(new URL('/', request.url));
   }
 

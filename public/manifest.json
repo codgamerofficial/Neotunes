@@ -1,11 +1,12 @@
 {
-  "name": "NeoTunes - Multiverse Audio Intelligence",
+  "id": "/",
+  "name": "NeoTunes — Free Open-Source Lossless Music",
   "short_name": "NeoTunes",
-  "description": "The world's premium AI-native music search and streaming platform.",
+  "description": "Free, open-source, ad-free Spotify alternative with lossless FLAC streaming, 10-band studio DSP, background playback, and synced lyrics.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#070A12",
-  "theme_color": "#070A12",
+  "background_color": "#1f1f1f",
+  "theme_color": "#fa586a",
   "orientation": "any",
   "categories": ["music", "entertainment", "audio"],
   "icons": [

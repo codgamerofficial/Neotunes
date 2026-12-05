@@ -2,6 +2,7 @@ import postgres from 'postgres';
 
 const globalForDb = global as unknown as {
   sql: ReturnType<typeof postgres> | undefined;
+  dbUnavailableUntil?: number;
 };
 
 const databaseUrl = process.env.DATABASE_URL || process.env.SUPABASE_DATABASE_URL || '';
@@ -41,8 +42,33 @@ if (process.env.NODE_ENV !== 'production' && databaseUrl) {
   globalForDb.sql = sql;
 }
 
+const DB_COOLDOWN_MS = 10 * 60_000;
+
+export function isDbAvailable(): boolean {
+  if (!databaseUrl) return false;
+  return Date.now() >= (globalForDb.dbUnavailableUntil || 0);
+}
+
+export function markDbUnavailable(err: unknown): boolean {
+  const msg = String((err as any)?.message || err || '');
+  const code = (err as any)?.code || '';
+  const isNetworkErr =
+    code === 'ENOTFOUND' ||
+    code === 'ECONNREFUSED' ||
+    code === 'ETIMEDOUT' ||
+    code === 'EAI_AGAIN' ||
+    code === 'CONNECT_TIMEOUT' ||
+    /ENOTFOUND|ECONNREFUSED|ETIMEDOUT|CONNECT_TIMEOUT|getaddrinfo/i.test(msg);
+
+  if (isNetworkErr) {
+    globalForDb.dbUnavailableUntil = Date.now() + DB_COOLDOWN_MS;
+    return true;
+  }
+  return false;
+}
+
 export async function ensureDbUser(user: any) {
-  if (!user || !user.id || !databaseUrl) return;
+  if (!user || !user.id || !isDbAvailable()) return;
 
   const email = user.email || '';
   const fullName = user.user_metadata?.full_name || user.user_metadata?.name || email.split('@')[0];
@@ -67,6 +93,7 @@ export async function ensureDbUser(user: any) {
       ON CONFLICT (user_id) DO NOTHING
     `;
   } catch (err) {
+    markDbUnavailable(err);
     console.warn('[NeoTunes DB] Non-fatal user sync warning:', err);
   }
 }

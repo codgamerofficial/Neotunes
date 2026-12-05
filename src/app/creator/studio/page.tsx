@@ -13,12 +13,12 @@ export default function CreatorStudioHubPage() {
       <div className="p-4 sm:p-6 md:p-10 space-y-8 bg-transparent text-[#F5F5F7] font-sans select-none pb-44 md:pb-28 max-w-5xl mx-auto min-h-screen">
         
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
           <div className="space-y-1">
-            <h1 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-3">
+            <h1 className="text-2xl font-extrabold text-[var(--systemPrimary)] tracking-tight flex items-center gap-3">
               <Layout className="h-7 w-7 text-[#00D9FF]" /> NeoTunes Creator Studio
             </h1>
-            <p className="text-xs text-[#A1A1A6]">
+            <p className="text-xs text-[var(--systemSecondary)]">
               Personal music curation workspace for advanced playlist building, smart rules, and templates.
             </p>
           </div>
@@ -33,19 +33,19 @@ export default function CreatorStudioHubPage() {
 
         {/* Dashboard Metric Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="p-5 rounded-3xl bg-[#090C14] border border-white/10 space-y-1">
-            <span className="text-[10px] font-mono text-[#A1A1A6] uppercase font-bold">Curated Playlists</span>
-            <h3 className="text-2xl font-black text-white">12</h3>
+          <div className="p-5 rounded-3xl bg-[#090C14] border border-[var(--border-subtle)] space-y-1">
+            <span className="text-[10px] font-mono text-[var(--systemSecondary)] uppercase font-bold">Curated Playlists</span>
+            <h3 className="text-2xl font-black text-[var(--systemPrimary)]">12</h3>
           </div>
-          <div className="p-5 rounded-3xl bg-[#090C14] border border-white/10 space-y-1">
+          <div className="p-5 rounded-3xl bg-[#090C14] border border-[var(--border-subtle)] space-y-1">
             <span className="text-[10px] font-mono text-[#00D9FF] uppercase font-bold">Smart Playlists</span>
             <h3 className="text-2xl font-black text-[#00D9FF]">4</h3>
           </div>
-          <div className="p-5 rounded-3xl bg-[#090C14] border border-white/10 space-y-1">
-            <span className="text-[10px] font-mono text-[#DFFF00] uppercase font-bold">Saved Templates</span>
-            <h3 className="text-2xl font-black text-[#DFFF00]">6</h3>
+          <div className="p-5 rounded-3xl bg-[#090C14] border border-[var(--border-subtle)] space-y-1">
+            <span className="text-[10px] font-mono text-[var(--keyColor)] uppercase font-bold">Saved Templates</span>
+            <h3 className="text-2xl font-black text-[var(--keyColor)]">6</h3>
           </div>
-          <div className="p-5 rounded-3xl bg-[#090C14] border border-white/10 space-y-1">
+          <div className="p-5 rounded-3xl bg-[#090C14] border border-[var(--border-subtle)] space-y-1">
             <span className="text-[10px] font-mono text-emerald-400 uppercase font-bold">Avg Playlist Health</span>
             <h3 className="text-2xl font-black text-emerald-400">96/100</h3>
           </div>
@@ -55,26 +55,26 @@ export default function CreatorStudioHubPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div
             onClick={() => router.push('/creator/playlist-builder')}
-            className="p-6 rounded-3xl bg-white/5 border border-white/10 hover:border-[#00D9FF]/50 transition-all cursor-pointer space-y-3 group"
+            className="p-6 rounded-3xl bg-[var(--systemQuinary)] border border-[var(--border-subtle)] hover:border-[#00D9FF]/50 transition-all cursor-pointer space-y-3 group"
           >
             <div className="p-3 rounded-2xl bg-[#00D9FF]/10 text-[#00D9FF] w-fit">
               <FolderPlus className="h-6 w-6" />
             </div>
-            <h3 className="text-base font-bold text-white group-hover:text-[#00D9FF] transition-colors">Advanced Playlist Builder</h3>
-            <p className="text-xs text-[#A1A1A6]">
+            <h3 className="text-base font-bold text-[var(--systemPrimary)] group-hover:text-[#00D9FF] transition-colors">Advanced Playlist Builder</h3>
+            <p className="text-xs text-[var(--systemSecondary)]">
               Build playlists with bulk multi-select, filters, sorting, collage artwork generation, and health checks.
             </p>
           </div>
 
           <div
             onClick={() => router.push('/creator/playlist-builder?mode=smart')}
-            className="p-6 rounded-3xl bg-white/5 border border-white/10 hover:border-[#00D9FF]/50 transition-all cursor-pointer space-y-3 group"
+            className="p-6 rounded-3xl bg-[var(--systemQuinary)] border border-[var(--border-subtle)] hover:border-[#00D9FF]/50 transition-all cursor-pointer space-y-3 group"
           >
-            <div className="p-3 rounded-2xl bg-[#DFFF00]/10 text-[#DFFF00] w-fit">
+            <div className="p-3 rounded-2xl bg-[var(--keyColor)]/10 text-[var(--keyColor)] w-fit">
               <Sliders className="h-6 w-6" />
             </div>
-            <h3 className="text-base font-bold text-white group-hover:text-[#DFFF00] transition-colors">Smart Playlist Lab</h3>
-            <p className="text-xs text-[#A1A1A6]">
+            <h3 className="text-base font-bold text-[var(--systemPrimary)] group-hover:text-[var(--keyColor)] transition-colors">Smart Playlist Lab</h3>
+            <p className="text-xs text-[var(--systemSecondary)]">
               Create dynamic playlists that automatically update based on rules (Genre, Artist, Language, Liked state).
             </p>
           </div>

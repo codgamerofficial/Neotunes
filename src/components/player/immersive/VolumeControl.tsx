@@ -118,11 +118,11 @@ export default function VolumeControl({
       {isPopoverOpen && (
         <div
           ref={popoverRef}
-          className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-60 p-3 rounded-2xl bg-[#11141A]/95 border border-white/15 backdrop-blur-2xl shadow-[0_15px_35px_rgba(0,0,0,0.8)] z-50 flex flex-col gap-2.5 animate-in fade-in zoom-in-95 duration-150"
+          className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-60 p-3 rounded-2xl bg-black/45/95 border border-white/15 backdrop-blur-2xl shadow-[0_15px_35px_rgba(0,0,0,0.8)] z-50 flex flex-col gap-2.5 animate-in fade-in zoom-in-95 duration-150"
         >
           <div className="flex items-center justify-between text-xs font-semibold text-white/70">
             <span className="text-[11px] uppercase tracking-wider font-bold text-white/50">Volume</span>
-            <span className="tabular-nums font-mono text-[#DFFF00]">{volumePercent}%</span>
+            <span className="tabular-nums font-mono text-[var(--keyColor)]">{volumePercent}%</span>
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -148,7 +148,7 @@ export default function VolumeControl({
             >
               <div className="h-1.5 w-full bg-white/20 rounded-full overflow-hidden relative">
                 <div
-                  className="h-full bg-[#DFFF00] rounded-full transition-all duration-75"
+                  className="h-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] rounded-full transition-all duration-75"
                   style={{ width: `${volumePercent}%` }}
                 />
               </div>
@@ -168,7 +168,7 @@ export default function VolumeControl({
           onClick={toggleMute}
           aria-label={isMuted ? 'Unmute' : 'Mute'}
           title={isMuted ? 'Unmute (M)' : 'Mute (M)'}
-          className="text-white/60 hover:text-white transition-colors cursor-pointer p-2 active:scale-90 shrink-0 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00]"
+          className="text-white/60 hover:text-white transition-colors cursor-pointer p-2 active:scale-90 shrink-0 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)]"
         >
           <VolumeIcon className={`w-4 h-4 ${isMuted || volume === 0 ? 'text-red-400' : ''}`} />
         </button>
@@ -184,11 +184,11 @@ export default function VolumeControl({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={volumePercent}
-          className="relative flex-1 h-4 flex items-center cursor-pointer group touch-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00]"
+          className="relative flex-1 h-4 flex items-center cursor-pointer group touch-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)]"
         >
           <div className="h-1 w-full bg-white/20 group-hover:h-1.5 rounded-full relative overflow-hidden transition-all">
             <div
-              className="h-full bg-white group-hover:bg-[#DFFF00] rounded-full transition-all duration-75"
+              className="h-full bg-white group-hover:bg-[var(--keyColorBG)] text-[var(--keyColorText)] rounded-full transition-all duration-75"
               style={{ width: `${volumePercent}%` }}
             />
           </div>

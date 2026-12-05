@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { DM_Sans } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import { ThemeProvider } from "@/providers/ThemeProvider";
@@ -7,17 +8,20 @@ import AppLayout from "@/components/navigation/AppLayout";
 import { GlobalErrorBoundary } from "@/components/common/GlobalErrorBoundary";
 import PlayerProvider from "@/player/PlayerProvider";
 
-const geistSans = localFont({
-  src: "./fonts/GeistVF.woff",
-  variable: "--font-geist-sans",
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-dm-sans",
+  display: "swap",
 });
+
 const geistMono = localFont({
   src: "./fonts/GeistMonoVF.woff",
   variable: "--font-geist-mono",
 });
 
 export const viewport: Viewport = {
-  themeColor: "#050608",
+  themeColor: "#1f1f1f",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -26,8 +30,8 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "NeoTunes — Premium Music Intelligence Platform",
-  description: "Experience high-fidelity music streaming, AI discovery, synchronized lyrics, and spatial audio with NeoTunes.",
+  title: "NeoTunes Studio — Aesthetic Hi-Res Music Platform",
+  description: "Apple Music Liquid Glass aesthetics powered by InnerTube, AutoMix DJ Engine, 10-band SVF DSP, multi-provider word-synced lyrics, Replay, and Listen Together.",
   manifest: "/manifest.json",
   icons: {
     icon: "/favicon.svg",
@@ -47,13 +51,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className="dark">
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased bg-[#050608] text-[#F5F7FA]`}>
+    <html lang="en" suppressHydrationWarning className={`dark ${dmSans.variable} ${geistMono.variable}`}>
+      <body className="font-sans antialiased bg-[var(--pageBG,#1f1f1f)] text-[var(--systemPrimary,#ffffffeb)]">
         <QueryProvider>
           <ThemeProvider
             attribute="class"
             defaultTheme="dark"
-            enableSystem={false}
+            enableSystem={true}
             disableTransitionOnChange
           >
             <GlobalErrorBoundary>

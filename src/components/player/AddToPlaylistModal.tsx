@@ -109,19 +109,19 @@ export default function AddToPlaylistModal({
       <div className="absolute inset-0" onClick={onClose} />
 
       {/* Modal / Sheet Container */}
-      <div className="relative z-10 w-full sm:max-w-md bg-[#0C0E14] border-t sm:border border-white/10 sm:rounded-3xl rounded-t-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85dvh] text-[#F5F7FA] font-sans">
+      <div className="relative z-10 w-full sm:max-w-md bg-[#0C0E14] border-t sm:border border-white/10 sm:rounded-3xl rounded-t-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85dvh] text-[var(--systemPrimary)] font-sans">
         
         {/* Header */}
         <div className="p-5 border-b border-white/[0.08] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-10 w-10 rounded-xl bg-[#DFFF00]/15 border border-[#DFFF00]/30 flex items-center justify-center text-[#DFFF00] shrink-0">
+            <div className="h-10 w-10 rounded-xl bg-[var(--keyColor)]/15 border border-[var(--keyColor)]/30 flex items-center justify-center text-[var(--keyColor)] shrink-0">
               <ListMusic className="h-5 w-5" />
             </div>
             <div className="min-w-0">
               <h2 className="text-base font-extrabold text-white tracking-tight">
                 Add to Playlist
               </h2>
-              <p className="text-xs text-[#9AA1AD] truncate">
+              <p className="text-xs text-[var(--systemSecondary)] truncate">
                 {track.title} • {artistName}
               </p>
             </div>
@@ -130,7 +130,7 @@ export default function AddToPlaylistModal({
           <button
             onClick={onClose}
             aria-label="Close"
-            className="h-9 w-9 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 flex items-center justify-center text-[#9AA1AD] hover:text-white transition-all cursor-pointer"
+            className="h-9 w-9 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 flex items-center justify-center text-[var(--systemSecondary)] hover:text-white transition-all cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -141,7 +141,7 @@ export default function AddToPlaylistModal({
           {!isCreating ? (
             <button
               onClick={() => setIsCreating(true)}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#DFFF00] hover:bg-[#cbe600] text-black font-extrabold text-xs transition-all cursor-pointer shadow-[0_4px_20px_rgba(223,255,0,0.2)]"
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[var(--keyColorBG)] text-[var(--keyColorText)] hover:brightness-110 text-black font-extrabold text-xs transition-all cursor-pointer shadow-lg"
             >
               <Plus className="h-4 w-4" />
               <span>New Playlist</span>
@@ -155,12 +155,12 @@ export default function AddToPlaylistModal({
                   placeholder="Playlist name..."
                   value={newPlaylistName}
                   onChange={(e) => setNewPlaylistName(e.target.value)}
-                  className="flex-1 bg-white/5 border border-white/15 focus:border-[#DFFF00] rounded-xl px-3.5 py-2 text-xs text-white placeholder:text-white/30 outline-none transition-all"
+                  className="flex-1 bg-white/5 border border-white/15 focus:border-[var(--keyColor)] rounded-xl px-3.5 py-2 text-xs text-white placeholder:text-white/30 outline-none transition-all"
                 />
                 <button
                   type="submit"
                   disabled={!newPlaylistName.trim() || createLoading}
-                  className="px-4 py-2 rounded-xl bg-[#DFFF00] disabled:opacity-50 text-black font-extrabold text-xs shrink-0 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[var(--keyColorBG)] text-[var(--keyColorText)] disabled:opacity-50 text-black font-extrabold text-xs shrink-0 cursor-pointer"
                 >
                   {createLoading ? 'Creating...' : 'Create'}
                 </button>
@@ -170,7 +170,7 @@ export default function AddToPlaylistModal({
                     setIsCreating(false);
                     setNewPlaylistName('');
                   }}
-                  className="px-2.5 py-2 rounded-xl bg-white/5 text-[#9AA1AD] hover:text-white text-xs cursor-pointer"
+                  className="px-2.5 py-2 rounded-xl bg-white/5 text-[var(--systemSecondary)] hover:text-white text-xs cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -182,15 +182,15 @@ export default function AddToPlaylistModal({
         {/* Playlists List */}
         <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-2 scrollbar-none">
           {loading ? (
-            <div className="py-8 text-center text-xs text-[#9AA1AD] animate-pulse">
+            <div className="py-8 text-center text-xs text-[var(--systemSecondary)] animate-pulse">
               Loading playlists...
             </div>
           ) : playlists.length === 0 ? (
             <div className="py-8 text-center space-y-2">
-              <div className="h-10 w-10 rounded-full bg-white/5 mx-auto flex items-center justify-center text-[#9AA1AD]">
+              <div className="h-10 w-10 rounded-full bg-white/5 mx-auto flex items-center justify-center text-[var(--systemSecondary)]">
                 <Music className="h-5 w-5" />
               </div>
-              <p className="text-xs text-[#9AA1AD]">No playlists found</p>
+              <p className="text-xs text-[var(--systemSecondary)]">No playlists found</p>
             </div>
           ) : (
             playlists.map((playlist) => {
@@ -201,7 +201,7 @@ export default function AddToPlaylistModal({
                   onClick={() => handleAddToPlaylist(playlist)}
                   className={`w-full flex items-center justify-between p-3 rounded-2xl border transition-all text-left cursor-pointer ${
                     isAdded
-                      ? 'bg-[#DFFF00]/10 border-[#DFFF00]/30'
+                      ? 'bg-[var(--keyColor)]/10 border-[var(--keyColor)]/30'
                       : 'bg-white/[0.03] border-white/[0.06] hover:bg-white/[0.07] hover:border-white/15'
                   }`}
                 >
@@ -216,14 +216,14 @@ export default function AddToPlaylistModal({
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <ListMusic className="h-5 w-5 text-[#9AA1AD]" />
+                        <ListMusic className="h-5 w-5 text-[var(--systemSecondary)]" />
                       )}
                     </div>
                     <div className="min-w-0">
                       <h3 className="text-xs font-bold text-white truncate">
                         {playlist.name}
                       </h3>
-                      <p className="text-[10px] text-[#9AA1AD] truncate mt-0.5">
+                      <p className="text-[10px] text-[var(--systemSecondary)] truncate mt-0.5">
                         {playlist.trackCount || 0} {playlist.trackCount === 1 ? 'track' : 'tracks'}
                       </p>
                     </div>
@@ -231,7 +231,7 @@ export default function AddToPlaylistModal({
 
                   <div className="shrink-0 ml-2">
                     {isAdded ? (
-                      <div className="h-7 w-7 rounded-full bg-[#DFFF00] text-black flex items-center justify-center shadow-[0_0_12px_rgba(223,255,0,0.4)]">
+                      <div className="h-7 w-7 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] flex items-center justify-center shadow-lg">
                         <Check className="h-4 w-4 stroke-[3]" />
                       </div>
                     ) : (

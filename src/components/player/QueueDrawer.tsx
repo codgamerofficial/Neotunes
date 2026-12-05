@@ -73,24 +73,24 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
   };
 
   const drawerContent = (
-    <div className={`w-full h-full bg-[#0B0D12] text-[#F5F7FA] flex flex-col overflow-hidden font-sans ${inline ? 'rounded-2xl border border-white/10' : 'border-l border-white/10 shadow-2xl'}`}>
+    <div className={`w-full h-full bg-[var(--surface-glass)] text-[var(--systemPrimary)] flex flex-col overflow-hidden font-sans ${inline ? 'rounded-2xl border border-white/10' : 'border-l border-white/10 shadow-2xl'}`}>
       
       {/* Header Bar */}
-      <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08] bg-[#11141A] shrink-0">
+      <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08] bg-[var(--surface-glass)] shrink-0">
         <div>
           <h2 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
             Playback Queue
-            <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-[#DFFF00]/10 text-[#DFFF00] border border-[#DFFF00]/20">
+            <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-[var(--keyColor)]/10 text-[var(--keyColor)] border border-[var(--keyColor)]/20">
               {queue.length} Tracks
             </span>
           </h2>
-          <p className="text-xs text-[#9AA1AD]">Active tracks in current session</p>
+          <p className="text-xs text-[var(--systemSecondary)]">Active tracks in current session</p>
         </div>
 
         {!inline && (
           <button
             onClick={onClose}
-            className="p-2 rounded-full hover:bg-white/10 text-[#9AA1AD] hover:text-white transition-colors cursor-pointer"
+            className="p-2 rounded-full hover:bg-white/10 text-[var(--systemSecondary)] hover:text-white transition-colors cursor-pointer"
             aria-label="Close queue sheet"
           >
             <X className="h-5 w-5" />
@@ -99,12 +99,12 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center justify-between px-5 py-3 border-b border-white/[0.08] bg-[#11141A] shrink-0">
-        <div className="flex items-center gap-1.5 bg-[#171A21] p-1 rounded-full border border-white/10">
+      <div className="flex items-center justify-between px-5 py-3 border-b border-white/[0.08] bg-[var(--surface-glass)] shrink-0">
+        <div className="flex items-center gap-1.5 bg-[var(--surface-elevated)] p-1 rounded-full border border-white/10">
           <button
             onClick={() => setActiveTab('queue')}
             className={`px-3.5 py-1 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'queue' ? 'bg-[#DFFF00] text-black font-bold shadow-sm' : 'text-[#9AA1AD] hover:text-white'
+              activeTab === 'queue' ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] font-bold shadow-sm' : 'text-[var(--systemSecondary)] hover:text-white'
             }`}
           >
             <Music className="h-3.5 w-3.5" /> Queue ({queue.length})
@@ -112,7 +112,7 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
           <button
             onClick={() => setActiveTab('history')}
             className={`px-3.5 py-1 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'history' ? 'bg-[#DFFF00] text-black font-bold shadow-sm' : 'text-[#9AA1AD] hover:text-white'
+              activeTab === 'history' ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] font-bold shadow-sm' : 'text-[var(--systemSecondary)] hover:text-white'
             }`}
           >
             <History className="h-3.5 w-3.5" /> History ({history.length})
@@ -135,10 +135,10 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
         {/* Now Playing */}
         {currentTrack && activeTab === 'queue' && (
           <div className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#DFFF00] block px-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--keyColor)] block px-1">
               Now Playing
             </span>
-            <div className="flex items-center justify-between p-3 rounded-2xl bg-[#171A21] border border-[#DFFF00]/30 shadow-md">
+            <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--surface-elevated)] border border-[var(--keyColor)]/30 shadow-md">
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 <Artwork
                   source={resolveArtwork(currentTrack)}
@@ -150,14 +150,14 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
                 />
                 <div className="min-w-0 flex-1">
                   <h4 className="text-xs font-bold text-white truncate">{currentTrack.title}</h4>
-                  <p className="text-[11px] text-[#9AA1AD] truncate mt-0.5">
+                  <p className="text-[11px] text-[var(--systemSecondary)] truncate mt-0.5">
                     {getArtistName(currentTrack.artists || currentTrack.artist)}
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <span className="w-2 h-2 rounded-full bg-[#DFFF00] animate-ping" />
+                <span className="w-2 h-2 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] animate-ping" />
               </div>
             </div>
           </div>
@@ -166,12 +166,12 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
         {/* Up Next List */}
         {activeTab === 'queue' && (
           <div className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#9AA1AD] block px-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--systemSecondary)] block px-1">
               Next Up ({nextUpTracks.length})
             </span>
 
             {nextUpTracks.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#9AA1AD] border border-white/5 rounded-2xl bg-[#11141A]/50">
+              <div className="p-8 text-center text-xs text-[var(--systemSecondary)] border border-white/5 rounded-2xl bg-[var(--surface-glass)]/50">
                 Queue is empty. Add songs to queue while listening.
               </div>
             ) : (
@@ -180,7 +180,7 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
                   <div
                     key={`${trk.id}_${idx}`}
                     onClick={() => playTrack(trk, queue)}
-                    className="flex items-center justify-between p-2.5 rounded-xl bg-[#11141A] border border-white/5 hover:border-white/15 hover:bg-[#171A21] cursor-pointer transition-all group"
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-glass)] border border-white/5 hover:border-white/15 hover:bg-[var(--surface-elevated)] cursor-pointer transition-all group"
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <Artwork
@@ -191,10 +191,10 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
                         className="h-10 w-10 rounded-lg object-cover border border-white/10 shrink-0"
                       />
                       <div className="min-w-0 flex-1">
-                        <h4 className="text-xs font-semibold text-white group-hover:text-[#DFFF00] truncate transition-colors">
+                        <h4 className="text-xs font-semibold text-white group-hover:text-[var(--keyColor)] truncate transition-colors">
                           {trk.title}
                         </h4>
-                        <p className="text-[11px] text-[#9AA1AD] truncate">
+                        <p className="text-[11px] text-[var(--systemSecondary)] truncate">
                           {getArtistName(trk.artists || trk.artist)}
                         </p>
                       </div>
@@ -206,7 +206,7 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
                           e.stopPropagation();
                           removeFromQueue(trk.id);
                         }}
-                        className="p-1.5 text-[#9AA1AD] hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="p-1.5 text-[var(--systemSecondary)] hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
                         title="Remove from queue"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -224,11 +224,11 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
           <div className="space-y-3 pt-3 border-t border-white/[0.08]">
             <div className="flex items-center justify-between px-1">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#DFFF00] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#DFFF00]" />
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--keyColor)] flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--keyColor)]" />
                   Autoplay Next
                 </span>
-                <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-[#DFFF00]/10 text-[#DFFF00] border border-[#DFFF00]/20">
+                <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-[var(--keyColor)]/10 text-[var(--keyColor)] border border-[var(--keyColor)]/20">
                   {autoplayEnabled ? `${autoplayQueue.length} Ready` : 'Paused'}
                 </span>
               </div>
@@ -242,8 +242,8 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
                 }}
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                   autoplayEnabled
-                    ? 'bg-[#DFFF00]/20 text-[#DFFF00] border border-[#DFFF00]/30 hover:bg-[#DFFF00]/30'
-                    : 'bg-white/5 text-[#9AA1AD] border border-white/10 hover:text-white'
+                    ? 'bg-[var(--keyColor)]/20 text-[var(--keyColor)] border border-[var(--keyColor)]/30 hover:bg-[var(--keyColor)]/30'
+                    : 'bg-white/5 text-[var(--systemSecondary)] border border-white/10 hover:text-white'
                 }`}
               >
                 <InfinityIcon className="w-3.5 h-3.5" />
@@ -254,7 +254,7 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
             {/* Mode Selector */}
             {autoplayEnabled && (
               <div className="flex flex-wrap items-center gap-1.5 px-1">
-                <span className="text-[10px] text-[#9AA1AD] font-medium mr-1">Vibe:</span>
+                <span className="text-[10px] text-[var(--systemSecondary)] font-medium mr-1">Vibe:</span>
                 {(['personal_mix', 'artist_radio', 'discovery'] as const).map((m) => (
                   <button
                     key={m}
@@ -273,7 +273,7 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
                     className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
                       autoplayMode === m
                         ? 'bg-white/20 text-white font-semibold shadow-sm border border-white/20'
-                        : 'bg-white/5 text-[#9AA1AD] hover:text-white border border-transparent'
+                        : 'bg-white/5 text-[var(--systemSecondary)] hover:text-white border border-transparent'
                     }`}
                   >
                     {m === 'personal_mix' ? 'Personal Mix' : m === 'artist_radio' ? 'Artist Radio' : 'Discovery'}
@@ -285,8 +285,8 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
             {/* Autoplay Tracks List */}
             {autoplayEnabled ? (
               autoplayQueue.length === 0 ? (
-                <div className="p-4 text-center text-xs text-[#9AA1AD] border border-white/5 rounded-2xl bg-[#11141A]/50 flex items-center justify-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#DFFF00] animate-ping" />
+                <div className="p-4 text-center text-xs text-[var(--systemSecondary)] border border-white/5 rounded-2xl bg-[var(--surface-glass)]/50 flex items-center justify-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] animate-ping" />
                   Curating personalized auto-next recommendations...
                 </div>
               ) : (
@@ -299,7 +299,7 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
                         removeFromAutoplayQueue(trk.id);
                         playTrack(trk, newQueue);
                       }}
-                      className="flex items-center justify-between p-2.5 rounded-xl bg-[#11141A]/70 border border-[#DFFF00]/15 hover:border-[#DFFF00]/40 hover:bg-[#171A21] cursor-pointer transition-all group"
+                      className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-glass)]/70 border border-[var(--keyColor)]/15 hover:border-[var(--keyColor)]/40 hover:bg-[var(--surface-elevated)] cursor-pointer transition-all group"
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <Artwork
@@ -311,14 +311,14 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
-                            <h4 className="text-xs font-semibold text-white group-hover:text-[#DFFF00] truncate transition-colors">
+                            <h4 className="text-xs font-semibold text-white group-hover:text-[var(--keyColor)] truncate transition-colors">
                               {trk.title}
                             </h4>
-                            <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#DFFF00]/10 text-[#DFFF00] shrink-0">
+                            <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[var(--keyColor)]/10 text-[var(--keyColor)] shrink-0">
                               ✨ Smart
                             </span>
                           </div>
-                          <p className="text-[11px] text-[#9AA1AD] truncate">
+                          <p className="text-[11px] text-[var(--systemSecondary)] truncate">
                             {getArtistName(trk.artists || trk.artist)}
                           </p>
                         </div>
@@ -333,7 +333,7 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
                             removeFromAutoplayQueue(trk.id);
                             showToast(`Added "${trk.title}" to Up Next`);
                           }}
-                          className="p-1.5 text-[#9AA1AD] hover:text-[#DFFF00] opacity-0 group-hover:opacity-100 transition-opacity rounded-lg hover:bg-white/5"
+                          className="p-1.5 text-[var(--systemSecondary)] hover:text-[var(--keyColor)] opacity-0 group-hover:opacity-100 transition-opacity rounded-lg hover:bg-white/5"
                           title="Add to Up Next"
                         >
                           <Plus className="h-3.5 w-3.5" />
@@ -344,7 +344,7 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
                             e.stopPropagation();
                             removeFromAutoplayQueue(trk.id);
                           }}
-                          className="p-1.5 text-[#9AA1AD] hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg hover:bg-white/5"
+                          className="p-1.5 text-[var(--systemSecondary)] hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg hover:bg-white/5"
                           title="Dismiss recommendation"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -355,14 +355,14 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
                 </div>
               )
             ) : (
-              <div className="p-4 text-center text-xs text-[#9AA1AD] border border-white/5 rounded-2xl bg-[#11141A]/40 flex flex-col items-center gap-2">
+              <div className="p-4 text-center text-xs text-[var(--systemSecondary)] border border-white/5 rounded-2xl bg-[var(--surface-glass)]/40 flex flex-col items-center gap-2">
                 <p>Autoplay is paused. Enable it to keep continuous music playing.</p>
                 <button
                   onClick={() => {
                     setAutoplayEnabled(true);
                     showToast('Autoplay turned on');
                   }}
-                  className="px-3.5 py-1 bg-[#DFFF00] text-black text-xs font-bold rounded-full hover:bg-[#cbe600] transition-colors"
+                  className="px-3.5 py-1 bg-[var(--keyColorBG)] text-[var(--keyColorText)] text-xs font-bold rounded-full hover:brightness-110 transition-colors"
                 >
                   Enable Autoplay
                 </button>
@@ -374,12 +374,12 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
         {/* History List */}
         {activeTab === 'history' && (
           <div className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#9AA1AD] block px-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--systemSecondary)] block px-1">
               Played Earlier ({history.length})
             </span>
 
             {history.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#9AA1AD] border border-white/5 rounded-2xl bg-[#11141A]/50">
+              <div className="p-8 text-center text-xs text-[var(--systemSecondary)] border border-white/5 rounded-2xl bg-[var(--surface-glass)]/50">
                 No songs played yet this session.
               </div>
             ) : (
@@ -388,7 +388,7 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
                   <div
                     key={`${trk.id}_${idx}`}
                     onClick={() => playTrack(trk)}
-                    className="flex items-center justify-between p-2.5 rounded-xl bg-[#11141A] border border-white/5 hover:border-white/15 hover:bg-[#171A21] cursor-pointer transition-all group"
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-glass)] border border-white/5 hover:border-white/15 hover:bg-[var(--surface-elevated)] cursor-pointer transition-all group"
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <Artwork
@@ -399,10 +399,10 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
                         className="h-10 w-10 rounded-lg object-cover border border-white/10 shrink-0"
                       />
                       <div className="min-w-0 flex-1">
-                        <h4 className="text-xs font-semibold text-white group-hover:text-[#DFFF00] truncate transition-colors">
+                        <h4 className="text-xs font-semibold text-white group-hover:text-[var(--keyColor)] truncate transition-colors">
                           {trk.title}
                         </h4>
-                        <p className="text-[11px] text-[#9AA1AD] truncate">
+                        <p className="text-[11px] text-[var(--systemSecondary)] truncate">
                           {getArtistName(trk.artists || trk.artist)}
                         </p>
                       </div>
@@ -419,9 +419,9 @@ export default function QueueDrawer({ isOpen, onClose, inline = false }: QueueDr
       {/* Confirmation Modal */}
       {showClearConfirm && (
         <div className="absolute inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-[#11141A] border border-white/10 rounded-2xl p-5 w-full max-w-xs space-y-3 text-center">
+          <div className="bg-[var(--surface-glass)] border border-white/10 rounded-2xl p-5 w-full max-w-xs space-y-3 text-center">
             <h3 className="text-sm font-bold text-white">Clear Playback Queue?</h3>
-            <p className="text-xs text-[#9AA1AD]">This will remove all upcoming tracks from the queue.</p>
+            <p className="text-xs text-[var(--systemSecondary)]">This will remove all upcoming tracks from the queue.</p>
             <div className="flex items-center justify-center gap-2 pt-2">
               <NeoButton variant="ghost" size="sm" onClick={() => setShowClearConfirm(false)}>
                 Cancel

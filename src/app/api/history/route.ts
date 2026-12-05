@@ -1,8 +1,28 @@
 import { NextResponse } from 'next/server';
 import { createClientServer } from '@/lib/supabase-server';
-import { sql, ensureDbUser } from '@/lib/db';
+import { sql, ensureDbUser, isDbAvailable, markDbUnavailable } from '@/lib/db';
 
-export async function GET(request: Request) {
+function getSafeArtistName(track: any): string {
+  if (typeof track.artist === 'string' && track.artist.trim()) return track.artist.trim();
+  if (track.artist?.name) return String(track.artist.name).trim();
+  if (Array.isArray(track.artists) && track.artists.length > 0) {
+    const first = track.artists[0];
+    return typeof first === 'string' ? first : (first?.name || 'Unknown Artist');
+  }
+  return 'Unknown Artist';
+}
+
+function getSafeAlbumName(track: any): string {
+  if (typeof track.album === 'string' && track.album.trim()) return track.album.trim();
+  if (track.album?.name) return String(track.album.name).trim();
+  return '';
+}
+
+export async function GET() {
+  if (!isDbAvailable()) {
+    return NextResponse.json({ history: [], offline: true });
+  }
+
   const supabase = await createClientServer();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -74,11 +94,18 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ history: formattedTracks });
   } catch (error: any) {
+    if (markDbUnavailable(error)) {
+      return NextResponse.json({ history: [], offline: true });
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
 
 export async function POST(request: Request) {
+  if (!isDbAvailable()) {
+    return NextResponse.json({ success: true, fallback: 'local' });
+  }
+
   const supabase = await createClientServer();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -94,68 +121,78 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing trackDetails' }, { status: 400 });
     }
 
-    const artistId = track.artist.id || `local_${normalizeName(track.artist.name)}`;
-    // Avoid pooling all YouTube tracks into one shared album (e.g. "YouTube Video").
-    // Generic album names get a per-track unique ID so each track keeps its own cover art.
-    const GENERIC_ALBUM_NAMES = ['youtube video', 'unknown album', 'single', ''];
-    const rawAlbumName = track.album?.name || '';
-    const isGenericAlbum = GENERIC_ALBUM_NAMES.includes(rawAlbumName.toLowerCase().trim());
-    const albumId = track.album?.id || (rawAlbumName && !isGenericAlbum ? `local_${normalizeName(rawAlbumName)}` : null);
+    const artistName = getSafeArtistName(track);
+    const artistId = (typeof track.artist === 'object' && track.artist?.id)
+      ? track.artist.id
+      : `local_${normalizeName(artistName) || 'artist'}`;
 
-    // 1. Ensure artist exists
+    const GENERIC_ALBUM_NAMES = ['youtube video', 'unknown album', 'single', ''];
+    const rawAlbumName = getSafeAlbumName(track);
+    const isGenericAlbum = GENERIC_ALBUM_NAMES.includes(rawAlbumName.toLowerCase().trim());
+    const albumId = (typeof track.album === 'object' && track.album?.id)
+      ? track.album.id
+      : (rawAlbumName && !isGenericAlbum ? `local_${normalizeName(rawAlbumName)}` : null);
+    const coverUrl = track.coverUrl || track.artworkUrl || (typeof track.album === 'object' ? track.album?.coverUrl : '') || '';
+
     await sql`
       INSERT INTO public.artists (id, name)
-      VALUES (${artistId}, ${track.artist.name})
+      VALUES (${artistId}, ${artistName})
       ON CONFLICT (id) DO NOTHING
     `;
 
-    // 2. Ensure album exists
-    if (albumId && track.album?.name) {
-      const albumImages = track.album.coverUrl ? [{ url: track.album.coverUrl }] : [];
+    if (albumId && rawAlbumName) {
+      const albumImages = coverUrl ? [{ url: coverUrl }] : [];
       await sql`
         INSERT INTO public.albums (id, name, artist_id, images)
-        VALUES (${albumId}, ${track.album.name}, ${artistId}, ${JSON.stringify(albumImages)})
+        VALUES (${albumId}, ${rawAlbumName}, ${artistId}, ${JSON.stringify(albumImages)})
         ON CONFLICT (id) DO NOTHING
       `;
     }
 
-    // 3. Ensure track exists
+    const trackIdVal = track.id || trackId;
     await sql`
       INSERT INTO public.tracks (id, title, artist_id, album_id, duration_ms, popularity, preview_url)
       VALUES (
-        ${track.id}, 
-        ${track.title}, 
+        ${trackIdVal}, 
+        ${track.title || 'Untitled Track'}, 
         ${artistId}, 
         ${albumId}, 
-        ${track.durationMs || 0}, 
+        ${track.durationMs || (track.duration ? Math.round(track.duration * 1000) : 0)}, 
         ${track.popularity || 0}, 
         ${track.previewUrl || ''}
       )
       ON CONFLICT (id) DO NOTHING
     `;
 
-    // 4. Ensure track source exists
-    if (track.sourceId) {
+    const dbSourceType = track.sourceType === 'cloud'
+      ? 'cloud'
+      : (track.sourceType === 'youtube' || (typeof track.sourceId === 'string' && track.sourceId.length === 11))
+        ? 'youtube'
+        : null;
+
+    if (track.sourceId && dbSourceType) {
       await sql`
         INSERT INTO public.track_sources (track_id, source_type, source_id)
-        VALUES (${track.id}, ${track.sourceType || 'youtube'}, ${track.sourceId})
+        VALUES (${trackIdVal}, ${dbSourceType}, ${track.sourceId})
         ON CONFLICT (track_id, source_type) DO UPDATE
         SET source_id = EXCLUDED.source_id
       `;
     }
 
-    // 5. Insert history record
     await sql`
       INSERT INTO public.listening_history (user_id, track_id)
-      VALUES (${user.id}, ${track.id})
+      VALUES (${user.id}, ${trackIdVal})
     `;
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
+    if (markDbUnavailable(error)) {
+      return NextResponse.json({ success: true, fallback: 'local' });
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
 
 function normalizeName(str: string): string {
-  return str.toLowerCase().replace(/[^\w]/g, '');
+  return (str || '').toLowerCase().replace(/[^\w]/g, '');
 }

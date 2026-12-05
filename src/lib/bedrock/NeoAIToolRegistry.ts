@@ -26,19 +26,25 @@ export interface ToolSpec {
 
 export interface ClientDirective {
   type:
-    | 'PLAY_TRACK'
-    | 'PAUSE'
-    | 'RESUME'
-    | 'NEXT_TRACK'
-    | 'PREVIOUS_TRACK'
-    | 'SEEK'
-    | 'ADD_QUEUE'
-    | 'REMOVE_QUEUE'
-    | 'PLAY_NEXT'
-    | 'CLEAR_QUEUE'
-    | 'LIKE_TRACK'
-    | 'UNLIKE_TRACK'
-    | 'UPDATE_SETTINGS';
+  | 'PLAY_TRACK'
+  | 'PAUSE'
+  | 'RESUME'
+  | 'NEXT_TRACK'
+  | 'PREVIOUS_TRACK'
+  | 'SEEK'
+  | 'ADD_QUEUE'
+  | 'REMOVE_QUEUE'
+  | 'PLAY_NEXT'
+  | 'CLEAR_QUEUE'
+  | 'LIKE_TRACK'
+  | 'UNLIKE_TRACK'
+  | 'UPDATE_SETTINGS'
+  | 'PLAYLIST_CREATE'
+  | 'PLAYLIST_ADD_TRACK'
+  | 'PLAYLIST_REMOVE_TRACK'
+  | 'PLAYLIST_DELETE'
+  | 'CLEAR_HISTORY'
+  | 'CLEAR_DOWNLOADS';
   payload?: any;
   verified?: boolean;
 }
@@ -111,20 +117,20 @@ export interface NeoToolDefinition {
   name: string;
   description: string;
   category:
-    | 'PLAYBACK'
-    | 'QUEUE'
-    | 'SEARCH'
-    | 'LIBRARY'
-    | 'PLAYLISTS'
-    | 'HISTORY'
-    | 'DOWNLOADS'
-    | 'DEVICES'
-    | 'AUDIO'
-    | 'SETTINGS'
-    | 'LYRICS'
-    | 'RECOMMENDATIONS'
-    | 'HELP'
-    | 'MUSIC';
+  | 'PLAYBACK'
+  | 'QUEUE'
+  | 'SEARCH'
+  | 'LIBRARY'
+  | 'PLAYLISTS'
+  | 'HISTORY'
+  | 'DOWNLOADS'
+  | 'DEVICES'
+  | 'AUDIO'
+  | 'SETTINGS'
+  | 'LYRICS'
+  | 'RECOMMENDATIONS'
+  | 'HELP'
+  | 'MUSIC';
   permission: ToolPermission;
   riskLevel: ToolRiskLevel;
   requiresConfirmation: boolean;
@@ -370,6 +376,7 @@ NeoAIToolRegistry.registerTool({
   },
   handler: async (input, context) => {
     let targetTrack: Track | null = null;
+    let relatedTracks: Track[] = [];
 
     if (input.trackId) {
       if (context.clientState?.currentTrack?.id === input.trackId) {
@@ -381,22 +388,40 @@ NeoAIToolRegistry.registerTool({
 
     if (!targetTrack && (input.query || input.trackId)) {
       const cleanIntent = NeoQueryCleaner.clean(input.query || input.trackId);
+      const wantsKaraoke = /\b(karaoke|instrumental|type beat)\b/i.test(cleanIntent.cleanedSearchQuery);
+      const pickBest = (songs: Track[]) => {
+        if (!songs || songs.length === 0) return { primary: null as Track | null, list: [] as Track[] };
+        const filtered = wantsKaraoke
+          ? songs
+          : songs.filter((s) => !/\b(karaoke|type beat)\b/i.test(s.title));
+        const pool = filtered.length > 0 ? filtered : songs;
+        return { primary: pool[0] || null, list: pool.slice(0, 8) };
+      };
+
       let searchRes = await MusicSearchService.searchAll(cleanIntent.cleanedSearchQuery);
-      targetTrack = searchRes.songs[0] || null;
+      let picked = pickBest(searchRes.songs);
+      targetTrack = picked.primary;
+      relatedTracks = picked.list;
 
       // Fallback tiers for language/mood requests
       if (!targetTrack && cleanIntent.language) {
         if (cleanIntent.mood) {
           searchRes = await MusicSearchService.searchAll(`${cleanIntent.language} ${cleanIntent.mood}`);
-          targetTrack = searchRes.songs[0] || null;
+          picked = pickBest(searchRes.songs);
+          targetTrack = picked.primary;
+          relatedTracks = picked.list;
         }
         if (!targetTrack) {
           searchRes = await MusicSearchService.searchAll(`${cleanIntent.language} hits`);
-          targetTrack = searchRes.songs[0] || null;
+          picked = pickBest(searchRes.songs);
+          targetTrack = picked.primary;
+          relatedTracks = picked.list;
         }
         if (!targetTrack) {
           searchRes = await MusicSearchService.searchAll(cleanIntent.language);
-          targetTrack = searchRes.songs[0] || null;
+          picked = pickBest(searchRes.songs);
+          targetTrack = picked.primary;
+          relatedTracks = picked.list;
         }
       }
     }
@@ -413,14 +438,15 @@ NeoAIToolRegistry.registerTool({
       };
     }
 
-    const bound = NeoTruthEngine.tag({ track: targetTrack, verified: true }, 'REAL_LIVE', 'GlobalPlayer');
+    const queueTracks = relatedTracks.length > 0 ? relatedTracks : [targetTrack];
+    const bound = NeoTruthEngine.tag({ track: targetTrack, tracks: queueTracks, verified: true }, 'REAL_LIVE', 'GlobalPlayer');
     return {
       success: true,
       data: bound.data,
       message: `Now playing "${targetTrack.title}" by ${targetTrack.artist || targetTrack.artists?.join(', ')}.`,
       clientDirective: {
         type: 'PLAY_TRACK',
-        payload: { track: targetTrack, queue: [targetTrack], verified: true },
+        payload: { track: targetTrack, queue: queueTracks, verified: true },
         verified: true,
       },
       source: 'GlobalPlayer',
@@ -753,14 +779,19 @@ NeoAIToolRegistry.registerTool({
     }
 
     const verifiedTracks = searchRes.songs.slice(0, limit).map((t: Track) => ({
+      ...t,
       id: t.id,
       canonicalId: t.canonicalId || t.id,
       title: t.title,
       artist: t.artist || (t.artists ? t.artists.join(', ') : 'Unknown'),
+      artists: t.artists || [t.artist || 'Unknown'],
       album: t.album || 'Single',
       duration: t.duration || 210,
+      durationMs: t.durationMs || (t.duration || 210) * 1000,
       coverUrl: t.coverUrl,
       source: t.source,
+      sourceId: t.sourceId,
+      playable: t.playable ?? true,
     }));
 
     const bound = NeoTruthEngine.tag(
@@ -799,18 +830,26 @@ NeoAIToolRegistry.registerTool({
     },
   },
   handler: async (input) => {
-    const cleanQ = [input.genre, input.mood, 'hits'].filter(Boolean).join(' ') || 'trending';
+    const cleanQ = [input.genre, input.mood].filter(Boolean).join(' ')
+      ? `${[input.genre, input.mood].filter(Boolean).join(' ')} songs`
+      : 'latest trending hits mix';
     const limit = Math.min(input.limit || 6, 10);
     const searchRes = await MusicSearchService.searchAll(cleanQ);
 
     const tracks = searchRes.songs.slice(0, limit).map((t: Track) => ({
+      ...t,
       id: t.id,
       canonicalId: t.canonicalId || t.id,
       title: t.title,
       artist: t.artist || (t.artists ? t.artists.join(', ') : 'Unknown'),
-      album: t.album,
-      duration: t.duration,
+      artists: t.artists || [t.artist || 'Unknown'],
+      album: t.album || 'Single',
+      duration: t.duration || 210,
+      durationMs: t.durationMs || (t.duration || 210) * 1000,
       coverUrl: t.coverUrl,
+      source: t.source,
+      sourceId: t.sourceId,
+      playable: t.playable ?? true,
     }));
 
     const bound = NeoTruthEngine.tag({ total: tracks.length, tracks }, 'REAL_EXTERNAL_API', 'RecommendationEngine');
@@ -837,6 +876,7 @@ NeoAIToolRegistry.registerTool({
     type: 'object',
     properties: {
       name: { type: 'string', description: 'Playlist title' },
+      query: { type: 'string', description: 'Direct search seed if available' },
       language: { type: 'string', description: 'Language seed (e.g. Bengali, Hindi, English)' },
       mood: { type: 'string', description: 'Mood/vibe (e.g. evening, acoustic, relaxing)' },
       targetDurationMinutes: { type: 'number', description: 'Target playlist duration in minutes (e.g. 45)' },
@@ -847,7 +887,9 @@ NeoAIToolRegistry.registerTool({
   handler: async (input, context) => {
     const targetMin = input.targetDurationMinutes || 45;
     const targetSec = targetMin * 60;
-    const cleanSearch = [input.language, input.mood, 'acoustic melodies'].filter(Boolean).join(' ');
+    const cleanSearch = input.query?.trim()
+      || [input.language, input.mood, input.mood ? 'hits' : 'acoustic melodies'].filter(Boolean).join(' ')
+      || 'trending hits';
 
     const searchRes = await MusicSearchService.searchAll(cleanSearch);
     const recentHistoryIds = new Set(
@@ -885,10 +927,19 @@ NeoAIToolRegistry.registerTool({
         totalTracks: selectedTracks.length,
         totalDurationMinutes: formattedDurationMin,
         tracks: selectedTracks.map((t) => ({
+          ...t,
           id: t.id,
+          canonicalId: t.canonicalId || t.id,
           title: t.title,
-          artist: t.artist || t.artists?.join(', '),
-          duration: t.duration,
+          artist: t.artist || t.artists?.join(', ') || 'Unknown',
+          artists: t.artists || [t.artist || 'Unknown'],
+          album: t.album || 'Single',
+          duration: t.duration || 210,
+          durationMs: t.durationMs || (t.duration || 210) * 1000,
+          coverUrl: t.coverUrl,
+          source: t.source,
+          sourceId: t.sourceId,
+          playable: t.playable ?? true,
         })),
         verified: true,
       },
@@ -897,14 +948,18 @@ NeoAIToolRegistry.registerTool({
     );
 
     return {
-      success: true,
+      success: selectedTracks.length > 0,
       data: bound.data,
-      message: `Created playlist "${input.name}" with ${selectedTracks.length} tracks (${formattedDurationMin} minutes).`,
-      clientDirective: {
-        type: 'PLAY_TRACK',
-        payload: { track: selectedTracks[0], queue: selectedTracks, verified: true },
-        verified: true,
-      },
+      message: selectedTracks.length > 0
+        ? `Created playlist "${input.name}" with ${selectedTracks.length} tracks (${formattedDurationMin} minutes).`
+        : `No tracks found to populate playlist "${input.name}".`,
+      clientDirective: selectedTracks.length > 0
+        ? {
+          type: 'PLAY_TRACK',
+          payload: { track: selectedTracks[0], queue: selectedTracks, verified: true },
+          verified: true,
+        }
+        : undefined,
       source: 'NeoTunesPlaylistStore',
       provenance: bound.provenance,
       fetchedAt: bound.provenance.verifiedAt,
@@ -1068,17 +1123,38 @@ NeoAIToolRegistry.registerTool({
     },
     required: ['name'],
   },
-  handler: async (input) => {
-    const playlistId = `pl_${Date.now()}`;
+  handler: async (input, context) => {
+    let playlistId = `local_pl_${Date.now()}`;
+    let provenanceType: TruthSourceType = 'REAL_LIVE';
+
+    if (context?.userId && !context?.isGuest) {
+      try {
+        const res = await sql`
+          INSERT INTO playlists (user_id, name, description, is_public)
+          VALUES (${context.userId}, ${input.name}, ${input.description || ''}, true)
+          RETURNING id
+        `;
+        if (res?.[0]?.id) {
+          playlistId = String(res[0].id);
+          provenanceType = 'REAL_DATABASE';
+        }
+      } catch { }
+    }
+
     const bound = NeoTruthEngine.tag(
       { playlistId, name: input.name, description: input.description || '', tracks: [] },
-      'REAL_DATABASE',
+      provenanceType,
       'NeoTunesPlaylistStore'
     );
     return {
       success: true,
       data: bound.data,
       message: `Created playlist "${input.name}".`,
+      clientDirective: {
+        type: 'PLAYLIST_CREATE',
+        payload: { id: playlistId, name: input.name, description: input.description || '' },
+        verified: true,
+      },
       source: 'NeoTunesPlaylistStore',
       provenance: bound.provenance,
       fetchedAt: bound.provenance.verifiedAt,
@@ -1098,15 +1174,21 @@ NeoAIToolRegistry.registerTool({
     properties: {
       playlistId: { type: 'string' },
       trackId: { type: 'string' },
+      trackTitle: { type: 'string' },
     },
     required: ['playlistId', 'trackId'],
   },
   handler: async (input) => {
-    const bound = NeoTruthEngine.tag({ playlistId: input.playlistId, addedTrackId: input.trackId }, 'REAL_DATABASE', 'NeoTunesPlaylistStore');
+    const bound = NeoTruthEngine.tag({ playlistId: input.playlistId, addedTrackId: input.trackId }, 'REAL_LIVE', 'NeoTunesPlaylistStore');
     return {
       success: true,
       data: bound.data,
       message: 'Added track to playlist.',
+      clientDirective: {
+        type: 'PLAYLIST_ADD_TRACK',
+        payload: { playlistId: input.playlistId, trackId: input.trackId, trackTitle: input.trackTitle },
+        verified: true,
+      },
       source: 'NeoTunesPlaylistStore',
       provenance: bound.provenance,
       fetchedAt: bound.provenance.verifiedAt,
@@ -1130,11 +1212,16 @@ NeoAIToolRegistry.registerTool({
     required: ['playlistId', 'trackId'],
   },
   handler: async (input) => {
-    const bound = NeoTruthEngine.tag({ playlistId: input.playlistId, removedTrackId: input.trackId }, 'REAL_DATABASE', 'NeoTunesPlaylistStore');
+    const bound = NeoTruthEngine.tag({ playlistId: input.playlistId, removedTrackId: input.trackId }, 'REAL_LIVE', 'NeoTunesPlaylistStore');
     return {
       success: true,
       data: bound.data,
       message: 'Removed track from playlist.',
+      clientDirective: {
+        type: 'PLAYLIST_REMOVE_TRACK',
+        payload: { playlistId: input.playlistId, trackId: input.trackId },
+        verified: true,
+      },
       source: 'NeoTunesPlaylistStore',
       provenance: bound.provenance,
       fetchedAt: bound.provenance.verifiedAt,
@@ -1411,7 +1498,7 @@ NeoAIToolRegistry.registerTool({
           };
         }
       }
-    } catch {}
+    } catch { }
 
     const bound = NeoTruthEngine.tag(null, 'UNKNOWN', 'LRCLIB');
     return {
@@ -1747,12 +1834,18 @@ NeoAIToolRegistry.registerTool({
     properties: { playlistId: { type: 'string' } },
     required: ['playlistId'],
   },
-  handler: async (input) => {
-    const bound = NeoTruthEngine.tag({ deletedPlaylistId: input.playlistId, verified: true }, 'REAL_DATABASE', 'NeoTunesPlaylistStore');
+  handler: async (input, context) => {
+    if (context?.userId && !context?.isGuest) {
+      try {
+        await sql`DELETE FROM playlists WHERE id = ${input.playlistId} AND user_id = ${context.userId}`;
+      } catch { }
+    }
+    const bound = NeoTruthEngine.tag({ deletedPlaylistId: input.playlistId, verified: true }, 'REAL_LIVE', 'NeoTunesPlaylistStore');
     return {
       success: true,
       data: bound.data,
       message: `Playlist "${input.playlistId}" permanently deleted.`,
+      clientDirective: { type: 'PLAYLIST_DELETE', payload: { playlistId: input.playlistId }, verified: true },
       source: 'NeoTunesPlaylistStore',
       provenance: bound.provenance,
       fetchedAt: bound.provenance.verifiedAt,
@@ -1768,12 +1861,18 @@ NeoAIToolRegistry.registerTool({
   riskLevel: 'HIGH',
   requiresConfirmation: true,
   inputSchema: { type: 'object', properties: {} },
-  handler: async () => {
-    const bound = NeoTruthEngine.tag({ cleared: true, verified: true }, 'REAL_DATABASE', 'EventCollector');
+  handler: async (_, context) => {
+    if (context?.userId && !context?.isGuest) {
+      try {
+        await sql`DELETE FROM listening_history WHERE user_id = ${context.userId}`;
+      } catch { }
+    }
+    const bound = NeoTruthEngine.tag({ cleared: true, verified: true }, 'REAL_LIVE', 'EventCollector');
     return {
       success: true,
       data: bound.data,
       message: 'Listening history cleared.',
+      clientDirective: { type: 'CLEAR_HISTORY', payload: {}, verified: true },
       source: 'EventCollector',
       provenance: bound.provenance,
       fetchedAt: bound.provenance.verifiedAt,
@@ -1790,11 +1889,12 @@ NeoAIToolRegistry.registerTool({
   requiresConfirmation: true,
   inputSchema: { type: 'object', properties: {} },
   handler: async () => {
-    const bound = NeoTruthEngine.tag({ totalBytesFreed: 0, verified: true }, 'REAL_LIVE', 'OfflineStorage');
+    const bound = NeoTruthEngine.tag({ cleared: true, verified: true }, 'REAL_LIVE', 'OfflineStorage');
     return {
       success: true,
       data: bound.data,
-      message: 'All offline downloads removed.',
+      message: 'Offline download vault cleared.',
+      clientDirective: { type: 'CLEAR_DOWNLOADS', payload: {}, verified: true },
       source: 'OfflineStorage',
       provenance: bound.provenance,
       fetchedAt: bound.provenance.verifiedAt,

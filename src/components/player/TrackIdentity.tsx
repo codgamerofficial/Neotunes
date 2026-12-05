@@ -99,17 +99,17 @@ export default function TrackIdentity({
       {/* Track Title (1-2 lines with full text handling) */}
       <div className="space-y-0.5 max-w-lg px-3 mx-auto">
         <h1 
-          className="text-base sm:text-lg md:text-xl lg:text-[22px] font-extrabold text-[#F5F7FA] tracking-tight leading-snug line-clamp-2"
+          className="text-base sm:text-lg md:text-xl lg:text-[22px] font-extrabold text-white tracking-tight leading-snug line-clamp-2"
           title={track.title}
         >
           {track.title}
         </h1>
 
         {/* Artist */}
-        <div className="text-xs sm:text-sm font-semibold text-[#9AA1AD] line-clamp-1">
+        <div className="text-xs sm:text-sm font-semibold text-white/70 line-clamp-1">
           <Link
             href={`/search?q=${encodeURIComponent(fullArtistName)}`}
-            className="hover:text-[#00E5FF] hover:underline transition-colors"
+            className="hover:text-[var(--keyColor)] hover:underline transition-colors"
           >
             {fullArtistName}
           </Link>
@@ -117,7 +117,7 @@ export default function TrackIdentity({
 
         {/* Album / Context */}
         {albumTitle && (
-          <p className="text-[10px] sm:text-xs text-[#9AA1AD]/60 line-clamp-1 font-medium">
+          <p className="text-[10px] sm:text-xs text-white/55 line-clamp-1 font-medium">
             {albumTitle}
           </p>
         )}
@@ -133,12 +133,12 @@ export default function TrackIdentity({
             likeAnimating ? 'scale-125' : 'scale-100'
           } ${
             isLiked
-              ? 'bg-[#DFFF00]/15 border-[#DFFF00]/50 text-[#DFFF00] shadow-[0_0_15px_rgba(223,255,0,0.25)]'
-              : 'bg-white/5 border-white/10 text-[#9AA1AD] hover:text-white hover:bg-white/10'
+              ? 'bg-[var(--keyColor)]/20 border-[var(--keyColor)]/55 text-[var(--keyColor)] shadow-md'
+              : 'bg-white/10 border-white/15 text-white/75 hover:text-white hover:bg-white/15'
           }`}
           title={isLiked ? 'Liked' : 'Like'}
         >
-          <Heart className={`h-4 w-4 ${isLiked ? 'fill-[#DFFF00]' : ''}`} />
+          <Heart className={`h-4 w-4 ${isLiked ? 'fill-current' : ''}`} />
         </button>
 
         {/* Save / Add to Playlist */}
@@ -147,8 +147,8 @@ export default function TrackIdentity({
           aria-label={isSaved ? 'Saved to library' : 'Save to playlist'}
           className={`h-11 w-11 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
             isSaved
-              ? 'bg-[#DFFF00]/15 border-[#DFFF00]/50 text-[#DFFF00]'
-              : 'bg-white/5 border-white/10 text-[#9AA1AD] hover:text-white hover:bg-white/10'
+              ? 'bg-[var(--keyColor)]/20 border-[var(--keyColor)]/55 text-[var(--keyColor)]'
+              : 'bg-white/10 border-white/15 text-white/75 hover:text-white hover:bg-white/15'
           }`}
           title="Add to Playlist"
         >
@@ -159,7 +159,7 @@ export default function TrackIdentity({
         <button
           onClick={handleShareClick}
           aria-label="Share Track"
-          className="h-11 w-11 rounded-full bg-white/5 border border-white/10 text-[#9AA1AD] hover:text-white hover:bg-white/10 flex items-center justify-center transition-all cursor-pointer"
+          className="h-11 w-11 rounded-full bg-white/10 border border-white/15 text-white/75 hover:text-white hover:bg-white/15 flex items-center justify-center transition-all cursor-pointer"
           title="Share Track"
         >
           <Share2 className="h-4 w-4" />
@@ -172,7 +172,7 @@ export default function TrackIdentity({
             onOpenOptions?.();
           }}
           aria-label="More Options"
-          className="h-11 w-11 rounded-full bg-white/5 border border-white/10 text-[#9AA1AD] hover:text-white hover:bg-white/10 flex items-center justify-center transition-all cursor-pointer"
+          className="h-11 w-11 rounded-full bg-white/10 border border-white/15 text-white/75 hover:text-white hover:bg-white/15 flex items-center justify-center transition-all cursor-pointer"
           title="More Options"
         >
           <MoreHorizontal className="h-4 w-4" />

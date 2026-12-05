@@ -128,30 +128,72 @@ export class AutoplayCoordinator {
       if (store.autoplayQueue.length >= 3) return;
 
       try {
-        const needed = 3 - store.autoplayQueue.length;
-        const recommendations = await SmartRecommender.prefetchNextTracks(
-          {
-            currentTrack: store.currentTrack,
-            history: store.history,
-            sessionPlayedIds: [
-              ...store.sessionPlayedIds,
-              ...store.autoplayQueue.map((t) => t.id),
-            ],
-            sessionSkippedIds: store.sessionSkippedIds,
-            mode: store.autoplayMode,
-            diversityLevel: store.diversityLevel,
-          },
-          needed
-        );
+        const needed = Math.max(3, 10 - store.autoplayQueue.length);
+        const seedVid = store.currentTrack.sourceId && store.currentTrack.sourceId.length === 11
+          ? store.currentTrack.sourceId
+          : (store.currentTrack.id.startsWith('yt_') ? store.currentTrack.id.replace('yt_', '') : '');
+
+        let ytmRadioTracks: any[] = [];
+        if (seedVid && seedVid.length === 11) {
+          try {
+            const res = await fetch(`/api/ytmusic?action=upnext&id=${encodeURIComponent(seedVid)}`);
+            if (res.ok) {
+              const data = await res.json();
+              const existingIds = new Set([
+                store.currentTrack.id,
+                ...store.queue.map((t) => t.id),
+                ...store.autoplayQueue.map((t) => t.id),
+                ...store.sessionPlayedIds,
+                ...store.sessionSkippedIds,
+              ]);
+              ytmRadioTracks = (data.tracks || [])
+                .filter((t: any) => t.videoId && !existingIds.has(`yt_${t.videoId}`) && !existingIds.has(t.videoId))
+                .slice(0, needed)
+                .map((t: any) => ({
+                  id: `yt_${t.videoId}`,
+                  canonicalId: `youtube:video:${t.videoId}`,
+                  source: 'youtube' as const,
+                  sourceId: t.videoId,
+                  sourceType: 'youtube' as const,
+                  title: t.title,
+                  artists: (t.artists || []).map((a: any) => a.name),
+                  artist: (t.artists || []).map((a: any) => a.name).join(', ') || 'Artist',
+                  album: t.album?.name || 'YouTube Music Radio',
+                  artworkUrl: t.thumbnail || `https://i.ytimg.com/vi/${t.videoId}/hqdefault.jpg`,
+                  coverUrl: t.thumbnail || `https://i.ytimg.com/vi/${t.videoId}/hqdefault.jpg`,
+                  duration: t.durationSec || 210,
+                  durationMs: (t.durationSec || 210) * 1000,
+                  playable: true,
+                  explicit: Boolean(t.explicit),
+                }));
+            }
+          } catch {}
+        }
+
+        const recommendations = ytmRadioTracks.length > 0
+          ? ytmRadioTracks
+          : await SmartRecommender.prefetchNextTracks(
+              {
+                currentTrack: store.currentTrack,
+                history: store.history,
+                sessionPlayedIds: [
+                  ...store.sessionPlayedIds,
+                  ...store.autoplayQueue.map((t) => t.id),
+                ],
+                sessionSkippedIds: store.sessionSkippedIds,
+                mode: store.autoplayMode,
+                diversityLevel: store.diversityLevel,
+              },
+              Math.min(needed, 4)
+            );
 
         if (recommendations.length > 0) {
-          const merged = [...store.autoplayQueue, ...recommendations];
+          const merged = [...store.autoplayQueue, ...recommendations].slice(0, 10);
           store.setAutoplayQueue(merged);
           console.log(
             `[AutoplayCoordinator] Pre-fetched ${recommendations.length} smart recommendations for queue.`
           );
 
-          // Warm up stream cache for the very first item
           if (recommendations[0]) {
             store.prefetchStream(recommendations[0]);
           }

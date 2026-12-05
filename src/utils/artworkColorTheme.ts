@@ -13,7 +13,7 @@ export interface ArtworkColorTheme {
   isWarm: boolean;          // Warm vs cool tone flag
 }
 
-export const NEO_LIME = '#DFFF00';
+export const NEO_LIME = '#FA586A';
 
 // Preset themes for famous tracks to match references with 100% precision
 const PRESET_THEMES: Record<string, ArtworkColorTheme> = {

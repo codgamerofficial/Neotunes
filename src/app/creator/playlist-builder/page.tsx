@@ -79,41 +79,41 @@ function PlaylistBuilderContent() {
     <div className="p-4 sm:p-6 md:p-10 space-y-8 bg-transparent text-[#F5F5F7] font-sans select-none pb-44 md:pb-28 max-w-4xl mx-auto min-h-screen">
       
       {/* Header */}
-      <div className="space-y-2 border-b border-white/10 pb-4">
-        <h1 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-3">
+      <div className="space-y-2 border-b border-[var(--border-subtle)] pb-4">
+        <h1 className="text-2xl font-extrabold text-[var(--systemPrimary)] tracking-tight flex items-center gap-3">
           <FolderPlus className="h-7 w-7 text-[#00D9FF]" /> {isSmartMode ? 'Smart Playlist Lab' : 'Playlist Builder & Editor'}
         </h1>
-        <p className="text-xs text-[#A1A1A6]">
+        <p className="text-xs text-[var(--systemSecondary)]">
           Organize canonical tracks, run health checks, and manage playlist metadata.
         </p>
       </div>
 
       {/* Metadata Inputs */}
-      <div className="p-6 rounded-3xl bg-[#090C12] border border-white/10 space-y-4 shadow-xl">
+      <div className="p-6 rounded-3xl bg-[#090C12] border border-[var(--border-subtle)] space-y-4 shadow-xl">
         <div className="space-y-2">
-          <label className="block text-xs font-mono font-bold text-white uppercase">Playlist Title</label>
+          <label className="block text-xs font-mono font-bold text-[var(--systemPrimary)] uppercase">Playlist Title</label>
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full p-3.5 rounded-2xl bg-black/60 border border-white/10 text-sm font-bold text-white focus:outline-none focus:border-[#00D9FF]"
+            className="w-full p-3.5 rounded-2xl bg-black/60 border border-[var(--border-subtle)] text-sm font-bold text-white focus:outline-none focus:border-[#00D9FF]"
           />
         </div>
 
         <div className="space-y-2">
-          <label className="block text-xs font-mono font-bold text-white uppercase">Description</label>
+          <label className="block text-xs font-mono font-bold text-[var(--systemPrimary)] uppercase">Description</label>
           <input
             type="text"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full p-3.5 rounded-2xl bg-black/60 border border-white/10 text-xs text-white/80 focus:outline-none focus:border-[#00D9FF]"
+            className="w-full p-3.5 rounded-2xl bg-black/60 border border-[var(--border-subtle)] text-xs text-[var(--systemSecondary)] focus:outline-none focus:border-[#00D9FF]"
           />
         </div>
 
         {isSmartMode && (
           <button
             onClick={handleGenerateSmart}
-            className="px-5 py-2.5 rounded-full bg-[#DFFF00] text-black font-mono font-bold text-xs uppercase tracking-wider hover:scale-105 transition-all cursor-pointer flex items-center gap-2"
+            className="px-5 py-2.5 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] font-mono font-bold text-xs uppercase tracking-wider hover:scale-105 transition-all cursor-pointer flex items-center gap-2"
           >
             <Sparkles className="h-4 w-4" /> Run Smart Rule Generator
           </button>
@@ -122,20 +122,20 @@ function PlaylistBuilderContent() {
 
       {/* Playlist Health Summary (Section 45 & 49) */}
       {health && (
-        <div className="p-6 rounded-3xl bg-[#0A0D14] border border-white/10 flex items-center justify-between gap-4 shadow-xl">
+        <div className="p-6 rounded-3xl bg-[#0A0D14] border border-[var(--border-subtle)] flex items-center justify-between gap-4 shadow-xl">
           <div className="flex items-center gap-3">
             <div className="p-3 rounded-2xl bg-emerald-500/10 text-emerald-400">
               <ShieldCheck className="h-6 w-6" />
             </div>
             <div>
               <span className="text-[10px] font-mono text-emerald-400 uppercase font-bold tracking-wider">Playlist Health</span>
-              <h3 className="text-xl font-black text-white">{health.healthScore} / 100</h3>
+              <h3 className="text-xl font-black text-[var(--systemPrimary)]">{health.healthScore} / 100</h3>
             </div>
           </div>
 
           <div className="text-right text-xs space-y-0.5">
-            <span className="block font-bold text-white">{health.totalTracks} Tracks • {Math.floor(health.totalDuration / 60)} mins</span>
-            <span className="text-[10px] font-mono text-[#A1A1A6] block">{health.duplicatesCount} Duplicates • {health.artistDiversityScore}% Artist Diversity</span>
+            <span className="block font-bold text-[var(--systemPrimary)]">{health.totalTracks} Tracks • {Math.floor(health.totalDuration / 60)} mins</span>
+            <span className="text-[10px] font-mono text-[var(--systemSecondary)] block">{health.duplicatesCount} Duplicates • {health.artistDiversityScore}% Artist Diversity</span>
           </div>
         </div>
       )}
@@ -143,7 +143,7 @@ function PlaylistBuilderContent() {
       {/* Toolbar & Tracks List */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-mono font-bold text-white uppercase tracking-wider">Tracks ({tracks.length})</h3>
+          <h3 className="text-xs font-mono font-bold text-[var(--systemPrimary)] uppercase tracking-wider">Tracks ({tracks.length})</h3>
           {selectedTrackIds.length > 0 && (
             <button
               onClick={handleBulkRemove}
@@ -164,7 +164,7 @@ function PlaylistBuilderContent() {
               <div
                 key={t.id || t.canonicalId}
                 className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
-                  isSelected ? 'bg-[#00D9FF]/10 border-[#00D9FF]' : 'bg-white/5 border-white/10 hover:bg-white/10'
+                  isSelected ? 'bg-[#00D9FF]/10 border-[#00D9FF]' : 'bg-[var(--systemQuinary)] border-[var(--border-subtle)] hover:bg-white/10'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -174,18 +174,18 @@ function PlaylistBuilderContent() {
                     onChange={() => handleToggleSelect(t.id || t.canonicalId)}
                     className="w-4 h-4 rounded accent-[#00D9FF] cursor-pointer"
                   />
-                  <div className="w-10 h-10 rounded-xl overflow-hidden shrink-0 border border-white/10">
+                  <div className="w-10 h-10 rounded-xl overflow-hidden shrink-0 border border-[var(--border-subtle)]">
                     <Artwork source={coverUrl} size="small" alt={t.title} type="track" className="w-full h-full object-cover" />
                   </div>
                   <div className="min-w-0">
-                    <h4 className="text-xs font-bold text-white truncate">{t.title}</h4>
-                    <p className="text-[11px] text-[#A1A1A6] truncate">{artistStr}</p>
+                    <h4 className="text-xs font-bold text-[var(--systemPrimary)] truncate">{t.title}</h4>
+                    <p className="text-[11px] text-[var(--systemSecondary)] truncate">{artistStr}</p>
                   </div>
                 </div>
 
                 <button
                   onClick={() => playTrack(t, tracks)}
-                  className="p-2 rounded-full bg-white/5 hover:bg-[#00D9FF] hover:text-black text-white/70 transition-all cursor-pointer"
+                  className="p-2 rounded-full bg-[var(--systemQuinary)] hover:bg-[#00D9FF] hover:text-black text-[var(--systemSecondary)] transition-all cursor-pointer"
                 >
                   <Play className="h-4 w-4 fill-current" />
                 </button>
@@ -202,7 +202,7 @@ function PlaylistBuilderContent() {
 export default function PlaylistBuilderPage() {
   return (
     <FeatureErrorBoundary featureName="Playlist Builder">
-      <Suspense fallback={<div className="p-10 text-white text-xs font-mono">Loading Playlist Builder...</div>}>
+      <Suspense fallback={<div className="p-10 text-[var(--systemPrimary)] text-xs font-mono">Loading Playlist Builder...</div>}>
         <PlaylistBuilderContent />
       </Suspense>
     </FeatureErrorBoundary>

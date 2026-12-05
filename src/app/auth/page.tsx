@@ -166,10 +166,10 @@ function AuthContent() {
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col justify-between p-4 sm:p-8 md:p-10 bg-[#050608] text-[#F5F7FA] select-none font-sans relative overflow-hidden">
+    <div className="min-h-screen w-full flex flex-col justify-between p-4 sm:p-8 md:p-10 bg-[var(--pageBG)] text-[var(--systemPrimary)] select-none font-sans relative overflow-hidden">
       
       {/* Subtle Atmosphere Backdrop */}
-      <div className="absolute top-1/4 left-1/3 -z-10 h-96 w-96 rounded-full bg-[#DFFF00]/10 blur-[140px] pointer-events-none" />
+      <div className="absolute top-1/4 left-1/3 -z-10 h-96 w-96 rounded-full bg-[var(--keyColor)]/10 blur-[140px] pointer-events-none" />
       <div className="absolute bottom-1/4 right-1/3 -z-10 h-96 w-96 rounded-full bg-[#00E5FF]/10 blur-[140px] pointer-events-none" />
 
       {/* Top Header */}
@@ -178,7 +178,7 @@ function AuthContent() {
         
         <button
           onClick={() => router.push('/welcome')}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-semibold text-[#9AA1AD] hover:text-white transition-all cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-semibold text-[var(--systemSecondary)] hover:text-white transition-all cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Welcome
         </button>
@@ -194,7 +194,7 @@ function AuthContent() {
             {mode === 'signup' && 'Create your account'}
             {mode === 'forgot' && 'Reset your password'}
           </h1>
-          <p className="text-xs sm:text-sm text-[#9AA1AD] font-medium">
+          <p className="text-xs sm:text-sm text-[var(--systemSecondary)] font-medium">
             {mode === 'signin' && 'Enter your credentials to access your library and personalized mixes.'}
             {mode === 'signup' && 'Join NeoTunes to stream high-fidelity music and build your collection.'}
             {mode === 'forgot' && 'We will send you a secure link to reset your account password.'}
@@ -234,18 +234,18 @@ function AuthContent() {
           {/* Display Name (Sign Up Only) */}
           {mode === 'signup' && (
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-[#9AA1AD]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[var(--systemSecondary)]">
                 Full Name
               </label>
               <div className="relative flex items-center">
-                <User className="absolute left-4 h-4 w-4 text-[#9AA1AD] pointer-events-none" />
+                <User className="absolute left-4 h-4 w-4 text-[var(--systemSecondary)] pointer-events-none" />
                 <input
                   type="text"
                   required
                   placeholder="Your Name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-[#11141A] border border-white/10 text-white placeholder-[#9AA1AD] text-xs sm:text-sm outline-none focus:border-[#DFFF00] transition-colors"
+                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-[var(--surface-glass)] border border-white/10 text-white placeholder:text-[var(--systemTertiary)] text-xs sm:text-sm outline-none focus:border-[var(--keyColor)] transition-colors"
                 />
               </div>
             </div>
@@ -253,18 +253,18 @@ function AuthContent() {
 
           {/* Email Address */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold uppercase tracking-wider text-[#9AA1AD]">
+            <label className="text-xs font-bold uppercase tracking-wider text-[var(--systemSecondary)]">
               Email Address
             </label>
             <div className="relative flex items-center">
-              <Mail className="absolute left-4 h-4 w-4 text-[#9AA1AD] pointer-events-none" />
+              <Mail className="absolute left-4 h-4 w-4 text-[var(--systemSecondary)] pointer-events-none" />
               <input
                 type="email"
                 required
                 placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full pl-11 pr-4 py-3 rounded-2xl bg-[#11141A] border border-white/10 text-white placeholder-[#9AA1AD] text-xs sm:text-sm outline-none focus:border-[#DFFF00] transition-colors"
+                className="w-full pl-11 pr-4 py-3 rounded-2xl bg-[var(--surface-glass)] border border-white/10 text-white placeholder:text-[var(--systemTertiary)] text-xs sm:text-sm outline-none focus:border-[var(--keyColor)] transition-colors"
               />
             </div>
           </div>
@@ -273,7 +273,7 @@ function AuthContent() {
           {mode !== 'forgot' && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-bold uppercase tracking-wider text-[#9AA1AD]">
+                <label className="text-xs font-bold uppercase tracking-wider text-[var(--systemSecondary)]">
                   Password
                 </label>
                 {mode === 'signin' && (
@@ -287,19 +287,19 @@ function AuthContent() {
                 )}
               </div>
               <div className="relative flex items-center">
-                <Lock className="absolute left-4 h-4 w-4 text-[#9AA1AD] pointer-events-none" />
+                <Lock className="absolute left-4 h-4 w-4 text-[var(--systemSecondary)] pointer-events-none" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-11 pr-11 py-3 rounded-2xl bg-[#11141A] border border-white/10 text-white placeholder-[#9AA1AD] text-xs sm:text-sm outline-none focus:border-[#DFFF00] transition-colors"
+                  className="w-full pl-11 pr-11 py-3 rounded-2xl bg-[var(--surface-glass)] border border-white/10 text-white placeholder:text-[var(--systemTertiary)] text-xs sm:text-sm outline-none focus:border-[var(--keyColor)] transition-colors"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 p-1 text-[#9AA1AD] hover:text-white"
+                  className="absolute right-3.5 p-1 text-[var(--systemSecondary)] hover:text-white"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -310,23 +310,23 @@ function AuthContent() {
           {/* Confirm Password (Sign Up Only) */}
           {mode === 'signup' && (
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-[#9AA1AD]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[var(--systemSecondary)]">
                 Confirm Password
               </label>
               <div className="relative flex items-center">
-                <Lock className="absolute left-4 h-4 w-4 text-[#9AA1AD] pointer-events-none" />
+                <Lock className="absolute left-4 h-4 w-4 text-[var(--systemSecondary)] pointer-events-none" />
                 <input
                   type={showConfirmPassword ? 'text' : 'password'}
                   required
                   placeholder="••••••••"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full pl-11 pr-11 py-3 rounded-2xl bg-[#11141A] border border-white/10 text-white placeholder-[#9AA1AD] text-xs sm:text-sm outline-none focus:border-[#DFFF00] transition-colors"
+                  className="w-full pl-11 pr-11 py-3 rounded-2xl bg-[var(--surface-glass)] border border-white/10 text-white placeholder:text-[var(--systemTertiary)] text-xs sm:text-sm outline-none focus:border-[var(--keyColor)] transition-colors"
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3.5 p-1 text-[#9AA1AD] hover:text-white"
+                  className="absolute right-3.5 p-1 text-[var(--systemSecondary)] hover:text-white"
                 >
                   {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -355,27 +355,27 @@ function AuthContent() {
         {/* Mode Switcher Footer */}
         <div className="text-center pt-2">
           {mode === 'signin' ? (
-            <p className="text-xs text-[#9AA1AD]">
+            <p className="text-xs text-[var(--systemSecondary)]">
               Don't have an account?{' '}
               <button
                 onClick={() => {
                   setErrorMessage(null);
                   setMode('signup');
                 }}
-                className="text-[#DFFF00] font-bold hover:underline cursor-pointer"
+                className="text-[var(--keyColor)] font-bold hover:underline cursor-pointer"
               >
                 Sign up
               </button>
             </p>
           ) : (
-            <p className="text-xs text-[#9AA1AD]">
+            <p className="text-xs text-[var(--systemSecondary)]">
               Already have an account?{' '}
               <button
                 onClick={() => {
                   setErrorMessage(null);
                   setMode('signin');
                 }}
-                className="text-[#DFFF00] font-bold hover:underline cursor-pointer"
+                className="text-[var(--keyColor)] font-bold hover:underline cursor-pointer"
               >
                 Sign in
               </button>
@@ -386,7 +386,7 @@ function AuthContent() {
       </main>
 
       {/* Footer */}
-      <footer className="text-center text-[11px] text-[#9AA1AD] pt-4 border-t border-white/5 max-w-md mx-auto w-full z-10">
+      <footer className="text-center text-[11px] text-[var(--systemSecondary)] pt-4 border-t border-white/5 max-w-md mx-auto w-full z-10">
         Protected by NeoTunes End-to-End Encryption &amp; Supabase Auth.
       </footer>
 
@@ -396,7 +396,7 @@ function AuthContent() {
 
 export default function AuthPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#050608] flex items-center justify-center text-xs text-[#9AA1AD]">Loading...</div>}>
+    <Suspense fallback={<div className="min-h-screen bg-[var(--pageBG)] flex items-center justify-center text-xs text-[var(--systemSecondary)]">Loading...</div>}>
       <AuthContent />
     </Suspense>
   );

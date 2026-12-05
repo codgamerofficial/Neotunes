@@ -52,7 +52,7 @@ function UpNextTab({ onOpenFullQueue }: { onOpenFullQueue?: () => void }) {
               onClick={() => playTrack(item)}
               className={`p-2 rounded-xl flex items-center justify-between gap-2.5 transition-all cursor-pointer group ${
                 isCurrent
-                  ? 'bg-[#DFFF00]/10 border border-[#DFFF00]/30 text-white'
+                  ? 'bg-[var(--keyColor)]/10 border border-[var(--keyColor)]/30 text-white'
                   : 'bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.04]'
               }`}
             >
@@ -66,22 +66,22 @@ function UpNextTab({ onOpenFullQueue }: { onOpenFullQueue?: () => void }) {
                   />
                   {isCurrent && (
                     <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                      <div className="w-2 h-2 rounded-full bg-[#DFFF00] animate-ping" />
+                      <div className="w-2 h-2 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] animate-ping" />
                     </div>
                   )}
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <div className={`text-xs font-bold truncate ${isCurrent ? 'text-[#DFFF00]' : 'text-[#F5F7FA] group-hover:text-[#DFFF00] transition-colors'}`}>
+                  <div className={`text-xs font-bold truncate ${isCurrent ? 'text-[var(--keyColor)]' : 'text-[var(--systemPrimary)] group-hover:text-[var(--keyColor)] transition-colors'}`}>
                     {item.title}
                   </div>
-                  <div className="text-[11px] text-[#9AA1AD] truncate mt-0.5">
+                  <div className="text-[11px] text-[var(--systemSecondary)] truncate mt-0.5">
                     {artist}
                   </div>
                 </div>
               </div>
 
-              <span className="text-[11px] text-[#9AA1AD] font-medium shrink-0">
+              <span className="text-[11px] text-[var(--systemSecondary)] font-medium shrink-0">
                 {formatTime(item.duration || 180)}
               </span>
             </div>
@@ -92,7 +92,7 @@ function UpNextTab({ onOpenFullQueue }: { onOpenFullQueue?: () => void }) {
       {onOpenFullQueue && (
         <button
           onClick={onOpenFullQueue}
-          className="mt-3 w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-[#F5F7FA] hover:text-[#DFFF00] transition-all cursor-pointer flex items-center justify-center gap-2 shrink-0"
+          className="mt-3 w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-[var(--systemPrimary)] hover:text-[var(--keyColor)] transition-all cursor-pointer flex items-center justify-center gap-2 shrink-0"
         >
           <ListMusic className="h-3.5 w-3.5" /> View Full Queue
         </button>
@@ -144,11 +144,11 @@ function RecommendationsTab({ track }: { track: Track | null }) {
   return (
     <div className="h-full overflow-y-auto scrollbar-none p-3 space-y-2 select-none">
       {loading ? (
-        <div className="text-xs text-[#9AA1AD] animate-pulse py-8 text-center">
+        <div className="text-xs text-[var(--systemSecondary)] animate-pulse py-8 text-center">
           Discovering similar tracks...
         </div>
       ) : recommendations.length === 0 ? (
-        <div className="text-xs text-[#9AA1AD] py-8 text-center">
+        <div className="text-xs text-[var(--systemSecondary)] py-8 text-center">
           No recommendations found for this track.
         </div>
       ) : (
@@ -172,10 +172,10 @@ function RecommendationsTab({ track }: { track: Track | null }) {
                 />
 
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-[#F5F7FA] group-hover:text-[#DFFF00] transition-colors truncate">
+                  <div className="text-xs font-bold text-[var(--systemPrimary)] group-hover:text-[var(--keyColor)] transition-colors truncate">
                     {rec.title}
                   </div>
-                  <div className="text-[11px] text-[#9AA1AD] truncate mt-0.5">
+                  <div className="text-[11px] text-[var(--systemSecondary)] truncate mt-0.5">
                     {recArtist}
                   </div>
                 </div>
@@ -187,7 +187,7 @@ function RecommendationsTab({ track }: { track: Track | null }) {
                   addToQueue(rec);
                 }}
                 aria-label="Add to Queue"
-                className="p-1.5 text-[#9AA1AD] hover:text-[#DFFF00] transition-colors cursor-pointer shrink-0"
+                className="p-1.5 text-[var(--systemSecondary)] hover:text-[var(--keyColor)] transition-colors cursor-pointer shrink-0"
                 title="Add to Queue"
               >
                 <Plus className="w-4 h-4" />
@@ -224,10 +224,10 @@ export default function PlayerContextPanel({
   ] as const;
 
   return (
-    <div className={`flex flex-col h-full w-full bg-[#11141A]/95 rounded-3xl border border-white/[0.08] backdrop-blur-xl overflow-hidden shadow-2xl ${className}`}>
+    <div className={`flex flex-col h-full w-full bg-[var(--surface-glass)]/95 rounded-3xl border border-white/[0.08] backdrop-blur-xl overflow-hidden shadow-2xl ${className}`}>
       
       {/* Header Tab Controls */}
-      <div className="px-2.5 py-2 border-b border-white/[0.06] shrink-0 bg-[#0B0D12]/60">
+      <div className="px-2.5 py-2 border-b border-white/[0.06] shrink-0 bg-[var(--surface-glass)]/60">
         <div className="grid grid-cols-4 gap-1 w-full">
           {tabOptions.map((tab) => {
             const Icon = tab.icon;
@@ -238,8 +238,8 @@ export default function PlayerContextPanel({
                 onClick={() => onSelectTab(tab.id as ContextTab)}
                 className={`py-1.5 px-1 rounded-full text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer truncate ${
                   isActive
-                    ? 'bg-[#DFFF00] text-black font-bold shadow-sm'
-                    : 'text-[#9AA1AD] hover:text-white hover:bg-white/5'
+                    ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] font-bold shadow-sm'
+                    : 'text-[var(--systemSecondary)] hover:text-white hover:bg-white/5'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />

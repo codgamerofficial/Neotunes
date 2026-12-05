@@ -139,7 +139,218 @@ export class NeoAssistant {
       }
     }
 
+    const settings = useSettingsStore.getState();
+
+    // Instant NeoTunes Studio DSP & Theme Shortcuts
+    if (/(enable|turn on)\s+karaoke/.test(clean) || clean === 'karaoke on') {
+      settings.setKaraokeMode(true);
+      return {
+        isDirectCommand: true,
+        directResponse: {
+          intent: 'PLAY_TRACK',
+          reply: 'Karaoke vocal suppressor enabled (mid-side lead vocal cut active).',
+          executedTools: [{ name: 'setKaraokeMode', source: 'NeoAudioGraph', success: true }],
+        },
+      };
+    }
+
+    if (/(disable|turn off)\s+karaoke/.test(clean) || clean === 'karaoke off') {
+      settings.setKaraokeMode(false);
+      return {
+        isDirectCommand: true,
+        directResponse: {
+          intent: 'PLAY_TRACK',
+          reply: 'Karaoke mode disabled. Full stereo vocal mix restored.',
+          executedTools: [{ name: 'setKaraokeMode', source: 'NeoAudioGraph', success: true }],
+        },
+      };
+    }
+
+    if (/smart dj|loop mix|bass boost|eq flat|vocal boost|spatial (on|off)/.test(clean)) {
+      if (clean.includes('smart dj')) {
+        settings.setAutomixEnabled(true);
+        settings.setAutomixMode('smart_dj');
+        return {
+          isDirectCommand: true,
+          directResponse: {
+            intent: 'PLAY_TRACK',
+            reply: 'AutoMix switched to Smart DJ harmonic Camelot transition mode.',
+            executedTools: [{ name: 'setAutomixMode', source: 'NeoTunesAutoMix', success: true }],
+          },
+        };
+      }
+      if (clean.includes('loop mix')) {
+        settings.setAutomixEnabled(true);
+        settings.setAutomixMode('loop_mix');
+        return {
+          isDirectCommand: true,
+          directResponse: {
+            intent: 'PLAY_TRACK',
+            reply: 'AutoMix switched to LoopMix phrase transitions.',
+            executedTools: [{ name: 'setAutomixMode', source: 'NeoTunesAutoMix', success: true }],
+          },
+        };
+      }
+      if (clean.includes('bass boost')) {
+        settings.setEqMode('manual');
+        settings.setEqualizerPreset('bass_boost');
+        settings.setEqualizerBands([5, 4, 1, 0, 0, 1, 2]);
+        return {
+          isDirectCommand: true,
+          directResponse: {
+            intent: 'PLAY_TRACK',
+            reply: 'Applied Studio Bass Boost curve (+5dB sub-bass shelf).',
+            executedTools: [{ name: 'setEqualizerPreset', source: 'NeoAudioGraph', success: true }],
+          },
+        };
+      }
+      if (clean.includes('eq flat')) {
+        settings.setEqualizerPreset('flat');
+        settings.setEqualizerBands([0, 0, 0, 0, 0, 0, 0]);
+        return {
+          isDirectCommand: true,
+          directResponse: {
+            intent: 'PLAY_TRACK',
+            reply: 'Reset Equalizer curve to reference Flat (0dB).',
+            executedTools: [{ name: 'setEqualizerPreset', source: 'NeoAudioGraph', success: true }],
+          },
+        };
+      }
+      if (clean.includes('spatial on')) {
+        settings.setSpatialAudioEnabled(true);
+        return {
+          isDirectCommand: true,
+          directResponse: {
+            intent: 'PLAY_TRACK',
+            reply: 'Spatial Haas Wide Soundstage enabled.',
+            executedTools: [{ name: 'setSpatialAudio', source: 'NeoAudioGraph', success: true }],
+          },
+        };
+      }
+      if (clean.includes('spatial off')) {
+        settings.setSpatialAudioEnabled(false);
+        return {
+          isDirectCommand: true,
+          directResponse: {
+            intent: 'PLAY_TRACK',
+            reply: 'Spatial Soundstage disabled.',
+            executedTools: [{ name: 'setSpatialAudio', source: 'NeoAudioGraph', success: true }],
+          },
+        };
+      }
+    }
+
+    if (clean === 'light mode' || clean === 'dark mode') {
+      const nextTheme = clean === 'light mode' ? 'light' : 'dark';
+      settings.setThemeMode(nextTheme);
+      return {
+        isDirectCommand: true,
+        directResponse: {
+          intent: 'PLAY_TRACK',
+          reply: `Switched Apple Liquid Glass appearance to ${nextTheme} mode.`,
+          executedTools: [{ name: 'setThemeMode', source: 'LiquidGlassTheme', success: true }],
+        },
+      };
+    }
+
     return { isDirectCommand: false };
+  }
+
+  private static async applyClientDirectives(directives: any[]): Promise<void> {
+    if (!Array.isArray(directives) || directives.length === 0) return;
+    const playbackStore = usePlaybackStore.getState();
+    const settingsStore = useSettingsStore.getState();
+
+    for (const directive of directives) {
+      switch (directive.type) {
+        case 'PLAY_TRACK':
+          if (directive.payload?.track) {
+            playbackStore.playTrack(directive.payload.track, directive.payload.queue || [directive.payload.track]);
+          }
+          break;
+        case 'PAUSE':
+          playbackStore.setPlaying(false);
+          break;
+        case 'RESUME':
+          playbackStore.setPlaying(true);
+          break;
+        case 'NEXT_TRACK':
+          playbackStore.nextTrack();
+          break;
+        case 'PREVIOUS_TRACK':
+          playbackStore.prevTrack();
+          break;
+        case 'SEEK':
+          if (typeof directive.payload?.positionSeconds === 'number') {
+            playbackStore.seekTo(directive.payload.positionSeconds);
+          }
+          break;
+        case 'ADD_QUEUE':
+          if (directive.payload?.track) {
+            playbackStore.addToQueue(directive.payload.track);
+          }
+          break;
+        case 'REMOVE_QUEUE':
+          if (directive.payload?.trackId) {
+            playbackStore.removeFromQueue(directive.payload.trackId);
+          }
+          break;
+        case 'PLAY_NEXT':
+          if (directive.payload?.track) {
+            playbackStore.addNext(directive.payload.track);
+          }
+          break;
+        case 'CLEAR_QUEUE':
+          playbackStore.clearQueue();
+          break;
+        case 'LIKE_TRACK':
+        case 'UNLIKE_TRACK':
+          if (directive.payload?.track) {
+            await likedSongsService.toggleLike(directive.payload.track);
+          }
+          break;
+        case 'UPDATE_SETTINGS': {
+          const p = directive.payload || {};
+          if (p.crossfade !== undefined) settingsStore.setCrossfadeDuration(Number(p.crossfade) || 0);
+          if (p.crossfadeDuration !== undefined) settingsStore.setCrossfadeDuration(Number(p.crossfadeDuration) || 0);
+          if (p.gapless !== undefined || p.gaplessPlayback !== undefined) {
+            settingsStore.setGaplessPlayback(Boolean(p.gapless ?? p.gaplessPlayback));
+          }
+          if (p.autoplay !== undefined) settingsStore.setAutoplay(Boolean(p.autoplay));
+          if (p.privateSession !== undefined) settingsStore.setPrivateSession(Boolean(p.privateSession));
+          if (p.soundstageMode) settingsStore.setSoundstagePreset(p.soundstageMode);
+          if (p.audioQuality) settingsStore.setAudioQuality(p.audioQuality);
+          break;
+        }
+        case 'PLAYLIST_CREATE':
+          if (directive.payload?.name) {
+            await likedSongsService.createPlaylist(directive.payload.name, directive.payload.description || '');
+          }
+          break;
+        case 'PLAYLIST_DELETE':
+          if (directive.payload?.playlistId) {
+            try {
+              const raw = localStorage.getItem('neotunes_local_playlists');
+              if (raw) {
+                const filtered = JSON.parse(raw).filter((p: any) => p.id !== directive.payload.playlistId);
+                localStorage.setItem('neotunes_local_playlists', JSON.stringify(filtered));
+              }
+            } catch {}
+          }
+          break;
+        case 'CLEAR_HISTORY':
+          try {
+            localStorage.removeItem('neotunes_listening_history');
+            usePlaybackStore.setState({ history: [] });
+          } catch {}
+          break;
+        case 'CLEAR_DOWNLOADS':
+          try {
+            localStorage.removeItem('neotunes_downloads');
+          } catch {}
+          break;
+      }
+    }
   }
 
   /**
@@ -229,58 +440,7 @@ export class NeoAssistant {
         const data = await res.json();
         const tracks: Track[] = data.tracks || [];
 
-        // 4. Execute any client-side player mutation directives returned by verified tool execution
-        if (Array.isArray(data.clientDirectives)) {
-          for (const directive of data.clientDirectives) {
-            switch (directive.type) {
-              case 'PLAY_TRACK':
-                if (directive.payload?.track) {
-                  playbackStore.playTrack(directive.payload.track, directive.payload.queue || [directive.payload.track]);
-                }
-                break;
-              case 'PAUSE':
-                playbackStore.setPlaying(false);
-                break;
-              case 'RESUME':
-                playbackStore.setPlaying(true);
-                break;
-              case 'NEXT_TRACK':
-                playbackStore.nextTrack();
-                break;
-              case 'PREVIOUS_TRACK':
-                playbackStore.prevTrack();
-                break;
-              case 'SEEK':
-                if (typeof directive.payload?.positionSeconds === 'number') {
-                  playbackStore.setProgress(directive.payload.positionSeconds);
-                }
-                break;
-              case 'ADD_QUEUE':
-                if (directive.payload?.track) {
-                  playbackStore.addToQueue(directive.payload.track);
-                }
-                break;
-              case 'REMOVE_QUEUE':
-                if (directive.payload?.trackId) {
-                  playbackStore.removeFromQueue(directive.payload.trackId);
-                }
-                break;
-              case 'PLAY_NEXT':
-                if (directive.payload?.track) {
-                  playbackStore.addNext(directive.payload.track);
-                }
-                break;
-              case 'CLEAR_QUEUE':
-                playbackStore.clearQueue();
-                break;
-              case 'LIKE_TRACK':
-                if (directive.payload?.track) {
-                  likedSongsService.toggleLike(directive.payload.track);
-                }
-                break;
-            }
-          }
-        }
+        await NeoAssistant.applyClientDirectives(data.clientDirectives || []);
 
         return {
           intent: (data.clientDirectives?.[0]?.type as NeoIntent) || 'DISCOVER_MUSIC',
@@ -288,8 +448,8 @@ export class NeoAssistant {
           tracks,
           executedTools: data.executedTools || [],
           pendingAction: data.pendingAction || null,
-          tags: ['✨ Amazon Bedrock', '🎧 Verified Stream'],
-          suggestedPrompts: ['Play something like this', 'What is playing right now?', 'Show my queue'],
+          tags: ['✨ Neo AI', '🎧 Verified Stream'],
+          suggestedPrompts: ['Play something like this', 'What track is currently playing?', 'Show my queue'],
           modelId: data.modelId,
           latencyMs: data.latencyMs,
         };
@@ -318,6 +478,7 @@ export class NeoAssistant {
 
       if (res.ok) {
         const result = await res.json();
+        await NeoAssistant.applyClientDirectives(result.clientDirectives || []);
         return {
           intent: 'PLAYLIST_REMOVE',
           reply: result.message || 'Action executed successfully.',

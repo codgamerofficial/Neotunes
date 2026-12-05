@@ -5,59 +5,59 @@
 
 export const tokens = {
   colors: {
-    // Background Foundation (Near-black)
+    // Background Foundation (Liquid Glass Slate)
     bg: {
-      primary: '#050608',
-      sub: '#0B0D12',
-      elevated: '#11141A',
-      overlay: 'rgba(5, 6, 8, 0.85)',
+      primary: '#1F1F1F',
+      sub: '#161618',
+      elevated: '#252528',
+      overlay: 'rgba(20, 20, 22, 0.82)',
     },
-    // Material 3 Surface Hierarchy
+    // Surface Hierarchy
     surface: {
-      default: '#11141A',
-      elevated: '#171A21',
-      highest: '#1E222B',
-      hover: '#222733',
-      tonal: 'rgba(255, 255, 255, 0.05)',
-      tonalHover: 'rgba(255, 255, 255, 0.08)',
-      tonalActive: 'rgba(255, 255, 255, 0.12)',
+      default: '#252528',
+      elevated: '#2C2C30',
+      highest: '#36363B',
+      hover: '#3A3A40',
+      tonal: 'rgba(255, 255, 255, 0.06)',
+      tonalHover: 'rgba(255, 255, 255, 0.10)',
+      tonalActive: 'rgba(255, 255, 255, 0.14)',
     },
     // Glassmorphism Surfaces
     glass: {
-      standard: 'rgba(17, 20, 26, 0.72)',
-      elevated: 'rgba(23, 26, 33, 0.82)',
-      modal: 'rgba(11, 13, 18, 0.90)',
-      border: 'rgba(255, 255, 255, 0.08)',
-      borderHover: 'rgba(255, 255, 255, 0.16)',
-      borderActive: 'rgba(223, 255, 0, 0.40)',
+      standard: 'rgba(34, 34, 38, 0.68)',
+      elevated: 'rgba(46, 46, 52, 0.88)',
+      modal: 'rgba(30, 30, 34, 0.90)',
+      border: 'rgba(255, 255, 255, 0.10)',
+      borderHover: 'rgba(255, 255, 255, 0.18)',
+      borderActive: 'rgba(250, 88, 106, 0.45)',
     },
-    // NeoTunes Signature Accents
+    // NeoTunes Liquid Glass Accents
     accent: {
-      lime: '#DFFF00',         // Neo Electric Lime (Primary Brand CTA)
-      limeHover: '#E8FF33',
-      limeTonal: 'rgba(223, 255, 0, 0.12)',
-      limeBorder: 'rgba(223, 255, 0, 0.35)',
-      cyan: '#00E5FF',         // Secondary High-Fidelity Accent
+      lime: '#FA586A',         // Apple Liquid Glass Coral-Crimson
+      limeHover: '#FA233B',
+      limeTonal: 'rgba(250, 88, 106, 0.14)',
+      limeBorder: 'rgba(250, 88, 106, 0.35)',
+      cyan: '#00E5FF',
       cyanHover: '#33EAFF',
       cyanTonal: 'rgba(0, 229, 255, 0.12)',
-      magenta: '#FF2D95',      // Expressive Discovery Accent
-      violet: '#9D4EDD',       // Intelligence Accent
+      magenta: '#FF2D95',
+      violet: '#9D4EDD',
     },
     // Typography Hierarchy
     text: {
-      primary: '#F5F7FA',
-      secondary: '#9AA1AD',
-      muted: '#6B7280',
-      inverse: '#050608',
-      accent: '#DFFF00',
+      primary: '#FFFFFFEB',
+      secondary: '#FFFFFFA3',
+      muted: '#FFFFFF66',
+      inverse: '#FFFFFF',
+      accent: '#FA586A',
     },
     // Borders & Outlines
     border: {
-      subtle: 'rgba(255, 255, 255, 0.06)',
+      subtle: 'rgba(255, 255, 255, 0.08)',
       default: 'rgba(255, 255, 255, 0.10)',
       strong: 'rgba(255, 255, 255, 0.18)',
-      active: 'rgba(223, 255, 0, 0.50)',
-      brutalist: '#DFFF00',
+      active: 'rgba(250, 88, 106, 0.50)',
+      brutalist: '#FA586A',
     },
     // Semantic Status
     status: {

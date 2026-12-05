@@ -61,7 +61,7 @@ export default function QueueSheet({
 
   const content = (
     <div
-      className={`w-full h-full bg-[#0B0D12]/98 backdrop-blur-2xl text-[#F5F7FA] flex flex-col overflow-hidden font-sans ${
+      className={`w-full h-full bg-black/50/98 backdrop-blur-2xl text-white flex flex-col overflow-hidden font-sans ${
         inline
           ? 'rounded-3xl border border-white/10 shadow-2xl'
           : 'border-l border-white/10 shadow-[0_0_50px_rgba(0,0,0,0.8)]'
@@ -72,7 +72,7 @@ export default function QueueSheet({
         <div className="min-w-0">
           <h2 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
             Playing Queue
-            <span className="px-2.5 py-0.5 text-xs font-extrabold rounded-full bg-[#DFFF00]/15 text-[#DFFF00] border border-[#DFFF00]/30">
+            <span className="px-2.5 py-0.5 text-xs font-extrabold rounded-full bg-[var(--keyColor)]/15 text-[var(--keyColor)] border border-[var(--keyColor)]/30">
               {queue.length} Tracks
             </span>
           </h2>
@@ -97,7 +97,7 @@ export default function QueueSheet({
             onClick={() => setActiveTab('queue')}
             className={`px-3.5 py-1 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'queue'
-                ? 'bg-[#DFFF00] text-black font-extrabold shadow-sm'
+                ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] font-extrabold shadow-sm'
                 : 'text-white/60 hover:text-white'
             }`}
           >
@@ -107,7 +107,7 @@ export default function QueueSheet({
             onClick={() => setActiveTab('history')}
             className={`px-3.5 py-1 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'history'
-                ? 'bg-[#DFFF00] text-black font-extrabold shadow-sm'
+                ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] font-extrabold shadow-sm'
                 : 'text-white/60 hover:text-white'
             }`}
           >
@@ -130,10 +130,10 @@ export default function QueueSheet({
         {/* Now Playing Header */}
         {currentTrack && activeTab === 'queue' && (
           <div className="space-y-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#DFFF00] block px-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--keyColor)] block px-1">
               Now Playing
             </span>
-            <div className="flex items-center justify-between p-3 rounded-2xl bg-[#DFFF00]/10 border border-[#DFFF00]/30 shadow-md">
+            <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--keyColor)]/10 border border-[var(--keyColor)]/30 shadow-md">
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 <Artwork
                   source={resolveArtwork(currentTrack)}
@@ -145,14 +145,14 @@ export default function QueueSheet({
                 />
                 <div className="min-w-0 flex-1">
                   <h4 className="text-xs font-bold text-white truncate">{currentTrack.title}</h4>
-                  <p className="text-[11px] text-[#DFFF00] font-medium truncate mt-0.5">
+                  <p className="text-[11px] text-[var(--keyColor)] font-medium truncate mt-0.5">
                     {getArtistName(currentTrack.artists || currentTrack.artist)}
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <span className="w-2 h-2 rounded-full bg-[#DFFF00] animate-ping" />
+                <span className="w-2 h-2 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] animate-ping" />
               </div>
             </div>
           </div>
@@ -186,7 +186,7 @@ export default function QueueSheet({
                         className="h-10 w-10 rounded-lg object-cover border border-white/10 shrink-0"
                       />
                       <div className="min-w-0 flex-1">
-                        <h4 className="text-xs font-semibold text-white group-hover:text-[#DFFF00] truncate transition-colors">
+                        <h4 className="text-xs font-semibold text-white group-hover:text-[var(--keyColor)] truncate transition-colors">
                           {trk.title}
                         </h4>
                         <p className="text-[11px] text-white/50 truncate">
@@ -242,7 +242,7 @@ export default function QueueSheet({
                         className="h-10 w-10 rounded-lg object-cover border border-white/10 shrink-0"
                       />
                       <div className="min-w-0 flex-1">
-                        <h4 className="text-xs font-semibold text-white group-hover:text-[#DFFF00] truncate transition-colors">
+                        <h4 className="text-xs font-semibold text-white group-hover:text-[var(--keyColor)] truncate transition-colors">
                           {trk.title}
                         </h4>
                         <p className="text-[11px] text-white/50 truncate">
@@ -261,7 +261,7 @@ export default function QueueSheet({
       {/* Confirmation Modal */}
       {showClearConfirm && (
         <div className="absolute inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-[#11141A] border border-white/12 rounded-2xl p-5 w-full max-w-xs space-y-3 text-center shadow-2xl">
+          <div className="bg-black/45 border border-white/12 rounded-2xl p-5 w-full max-w-xs space-y-3 text-center shadow-2xl">
             <h3 className="text-sm font-bold text-white">Clear Playback Queue?</h3>
             <p className="text-xs text-white/60">This will remove upcoming tracks from your queue.</p>
             <div className="flex items-center justify-center gap-2 pt-2">

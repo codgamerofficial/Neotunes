@@ -47,12 +47,12 @@ export function RecommendationDebugModal({ isOpen, onClose }: RecommendationDebu
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <div className="flex items-center gap-2.5">
-            <Brain className="h-5 w-5 text-[#DFFF00]" />
+            <Brain className="h-5 w-5 text-[var(--keyColor)]" />
             <div>
               <h3 className="text-sm font-mono font-black uppercase text-white tracking-wider flex items-center gap-2">
                 NEOTUNES RECOMMENDATION DIAGNOSTICS
               </h3>
-              <p className="text-[11px] text-[#A1A1A6]">
+              <p className="text-[11px] text-[var(--systemSecondary)]">
                 Transparent Scoring &amp; Taste Profile Inspection
               </p>
             </div>
@@ -77,12 +77,12 @@ export function RecommendationDebugModal({ isOpen, onClose }: RecommendationDebu
         {/* Taste Profile Stats */}
         {profile && (
           <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3">
-            <h4 className="text-xs font-mono font-bold text-[#DFFF00] uppercase tracking-wider">
+            <h4 className="text-xs font-mono font-bold text-[var(--keyColor)] uppercase tracking-wider">
               Computed User Taste Profile
             </h4>
             <div className="grid grid-cols-2 gap-4 text-xs font-mono">
               <div>
-                <span className="text-[#A1A1A6] block text-[10px]">PREFERRED ARTISTS</span>
+                <span className="text-[var(--systemSecondary)] block text-[10px]">PREFERRED ARTISTS</span>
                 <span className="text-white font-bold">
                   {profile.preferredArtists.length > 0
                     ? profile.preferredArtists.map((a) => `${a.name} (${a.score})`).join(', ')
@@ -90,7 +90,7 @@ export function RecommendationDebugModal({ isOpen, onClose }: RecommendationDebu
                 </span>
               </div>
               <div>
-                <span className="text-[#A1A1A6] block text-[10px]">NOT INTERESTED COUNT</span>
+                <span className="text-[var(--systemSecondary)] block text-[10px]">NOT INTERESTED COUNT</span>
                 <span className="text-red-400 font-bold">{profile.notInterestedTrackIds.length} tracks</span>
               </div>
             </div>
@@ -121,15 +121,15 @@ export function RecommendationDebugModal({ isOpen, onClose }: RecommendationDebu
                   <Artwork source={item.artworkUrl || item.coverUrl} size="small" type="track" className="w-10 h-10 rounded-xl" />
                   <div className="min-w-0">
                     <p className="font-bold text-white truncate">{item.title}</p>
-                    <p className="text-[10px] text-[#A1A1A6] truncate">{item.recommendationReason}</p>
+                    <p className="text-[10px] text-[var(--systemSecondary)] truncate">{item.recommendationReason}</p>
                   </div>
                 </div>
 
                 <div className="text-right shrink-0">
-                  <span className="text-xs font-bold text-[#DFFF00] bg-[#DFFF00]/10 px-2 py-0.5 rounded-full border border-[#DFFF00]/30">
+                  <span className="text-xs font-bold text-[var(--keyColor)] bg-[var(--keyColor)]/10 px-2 py-0.5 rounded-full border border-[var(--keyColor)]/30">
                     Score: {item.scoreBreakdown.totalScore}
                   </span>
-                  <div className="text-[9px] text-[#A1A1A6] mt-1 space-x-1">
+                  <div className="text-[9px] text-[var(--systemSecondary)] mt-1 space-x-1">
                     <span>Artist: +{item.scoreBreakdown.artistAffinity}</span>
                     <span>Skip: -{item.scoreBreakdown.skipPenalty}</span>
                   </div>

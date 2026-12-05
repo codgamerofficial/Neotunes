@@ -1,9 +1,60 @@
 import { NextResponse } from 'next/server';
 import { createClientServer } from '@/lib/supabase-server';
 import { getSpotifyAccessToken } from '@/services/spotify';
-import { sql, ensureDbUser } from '@/lib/db';
+import { sql, ensureDbUser, isDbAvailable, markDbUnavailable } from '@/lib/db';
 
 import { formatDbTrack } from '@/lib/metadata';
+
+async function fetchGuestCuratedTracks(seedQuery?: string): Promise<any[]> {
+  try {
+    const q = seedQuery || 'Arijit Singh Pritam Trending Hits';
+    const res = await fetch(`https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=18`);
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data?.data) && data.data.length > 0) {
+        return data.data.map((item: any) => ({
+          id: `dz_${item.id}`,
+          title: item.title,
+          artist: { id: String(item.artist?.id || 'dz'), name: item.artist?.name || 'Artist' },
+          album: {
+            id: String(item.album?.id || 'dz_al'),
+            name: item.album?.title || 'Single',
+            coverUrl: item.album?.cover_xl || item.album?.cover_big || item.album?.cover_medium || '',
+          },
+          durationMs: (item.duration || 180) * 1000,
+          popularity: 75,
+          previewUrl: item.preview || '',
+          sourceType: 'youtube',
+          coverUrl: item.album?.cover_xl || item.album?.cover_big || item.album?.cover_medium || '',
+        }));
+      }
+    }
+  } catch {
+    // Fallback to iTunes
+  }
+  try {
+    const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(seedQuery || 'top hits')}&media=music&entity=song&limit=18`);
+    if (res.ok) {
+      const data = await res.json();
+      return (data.results || []).map((item: any) => ({
+        id: `it_${item.trackId}`,
+        title: item.trackName,
+        artist: { id: String(item.artistId || 'it'), name: item.artistName || 'Artist' },
+        album: {
+          id: String(item.collectionId || 'it_al'),
+          name: item.collectionName || 'Single',
+          coverUrl: (item.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
+        },
+        durationMs: item.trackTimeMillis || 180000,
+        popularity: 72,
+        previewUrl: item.previewUrl || '',
+        sourceType: 'youtube',
+        coverUrl: (item.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
+      }));
+    }
+  } catch {}
+  return [];
+}
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -14,14 +65,29 @@ export async function GET(request: Request) {
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
+    const guestTracks = await fetchGuestCuratedTracks(seedTrackId ? undefined : (type === 'discover-weekly' ? 'Trending Global Music' : type));
     return NextResponse.json({
-      success: false,
-      data: null,
-      error: { message: 'Unauthorized access', type: 'AUTH_ERROR' },
-      fallbackUsed: false,
-      source: 'spotify',
-      message: 'You must be logged in to view recommendations.',
-    }, { status: 401 });
+      success: true,
+      guest: true,
+      data: { tracks: guestTracks },
+      tracks: guestTracks,
+      fallbackUsed: true,
+      source: 'curated-guest',
+      message: 'Picked for Your Vibe',
+    });
+  }
+
+  if (!isDbAvailable()) {
+    const offlineTracks = await fetchGuestCuratedTracks();
+    return NextResponse.json({
+      success: true,
+      offline: true,
+      data: { tracks: offlineTracks },
+      tracks: offlineTracks,
+      fallbackUsed: true,
+      source: 'curated-offline',
+      message: 'Picked for Your Vibe',
+    });
   }
 
   await ensureDbUser(user);

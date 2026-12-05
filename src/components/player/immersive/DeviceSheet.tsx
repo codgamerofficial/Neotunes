@@ -69,7 +69,7 @@ export default function DeviceSheet({
 
   const content = (
     <div
-      className={`w-full h-full bg-[#0B0D12]/98 backdrop-blur-2xl text-white flex flex-col overflow-hidden font-sans ${
+      className={`w-full h-full bg-black/50/98 backdrop-blur-2xl text-white flex flex-col overflow-hidden font-sans ${
         inline
           ? 'rounded-3xl border border-white/10 shadow-2xl'
           : 'border-t sm:border-l border-white/10 shadow-[0_0_50px_rgba(0,0,0,0.85)]'
@@ -104,25 +104,25 @@ export default function DeviceSheet({
       <div className="flex-1 overflow-y-auto p-5 space-y-4 select-none scrollbar-none">
         {/* Active Audio Route Banner */}
         <div className="space-y-1.5 pb-3 border-b border-white/[0.06]">
-          <span className="text-[10px] font-black text-[#DFFF00] uppercase tracking-wider block">
+          <span className="text-[10px] font-black text-[var(--keyColor)] uppercase tracking-wider block">
             ACTIVE HARDWARE ROUTE
           </span>
-          <div className="p-4 rounded-2xl bg-[#DFFF00]/10 border border-[#DFFF00]/30 flex items-center justify-between shadow-sm">
+          <div className="p-4 rounded-2xl bg-[var(--keyColor)]/10 border border-[var(--keyColor)]/30 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="p-2.5 rounded-xl bg-[#DFFF00] text-black shrink-0">
+              <div className="p-2.5 rounded-xl bg-[var(--keyColorBG)] text-[var(--keyColorText)] shrink-0">
                 <CurrentIcon className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-extrabold text-white truncate">
                   {currentDevice.name || 'Device information unavailable'}
                 </div>
-                <div className="text-xs text-[#DFFF00] font-semibold flex items-center gap-1.5 mt-0.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#DFFF00] animate-pulse" />
+                <div className="text-xs text-[var(--keyColor)] font-semibold flex items-center gap-1.5 mt-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] animate-pulse" />
                   {currentDevice.displayType || 'System Output • Connected'}
                 </div>
               </div>
             </div>
-            <Check className="h-5 w-5 text-[#DFFF00] shrink-0 ml-2" />
+            <Check className="h-5 w-5 text-[var(--keyColor)] shrink-0 ml-2" />
           </div>
         </div>
 
@@ -151,12 +151,12 @@ export default function DeviceSheet({
                     }}
                     className={`p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer transition-all ${
                       isSelected
-                        ? 'bg-white/[0.08] border-[#DFFF00]/40 text-white'
+                        ? 'bg-white/[0.08] border-[var(--keyColor)]/40 text-white'
                         : 'bg-white/[0.03] border-white/5 hover:border-white/15 text-white/70 hover:text-white'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <DevIcon className={`h-4 w-4 shrink-0 ${isSelected ? 'text-[#DFFF00]' : 'text-white/60'}`} />
+                      <DevIcon className={`h-4 w-4 shrink-0 ${isSelected ? 'text-[var(--keyColor)]' : 'text-white/60'}`} />
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-bold text-white truncate">
                           {dev.name || 'Device information unavailable'}
@@ -168,7 +168,7 @@ export default function DeviceSheet({
                     </div>
 
                     {isSelected && (
-                      <span className="w-2 h-2 rounded-full bg-[#DFFF00] shrink-0" />
+                      <span className="w-2 h-2 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] shrink-0" />
                     )}
                   </div>
                 );
@@ -179,7 +179,7 @@ export default function DeviceSheet({
 
         {/* Real Hardware Verification Notice */}
         <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] flex items-center gap-2.5 text-[11px] text-white/50">
-          <ShieldCheck className="h-4 w-4 text-[#DFFF00] shrink-0" />
+          <ShieldCheck className="h-4 w-4 text-[var(--keyColor)] shrink-0" />
           <span>Real hardware detection streams directly from the active OS audio pipeline.</span>
         </div>
       </div>

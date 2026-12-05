@@ -17,7 +17,7 @@ export async function POST(request: Request) {
       description: `Neo AI generated for: "${prompt}"`,
       tracks: aiRes.tracks,
       reply: aiRes.reply,
-      provider: 'Amazon Bedrock Runtime',
+      provider: 'NeoTunes Music Copilot',
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

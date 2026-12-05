@@ -34,7 +34,7 @@ export function NOSAudioDebug() {
         </div>
         <button
           onClick={() => setIsVisible(false)}
-          className="text-[#A1A1A6] hover:text-white"
+          className="text-[var(--systemSecondary)] hover:text-white"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -43,81 +43,81 @@ export function NOSAudioDebug() {
       {/* Metrics */}
       <div className="space-y-1.5 text-xs">
         <div className="flex justify-between truncate">
-          <span className="text-[#A1A1A6]">Track ID:</span>
+          <span className="text-[var(--systemSecondary)]">Track ID:</span>
           <span className="text-[#00D9FF] truncate max-w-[150px]">{playback.currentTrack?.id || 'None'}</span>
         </div>
 
         <div className="flex justify-between truncate">
-          <span className="text-[#A1A1A6]">Source ID:</span>
-          <span className="text-[#DFFF00] truncate max-w-[150px]">{playback.currentTrack?.sourceId || playback.currentTrack?.id || 'None'}</span>
+          <span className="text-[var(--systemSecondary)]">Source ID:</span>
+          <span className="text-[var(--keyColor)] truncate max-w-[150px]">{playback.currentTrack?.sourceId || playback.currentTrack?.id || 'None'}</span>
         </div>
 
         <div className="flex justify-between">
-          <span className="text-[#A1A1A6]">Position/Duration:</span>
+          <span className="text-[var(--systemSecondary)]">Position/Duration:</span>
           <span className="text-white">{Math.floor(playback.progress)}s / {Math.floor(playback.duration)}s</span>
         </div>
 
         <div className="flex justify-between">
-          <span className="text-[#A1A1A6]">Buffer:</span>
+          <span className="text-[var(--systemSecondary)]">Buffer:</span>
           <span className="text-[#00D9FF]">{Math.floor(playback.buffered)}%</span>
         </div>
 
         <div className="flex justify-between">
-          <span className="text-[#A1A1A6]">Queue:</span>
+          <span className="text-[var(--systemSecondary)]">Queue:</span>
           <span className="text-white">{playback.queue.length} tracks</span>
         </div>
 
         <div className="flex justify-between border-t border-white/10 pt-1.5 mt-1">
-          <span className="text-[#A1A1A6]">Output:</span>
-          <span className="text-[#DFFF00] font-bold">{spatial.outputDeviceName}</span>
+          <span className="text-[var(--systemSecondary)]">Output:</span>
+          <span className="text-[var(--keyColor)] font-bold">{spatial.outputDeviceName}</span>
         </div>
 
         <div className="flex justify-between">
-          <span className="text-[#A1A1A6]">Format:</span>
+          <span className="text-[var(--systemSecondary)]">Format:</span>
           <span className="text-white uppercase">{spatial.activeFormat}</span>
         </div>
 
         <div className="flex justify-between">
-          <span className="text-[#A1A1A6]">Spatializer:</span>
-          <span className={spatial.canSpatialize ? 'text-[#00D9FF] font-bold' : 'text-[#A1A1A6]'}>
+          <span className="text-[var(--systemSecondary)]">Spatializer:</span>
+          <span className={spatial.canSpatialize ? 'text-[#00D9FF] font-bold' : 'text-[var(--systemSecondary)]'}>
             {spatial.canSpatialize ? 'ACTIVE' : 'INACTIVE'}
           </span>
         </div>
 
         <div className="flex justify-between">
-          <span className="text-[#A1A1A6]">Head Tracker:</span>
-          <span className={spatial.headTrackingEnabled ? 'text-[#DFFF00]' : 'text-[#A1A1A6]'}>
+          <span className="text-[var(--systemSecondary)]">Head Tracker:</span>
+          <span className={spatial.headTrackingEnabled ? 'text-[var(--keyColor)]' : 'text-[var(--systemSecondary)]'}>
             {spatial.headTrackingAvailable ? (spatial.headTrackingEnabled ? 'ACTIVE' : 'READY') : 'UNAVAILABLE'}
           </span>
         </div>
 
         <div className="flex justify-between">
-          <span className="text-[#A1A1A6]">Equalizer:</span>
+          <span className="text-[var(--systemSecondary)]">Equalizer:</span>
           <span className="text-[#A855F7] uppercase">{spatial.eqPreset}</span>
         </div>
 
         <div className="flex justify-between border-t border-white/10 pt-1.5 mt-1">
-          <span className="text-[#A1A1A6]">Background Service:</span>
+          <span className="text-[var(--systemSecondary)]">Background Service:</span>
           <span className="text-[#00D9FF] font-bold">ACTIVE</span>
         </div>
 
         <div className="flex justify-between">
-          <span className="text-[#A1A1A6]">MediaSession:</span>
-          <span className="text-[#DFFF00] font-bold">REGISTERED</span>
+          <span className="text-[var(--systemSecondary)]">MediaSession:</span>
+          <span className="text-[var(--keyColor)] font-bold">REGISTERED</span>
         </div>
 
         <div className="flex justify-between">
-          <span className="text-[#A1A1A6]">Headphone Guard:</span>
+          <span className="text-[var(--systemSecondary)]">Headphone Guard:</span>
           <span className="text-white">AUTO-PAUSE (ACTIVE)</span>
         </div>
 
         <div className="flex justify-between border-t border-white/10 pt-1.5">
-          <span className="text-[#A1A1A6]">Player State:</span>
-          <span className="text-[#DFFF00] uppercase font-bold">{playback.playbackStatus}</span>
+          <span className="text-[var(--systemSecondary)]">Player State:</span>
+          <span className="text-[var(--keyColor)] uppercase font-bold">{playback.playbackStatus}</span>
         </div>
       </div>
 
-      <div className="mt-3 text-[9px] text-[#A1A1A6] text-center border-t border-white/10 pt-2">
+      <div className="mt-3 text-[9px] text-[var(--systemSecondary)] text-center border-t border-white/10 pt-2">
         Press <kbd className="bg-white/10 px-1 rounded">Alt</kbd> + <kbd className="bg-white/10 px-1 rounded">Shift</kbd> + <kbd className="bg-white/10 px-1 rounded">D</kbd> to dismiss
       </div>
     </div>

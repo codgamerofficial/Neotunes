@@ -50,8 +50,8 @@ export const env: EnvConfig = (() => {
   const nvidiaApiKey = safeGetEnv('NVIDIA_AI_KEY') || safeGetEnv('NEXT_PUBLIC_NVIDIA_AI_KEY');
 
   return {
-    siteUrl: safeGetEnv('NEXT_PUBLIC_SITE_URL', 'http://localhost:3001'),
-    port: parseInt(safeGetEnv('PORT', '3001'), 10),
+    siteUrl: safeGetEnv('NEXT_PUBLIC_SITE_URL', 'http://localhost:3002'),
+    port: parseInt(safeGetEnv('PORT', '3002'), 10),
     nodeEnv: safeGetEnv('NODE_ENV', 'development'),
 
     supabase: {

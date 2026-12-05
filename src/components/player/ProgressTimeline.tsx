@@ -109,14 +109,14 @@ export default function ProgressTimeline({
           />
           {/* Played Progress Fill */}
           <div
-            className="absolute top-0 bottom-0 left-0 bg-[#DFFF00] rounded-full pointer-events-none"
+            className="absolute top-0 bottom-0 left-0 bg-[var(--keyColor)] rounded-full pointer-events-none"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
 
         {/* Thumb Handle on Hover / Dragging */}
         <div
-          className={`absolute top-1/2 -translate-y-1/2 h-3.5 w-3.5 rounded-full bg-[#DFFF00] shadow-[0_0_12px_rgba(223,255,0,0.8)] transition-transform pointer-events-none ${
+          className={`absolute top-1/2 -translate-y-1/2 h-3.5 w-3.5 rounded-full bg-[var(--keyColorBG)] shadow-md transition-transform pointer-events-none ${
             isDragging ? 'scale-125' : 'scale-0 group-hover:scale-100'
           }`}
           style={{ left: `calc(${progressPercent}% - 7px)` }}
@@ -125,7 +125,7 @@ export default function ProgressTimeline({
         {/* Hover Time Tooltip */}
         {hoverTime !== null && !isDragging && (
           <div
-            className="absolute -top-6 transform -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#171A21] border border-white/20 text-[10px] font-semibold text-white pointer-events-none shadow-lg"
+            className="absolute -top-6 transform -translate-x-1/2 px-2 py-0.5 rounded-md bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[10px] font-semibold text-[var(--systemPrimary)] pointer-events-none shadow-lg"
             style={{ left: `${hoverX}px` }}
           >
             {formatTime(hoverTime)}
@@ -134,7 +134,7 @@ export default function ProgressTimeline({
       </div>
 
       {/* Time Labels */}
-      <div className="flex items-center justify-between text-xs font-medium text-[#9AA1AD] px-0.5">
+      <div className="flex items-center justify-between text-xs font-medium text-[var(--systemSecondary)] px-0.5">
         <span>{formatTime(effectiveTime)}</span>
         <span>-{formatTime(remainingTime)}</span>
       </div>

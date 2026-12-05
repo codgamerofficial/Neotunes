@@ -25,18 +25,18 @@ export const NeoCard: React.FC<NeoCardProps> = ({
         rounded-2xl transition-all duration-200
         ${
           brutalist
-            ? 'bg-[#11141A] border-2 border-[#DFFF00] shadow-[4px_4px_0px_rgba(223,255,0,0.85)]'
+            ? 'bg-[var(--surface-elevated)] border border-[var(--keyColor)] shadow-lg'
             : brutalistCyan
-            ? 'bg-[#11141A] border-2 border-[#00E5FF] shadow-[4px_4px_0px_rgba(0,229,255,0.85)]'
+            ? 'bg-[var(--surface-elevated)] border border-[var(--keyColor)] shadow-lg'
             : elevated
-            ? 'bg-[#171A21] border border-white/10 shadow-xl'
+            ? 'bg-[var(--surface-elevated)] border border-[var(--border-subtle)] shadow-xl'
             : glass
-            ? 'bg-[#11141A]/75 backdrop-blur-2xl border border-white/[0.08] shadow-glass'
-            : 'bg-[#11141A] border border-white/[0.06]'
+            ? 'bg-[var(--surface-glass)] backdrop-blur-2xl border border-[var(--border-subtle)] shadow-glass'
+            : 'bg-[var(--surface-glass)] backdrop-blur-xl border border-[var(--border-subtle)]'
         }
         ${
           interactive && !brutalist && !brutalistCyan
-            ? 'cursor-pointer hover:border-[#DFFF00]/40 hover:bg-[#171A21] active:scale-[0.985] hover:shadow-lg'
+            ? 'cursor-pointer hover:border-[var(--keyColor)]/40 hover:bg-[var(--surface-elevated)] active:scale-[0.985] hover:shadow-lg'
             : ''
         }
         ${

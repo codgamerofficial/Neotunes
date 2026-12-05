@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 import { createClientServer } from '@/lib/supabase-server';
-import { sql, ensureDbUser } from '@/lib/db';
+import { sql, ensureDbUser, isDbAvailable, markDbUnavailable } from '@/lib/db';
 
-export async function GET(request: Request) {
+export async function GET() {
+  if (!isDbAvailable()) {
+    return NextResponse.json({ playlists: [], offline: true });
+  }
+
   const supabase = await createClientServer();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -13,7 +17,6 @@ export async function GET(request: Request) {
   await ensureDbUser(user);
 
   try {
-    // List playlists owned by user, or public playlists
     const playlists = await sql`
       SELECT 
         p.*, 
@@ -26,11 +29,18 @@ export async function GET(request: Request) {
     `;
     return NextResponse.json({ playlists });
   } catch (error: any) {
+    if (markDbUnavailable(error)) {
+      return NextResponse.json({ playlists: [], offline: true });
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
 
 export async function POST(request: Request) {
+  if (!isDbAvailable()) {
+    return NextResponse.json({ error: 'Database unavailable', fallback: 'local' }, { status: 503 });
+  }
+
   const supabase = await createClientServer();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -53,8 +63,15 @@ export async function POST(request: Request) {
       RETURNING *
     `;
 
+    if (!result || !result[0]) {
+      return NextResponse.json({ error: 'Database unavailable', fallback: 'local' }, { status: 503 });
+    }
+
     return NextResponse.json({ playlist: result[0] });
   } catch (error: any) {
+    if (markDbUnavailable(error)) {
+      return NextResponse.json({ error: 'Database unavailable', fallback: 'local' }, { status: 503 });
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

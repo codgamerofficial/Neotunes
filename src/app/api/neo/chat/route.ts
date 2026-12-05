@@ -65,7 +65,7 @@ export async function POST(request: Request) {
       {
         success: false,
         error: 'An internal error occurred while processing your request with Neo AI.',
-        reply: "I'm temporarily having trouble connecting to Amazon Bedrock. You can still use standard playback controls.",
+        reply: "I hit a snag reaching the Neo AI engine. You can still play, search, or control playback directly.",
         tracks: [],
         clientDirectives: [],
       },

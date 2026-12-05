@@ -55,7 +55,7 @@ export interface TrackPlaySource {
 export interface Track {
   id: string; // canonicalId e.g. "spotify:track:12345" or "youtube:video:abc"
   canonicalId: string;
-  source: 'spotify' | 'youtube' | 'local' | 'cloud' | 'audius' | 'stream' | 'itunes' | 'deezer' | 'musicbrainz' | 'other';
+  source: 'spotify' | 'youtube' | 'local' | 'cloud' | 'audius' | 'stream' | 'itunes' | 'deezer' | 'musicbrainz' | 'addon' | 'other';
   sourceId: string;
   title: string;
   artists: (string | { id: string; name: string })[];
@@ -103,11 +103,20 @@ export interface Track {
     avatarUrl?: string;
   };
   coverUrl?: string;
-  sourceType?: 'youtube' | 'cloud' | 'audius' | 'stream';
+  sourceType?: 'youtube' | 'cloud' | 'audius' | 'stream' | 'addon' | 'local';
   streamUrl?: string;
-  audioQuality?: 'Opus 160' | 'AAC 256' | 'FLAC 24-Bit' | 'MP3 320';
+  audioQuality?: 'Opus 160' | 'AAC 256' | 'FLAC 24-Bit' | 'MP3 320' | 'Hi-Res Lossless' | 'Lossless';
   isFullLength?: boolean;
   plays?: string;
+  bpm?: number;
+  camelotKey?: string;
+  motionArtworkUrl?: string;
+  addonId?: string;
+  addonName?: string;
+  sampleRateHz?: number;
+  bitDepth?: number;
+  bitrateKbps?: number;
+  codec?: string;
 }
 
 export interface Playlist {

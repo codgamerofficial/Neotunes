@@ -53,7 +53,10 @@ export async function POST(request: Request) {
 
     const result = await NeoAIToolRegistry.executeTool(targetTool, targetInput, context);
 
-    return NextResponse.json(result);
+    return NextResponse.json({
+      ...result,
+      clientDirectives: result.clientDirective ? [result.clientDirective] : [],
+    });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err?.message || 'Action execution error' }, { status: 500 });
   }

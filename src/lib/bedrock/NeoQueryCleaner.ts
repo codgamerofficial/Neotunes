@@ -16,6 +16,7 @@ export interface ParsedMusicIntent {
     | 'QUEUE'
     | 'LIKE'
     | 'SEARCH'
+    | 'RECOMMEND'
     | 'CREATE_PLAYLIST'
     | 'GET_CURRENT_TRACK'
     | 'GET_QUEUE'
@@ -33,8 +34,9 @@ const ACTION_PREFIXES = [
   /^(please\s+)?(can\s+you\s+)?stream\s+/i,
   /^(please\s+)?(can\s+you\s+)?listen\s+to\s+/i,
   /^(please\s+)?(can\s+you\s+)?queue\s+(up\s+)?/i,
-  /^(please\s+)?(can\s+you\s+)?create\s+(a\s+|me\s+a\s+)?(playlist\s+for\s+)?/i,
-  /^(please\s+)?(can\s+you\s+)?make\s+(a\s+|me\s+a\s+)?(playlist\s+for\s+)?/i,
+  /^(please\s+)?(can\s+you\s+)?(recommend|suggest)\s+(me\s+)?(something\s+)?(fresh\s+)?(from\s+neotunes\s*)?(for\s+|like\s+|similar\s+to\s+)?/i,
+  /^(please\s+)?(can\s+you\s+)?create\s+(me\s+)?(a\s+|an\s+)?(smart\s+)?(playlist\s+(for|of)\s+)?/i,
+  /^(please\s+)?(can\s+you\s+)?make\s+(me\s+)?(a\s+|an\s+)?(playlist\s+(for|of)\s+)?/i,
 ];
 
 const KNOWN_LANGUAGES = [
@@ -61,6 +63,8 @@ const KNOWN_MOODS = [
   'morning',
   'workout',
   'energetic',
+  'energy',
+  'hype',
   'calm',
   'romantic',
   'chill',
@@ -71,6 +75,10 @@ const KNOWN_MOODS = [
   'happy',
   'meditation',
   'sleep',
+  'indie',
+  'pop',
+  'jazz',
+  'bollywood',
 ];
 
 export class NeoQueryCleaner {
@@ -84,13 +92,13 @@ export class NeoQueryCleaner {
     let isActionCommand = false;
 
     // Detect query questions
-    if (/\b(what\s*(is|'s)?\s*playing|what\s*(am\s*i|are\s*we)\s*listening\s*to|current\s*(song|track)|who\s*(is\s*singing|'s\s*this))\b/i.test(raw)) {
+    if (/\b(what\s*(song|track)?\s*(is|'s)?\s*(currently\s*)?playing|what\s*(am\s*i|are\s*we)\s*listening\s*to|current(ly)?\s*(song|track|playing)|who\s*(is\s*singing|'s\s*this))\b/i.test(raw)) {
       actionVerb = 'GET_CURRENT_TRACK';
       isActionCommand = true;
-    } else if (/\b(show\s*(my\s*)?queue|what('s|\s*is)\s*next|upcoming\s*(songs|tracks))\b/i.test(raw)) {
+    } else if (/\b((show|what('s|\s*is)|check|inspect)\s*(in\s*)?(my\s*)?queue|what('s|\s*is)\s*next|upcoming\s*(songs|tracks))\b/i.test(raw)) {
       actionVerb = 'GET_QUEUE';
       isActionCommand = true;
-    } else if (/\b(connected\s*device|what\s*speaker|audio\s*output|airplay|bluetooth)\b/i.test(raw)) {
+    } else if (/\b(connected\s*device|what\s*speaker|audio\s*output|audio\s*routes?|airplay|bluetooth)\b/i.test(raw)) {
       actionVerb = 'GET_DEVICE';
       isActionCommand = true;
     } else if (/\b(storage|downloads|offline\s*space|disk\s*space)\b/i.test(raw)) {
@@ -106,6 +114,8 @@ export class NeoQueryCleaner {
           isActionCommand = true;
           if (/\bplaylist\b/i.test(raw) || /\b(create|make)\b/i.test(raw)) {
             actionVerb = 'CREATE_PLAYLIST';
+          } else if (/\b(recommend|suggest)\b/i.test(raw)) {
+            actionVerb = 'RECOMMEND';
           } else if (/\bplay\b/i.test(raw)) {
             actionVerb = 'PLAY';
           } else if (/\bqueue\b/i.test(raw)) {
@@ -114,7 +124,10 @@ export class NeoQueryCleaner {
             actionVerb = 'SEARCH';
           }
 
-          cleaned = cleaned.replace(prefix, '').trim();
+          cleaned = cleaned
+            .replace(prefix, '')
+            .replace(/\s+\bplaylist\b\s*$/i, '')
+            .trim();
           break;
         }
       }

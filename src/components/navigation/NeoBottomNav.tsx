@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Search, Compass, Library, User } from 'lucide-react';
+import { Home, Search, Compass, Library, Sliders } from 'lucide-react';
 
 export function NeoBottomNav() {
   const pathname = usePathname();
@@ -13,30 +13,34 @@ export function NeoBottomNav() {
 
   const tabItems = [
     { label: 'Home', href: '/', icon: Home },
-    { label: 'Search', href: '/search', icon: Search },
     { label: 'Browse', href: '/browse', icon: Compass },
+    { label: 'Search', href: '/search', icon: Search },
     { label: 'Library', href: '/library', icon: Library },
-    { label: 'Profile', href: '/profile', icon: User },
+    { label: 'Studio', href: '/audio', icon: Sliders },
   ];
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#0B0D12]/95 backdrop-blur-2xl border-t border-white/[0.08] z-40 flex items-center justify-around px-2 shadow-2xl select-none">
+    <nav
+      className="md:hidden fixed bottom-0 left-0 right-0 glass-material border-t border-[var(--labelDivider)] z-40 flex items-center justify-around px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom,6px),6px)] shadow-2xl select-none"
+      aria-label="Mobile Bottom Navigation"
+    >
       {tabItems.map((item) => {
         const Icon = item.icon;
-        const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+        const isActive =
+          item.href === '/'
+            ? pathname === '/'
+            : pathname === item.href || pathname.startsWith(item.href + '/');
         return (
           <Link
             key={item.href}
             href={item.href}
-            className={`flex flex-col items-center justify-center gap-1 flex-1 py-1.5 transition-all relative ${
-              isActive ? 'text-[#DFFF00] font-bold' : 'text-[#9AA1AD] hover:text-white'
-            }`}
+            className={`flex flex-col items-center justify-center gap-0.5 flex-1 py-1 rounded-xl transition-transform active:scale-95 relative ${isActive
+                ? 'text-[var(--keyColor)] font-bold'
+                : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+              }`}
           >
-            <Icon className={`h-5 w-5 ${isActive ? 'text-[#DFFF00]' : 'text-[#9AA1AD]'}`} />
+            <Icon className="h-[20px] w-[20px]" />
             <span className="text-[10px] tracking-tight">{item.label}</span>
-            {isActive && (
-              <span className="w-1 h-1 rounded-full bg-[#DFFF00] absolute bottom-1" />
-            )}
           </Link>
         );
       })}

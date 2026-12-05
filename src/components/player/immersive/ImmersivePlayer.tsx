@@ -42,10 +42,7 @@ export default function ImmersivePlayer({ initialTrack }: ImmersivePlayerProps) 
     progress,
     duration,
     setPlaying,
-    nextTrack,
-    prevTrack,
-    setProgress,
-    toggleMute,
+    seekTo,
   } = usePlaybackStore();
 
   // Active track (from global store or fallback prop)
@@ -127,34 +124,12 @@ export default function ImmersivePlayer({ initialTrack }: ImmersivePlayerProps) 
     };
   }, [track, duration]);
 
-  // Desktop Keyboard Shortcuts
+  // Immersive Player panel-specific shortcuts (playback keys live in PlayerProvider)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) return;
 
       switch (e.key) {
-        case ' ':
-          e.preventDefault();
-          setPlaying(!isPlaying);
-          break;
-        case 'ArrowLeft':
-          e.preventDefault();
-          setProgress(Math.max(0, progress - 5));
-          break;
-        case 'ArrowRight':
-          e.preventDefault();
-          setProgress(Math.min(duration || 180, progress + 5));
-          break;
-        case 'n':
-        case 'N':
-          e.preventDefault();
-          nextTrack();
-          break;
-        case 'p':
-        case 'P':
-          e.preventDefault();
-          prevTrack();
-          break;
         case 'l':
         case 'L':
           e.preventDefault();
@@ -189,11 +164,6 @@ export default function ImmersivePlayer({ initialTrack }: ImmersivePlayerProps) 
             setDesktopSidePanel((prev) => (prev === 'recommendations' ? null : 'recommendations'));
           }
           break;
-        case 'm':
-        case 'M':
-          e.preventDefault();
-          toggleMute();
-          break;
         case 'Escape':
           e.preventDefault();
           if (desktopSidePanel) {
@@ -214,7 +184,7 @@ export default function ImmersivePlayer({ initialTrack }: ImmersivePlayerProps) 
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isPlaying, progress, duration, desktopSidePanel, showQueue, showLyrics, showDevices, showOptions, setPlaying, prevTrack, nextTrack, toggleMute, setProgress, router]);
+  }, [desktopSidePanel, showQueue, showLyrics, showDevices, showOptions, router]);
 
   // Handle Queue toggle on Desktop vs Mobile
   const handleQueueToggle = () => {
@@ -246,11 +216,11 @@ export default function ImmersivePlayer({ initialTrack }: ImmersivePlayerProps) 
   // Honest Empty State when no track is currently playing
   if (!track) {
     return (
-      <div className="w-full h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col items-center justify-center p-6 text-center select-none relative bg-[#050608] text-white">
+      <div className="w-full h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col items-center justify-center p-6 text-center select-none relative bg-black/70 text-white">
         <ArtworkAmbientBackground theme={theme} />
 
         <div className="relative z-10 max-w-sm w-full p-8 rounded-3xl bg-white/[0.04] border border-white/10 backdrop-blur-xl space-y-5 shadow-2xl">
-          <div className="w-16 h-16 rounded-2xl bg-[#DFFF00]/15 border border-[#DFFF00]/30 flex items-center justify-center mx-auto text-[#DFFF00]">
+          <div className="w-16 h-16 rounded-2xl bg-[var(--keyColor)]/15 border border-[var(--keyColor)]/30 flex items-center justify-center mx-auto text-[var(--keyColor)]">
             <Music2 className="w-8 h-8" />
           </div>
 
@@ -264,7 +234,7 @@ export default function ImmersivePlayer({ initialTrack }: ImmersivePlayerProps) 
           <div className="space-y-2 pt-2">
             <button
               onClick={() => router.push('/')}
-              className="w-full py-3 px-4 rounded-xl bg-[#DFFF00] text-black font-extrabold text-xs flex items-center justify-center gap-2 hover:bg-[#c9e600] active:scale-95 transition-all cursor-pointer shadow-md"
+              className="w-full py-3 px-4 rounded-xl bg-[var(--keyColorBG)] text-[var(--keyColorText)] font-extrabold text-xs flex items-center justify-center gap-2 hover:brightness-110 active:scale-95 transition-all cursor-pointer shadow-md"
             >
               <Compass className="w-4 h-4" /> Discover Music
             </button>
@@ -281,7 +251,7 @@ export default function ImmersivePlayer({ initialTrack }: ImmersivePlayerProps) 
   }
 
   return (
-    <div className="w-full h-[100dvh] max-h-[100dvh] overflow-hidden relative select-none font-sans text-white bg-[#050608]">
+    <div className="w-full h-[100dvh] max-h-[100dvh] overflow-hidden relative select-none font-sans text-white bg-black/70">
       {/* ── 1. DYNAMIC ARTWORK-DERIVED AMBIENT ATMOSPHERE ── */}
       <ArtworkAmbientBackground artworkUrl={artworkUrl} theme={theme} />
 
@@ -415,7 +385,7 @@ export default function ImmersivePlayer({ initialTrack }: ImmersivePlayerProps) 
               lyrics={lyrics}
               lyricsLoading={lyricsLoading}
               currentTime={progress}
-              onSeek={(time) => setProgress(time)}
+              onSeek={(time) => seekTo(time)}
             />
           )}
         </div>
@@ -436,7 +406,7 @@ export default function ImmersivePlayer({ initialTrack }: ImmersivePlayerProps) 
         lyrics={lyrics}
         lyricsLoading={lyricsLoading}
         currentTime={progress}
-        onSeek={(time) => setProgress(time)}
+        onSeek={(time) => seekTo(time)}
       />
 
       {/* Mobile Device Selector Sheet */}

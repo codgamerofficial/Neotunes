@@ -51,8 +51,8 @@ export default function PlaybackControls({
           aria-label={shuffle ? 'Disable shuffle' : 'Enable shuffle'}
           className={`h-11 w-11 rounded-full flex items-center justify-center transition-all cursor-pointer ${
             shuffle
-              ? 'bg-[#DFFF00]/15 text-[#DFFF00] border border-[#DFFF00]/40'
-              : 'text-[#9AA1AD] hover:text-white hover:bg-white/5'
+              ? 'bg-[var(--keyColor)]/15 text-[var(--keyColor)] border border-[var(--keyColor)]/40'
+              : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] hover:bg-[var(--systemQuinary)]'
           }`}
           title={shuffle ? 'Shuffle On' : 'Shuffle Off'}
         >
@@ -72,20 +72,20 @@ export default function PlaybackControls({
           <SkipBack className="h-6 w-6 fill-white/85" />
         </button>
 
-        {/* Hero 68px–72px Signature Electric Lime Play/Pause Button */}
+        {/* Hero 68px–72px Liquid Glass Play/Pause Button */}
         <button
           onClick={(e) => {
             e.stopPropagation();
             onTogglePlay();
           }}
           aria-label={isPlaying ? 'Pause' : 'Play'}
-          className="h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-full bg-[#DFFF00] text-black flex items-center justify-center shadow-[0_8px_25px_rgba(223,255,0,0.35)] hover:scale-105 active:scale-95 transition-all cursor-pointer shrink-0"
+          className="h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer shrink-0"
           title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
         >
           {isPlaying ? (
-            <Pause className="h-7 w-7 sm:h-8 sm:w-8 fill-black text-black" />
+            <Pause className="h-7 w-7 sm:h-8 sm:w-8 fill-current" />
           ) : (
-            <Play className="h-7 w-7 sm:h-8 sm:w-8 fill-black text-black ml-1" />
+            <Play className="h-7 w-7 sm:h-8 sm:w-8 fill-current ml-1" />
           )}
         </button>
 
@@ -111,14 +111,14 @@ export default function PlaybackControls({
           aria-label={`Repeat mode: ${repeatMode}`}
           className={`h-11 w-11 rounded-full flex items-center justify-center transition-all cursor-pointer relative ${
             repeatMode !== 'off'
-              ? 'bg-[#DFFF00]/15 text-[#DFFF00] border border-[#DFFF00]/40'
-              : 'text-[#9AA1AD] hover:text-white hover:bg-white/5'
+              ? 'bg-[var(--keyColor)]/15 text-[var(--keyColor)] border border-[var(--keyColor)]/40'
+              : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] hover:bg-[var(--systemQuinary)]'
           }`}
           title={`Repeat: ${repeatMode}`}
         >
           <Repeat className="h-5 w-5" />
           {repeatMode === 'one' && (
-            <span className="absolute text-[8px] font-black text-[#DFFF00] -top-1 -right-1 bg-black rounded-full px-1">
+            <span className="absolute text-[8px] font-black text-[var(--keyColorText)] bg-[var(--keyColorBG)] -top-1 -right-1 rounded-full px-1">
               1
             </span>
           )}
@@ -135,7 +135,7 @@ export default function PlaybackControls({
               onToggleMute();
             }}
             aria-label={isMuted ? 'Unmute' : 'Mute'}
-            className="text-[#9AA1AD] hover:text-white transition-colors cursor-pointer p-1"
+            className="text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] transition-colors cursor-pointer p-1"
             title={isMuted ? 'Unmute (M)' : 'Mute (M)'}
           >
             {isMuted || volume === 0 ? (
@@ -153,7 +153,7 @@ export default function PlaybackControls({
             aria-label="Volume slider"
             value={isMuted ? 0 : volume}
             onChange={(e) => onVolumeChange(parseFloat(e.target.value))}
-            className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#DFFF00]"
+            className="w-full h-1.5 bg-white/15 rounded-full appearance-none cursor-pointer accent-[var(--keyColor)]"
           />
         </div>
       )}

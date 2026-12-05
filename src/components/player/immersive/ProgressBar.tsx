@@ -115,15 +115,15 @@ export default function ProgressBar({
         {onOpenQuality ? (
           <button
             onClick={onOpenQuality}
-            className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white/75 hover:text-white transition-all cursor-pointer text-[11px] font-semibold truncate max-w-[200px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFFF00]"
+            className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-white/85 hover:text-white transition-all cursor-pointer text-[11px] font-semibold truncate max-w-[200px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--keyColor)]"
             title="Audio Quality"
           >
-            <Headphones className="w-3.5 h-3.5 shrink-0 text-[#DFFF00]" />
+            <Headphones className="w-3.5 h-3.5 shrink-0 text-[var(--keyColor)]" />
             <span className="truncate">{audioQualityBadge}</span>
           </button>
         ) : (
-          <div className="flex items-center gap-1.5 px-2 py-0.5 text-white/60 text-[11px] font-medium">
-            <Headphones className="w-3 h-3 text-[#DFFF00]" />
+          <div className="flex items-center gap-1.5 px-2 py-0.5 text-white/65 text-[11px] font-medium">
+            <Headphones className="w-3 h-3 text-[var(--keyColor)]" />
             <span>{audioQualityBadge}</span>
           </div>
         )}

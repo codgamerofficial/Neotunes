@@ -1,9 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
-import { usePlaybackStore } from '@/store/playback-store';
-import { useLayoutStore } from '@/store/layout-store';
+import { usePathname } from 'next/navigation';
 import {
   Play,
   Pause,
@@ -11,56 +9,66 @@ import {
   SkipBack,
   Shuffle,
   Repeat,
+  Repeat1,
   Volume2,
   VolumeX,
-  FileText,
+  MessageSquareQuote,
   Heart,
   ListMusic,
-  Maximize2
+  Maximize2,
+  Activity,
+  Sliders,
 } from 'lucide-react';
-import { Track, getArtistName } from '@/types';
+import { usePlaybackStore } from '@/store/playback-store';
+import { useLayoutStore } from '@/store/layout-store';
+import { getArtistName, type Track } from '@/types';
 import { resolveArtwork } from '@/utils/artwork';
 import { Artwork } from '@/components/ui/Artwork';
-import QueueDrawer from './QueueDrawer';
-import EqualizerModal from './EqualizerModal';
-import SleepTimerModal from './SleepTimerModal';
-import DeviceSelectorModal from './DeviceSelectorModal';
-import AudioQualityModal from './AudioQualityModal';
-import { AudioOutputSheet } from './AudioOutputSheet';
 import { likedSongsService } from '@/services/likedSongsService';
+import EqualizerModal from './EqualizerModal';
+
+function formatTime(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
 
 export default function MiniPlayer() {
-  const router = useRouter();
   const pathname = usePathname();
   const {
     currentTrack,
     history,
     isPlaying,
+    isLoadingStream,
     progress,
     duration,
     volume,
     isMuted,
     shuffle,
     repeatMode,
+    nerdStats,
     playTrack,
     setPlaying,
     nextTrack,
     prevTrack,
     setVolume,
     toggleMute,
-    setProgress,
+    seekTo,
     setShuffle,
     setRepeatMode,
   } = usePlaybackStore();
 
-  const { isSidebarOpen } = useLayoutStore();
-  const [showQueueDrawer, setShowQueueDrawer] = useState(false);
-  const [showEqModal, setShowEqModal] = useState(false);
-  const [showSleepTimerModal, setShowSleepTimerModal] = useState(false);
-  const [showDevicesModal, setShowDevicesModal] = useState(false);
-  const [showAudioOutputSheet, setShowAudioOutputSheet] = useState(false);
-  const [showQualityModal, setShowQualityModal] = useState(false);
+  const {
+    isSidebarOpen,
+    neoSidePanel,
+    toggleNeoSidePanel,
+    setFullScreenPlayerOpen,
+  } = useLayoutStore();
+
   const [isLiked, setIsLiked] = useState(false);
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  const [showEqModal, setShowEqModal] = useState(false);
 
   const activeTrack: Track | null = currentTrack || (history.length > 0 ? history[0] : null);
 
@@ -69,266 +77,351 @@ export default function MiniPlayer() {
     setIsLiked(likedSongsService.isLiked(activeTrack.id));
 
     const handleLikedChange = (e: Event) => {
-      const customEvent = e as CustomEvent<{ trackId: string; isLiked: boolean }>;
-      if (customEvent.detail && customEvent.detail.trackId === activeTrack.id) {
-        setIsLiked(customEvent.detail.isLiked);
+      const ce = e as CustomEvent<{ trackId: string; isLiked: boolean }>;
+      if (ce.detail?.trackId === activeTrack.id) {
+        setIsLiked(ce.detail.isLiked);
       }
     };
-
     window.addEventListener('neotunes_liked_change', handleLikedChange);
-    return () => {
-      window.removeEventListener('neotunes_liked_change', handleLikedChange);
-    };
+    return () => window.removeEventListener('neotunes_liked_change', handleLikedChange);
   }, [activeTrack?.id]);
 
   if (pathname === '/player') return null;
-  if (!activeTrack) return null;
+
+  const pct = duration > 0 ? Math.min(100, (progress / duration) * 100) : 0;
+  const artistName = activeTrack ? getArtistName(activeTrack.artists || activeTrack.artist) : '';
+  const albumName = activeTrack
+    ? typeof activeTrack.album === 'object'
+      ? (activeTrack.album as any)?.name || 'Single'
+      : activeTrack.album || 'Single'
+    : '';
 
   const handlePlayToggle = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!currentTrack) {
-      playTrack(activeTrack);
-    } else {
-      setPlaying(!isPlaying);
-    }
+    if (!activeTrack) return;
+    if (!currentTrack) playTrack(activeTrack);
+    else setPlaying(!isPlaying);
   };
 
-  const currentTime = progress;
-  const displayDuration = duration > 0 ? duration : 196;
-  const progressPercent = displayDuration > 0 ? Math.min(100, Math.max(0, (currentTime / displayDuration) * 100)) : 0;
-
-  const formatTime = (seconds: number) => {
-    if (isNaN(seconds) || seconds < 0) return '0:00';
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+  const handleCycleRepeat = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const order: Array<'off' | 'all' | 'one'> = ['off', 'all', 'one'];
+    const idx = order.indexOf(repeatMode);
+    setRepeatMode(order[(idx + 1) % order.length]!);
   };
 
-  const artworkUrl = resolveArtwork(activeTrack);
-  const artistName = getArtistName(activeTrack.artists || activeTrack.artist);
+  const handleSeekClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (!duration) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    seekTo(frac * duration);
+  };
 
-  const leftPositionClass = isSidebarOpen ? 'md:left-64' : 'md:left-20';
+  const handleLikeClick = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!activeTrack) return;
+    const next = await likedSongsService.toggleLike(activeTrack);
+    setIsLiked(next);
+  };
 
   return (
     <>
-      {/* Mini Player Bar */}
-      <footer
-        className={`fixed bottom-16 md:bottom-0 left-0 ${leftPositionClass} right-0 h-[64px] md:h-[84px] z-30 bg-[#0B0D12]/92 backdrop-blur-2xl border-t border-white/[0.08] px-3 md:px-6 select-none shadow-[0_-5px_24px_rgba(0,0,0,0.85)] transition-all duration-300 flex items-center justify-between font-sans`}
+      {/* Desktop NeoTunes Floating Liquid Glass Pill Player */}
+      <div
+        className={`hidden md:flex pointer-events-none fixed bottom-5 right-0 z-[9901] justify-center px-5 transition-[left,padding-inline-end] duration-300 ease-[cubic-bezier(0.215,0.61,0.355,1)] ${isSidebarOpen ? 'left-[248px]' : 'left-[72px]'
+          } ${neoSidePanel ? 'pr-[340px]' : ''}`}
       >
-        {/* Progress Line at top edge for mobile/compact */}
-        <div className="absolute top-0 left-0 right-0 h-[2px] bg-white/10 md:hidden overflow-hidden">
-          <div
-            className="h-full bg-[#DFFF00] transition-all duration-300"
-            style={{ width: `${progressPercent}%` }}
-          />
-        </div>
-
-        {/* Left Column: Track Info */}
         <div
-          onClick={() => router.push('/player')}
-          className="flex items-center gap-3 min-w-0 flex-1 sm:w-1/4 sm:max-w-[280px] cursor-pointer group"
+          className="glass-pill pointer-events-auto relative grid h-[58px] w-[min(720px,100%)] grid-cols-[172px_minmax(180px,1fr)_auto] items-center rounded-full px-4 text-[var(--systemPrimary)]"
+          role="region"
+          aria-label="Floating Audio Player"
         >
-          <div className="relative shrink-0">
-            <Artwork
-              source={artworkUrl || undefined}
-              size="medium"
-              alt={activeTrack.title}
-              canonicalId={activeTrack.id}
-              className="h-11 w-11 md:h-13 md:w-13 rounded-xl object-cover border border-white/10 shadow-md transition-transform group-hover:scale-105"
-            />
+          {/* Left: Transport Controls */}
+          <div className="flex items-center justify-between pr-2">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setShuffle(!shuffle);
+              }}
+              aria-label="Shuffle"
+              aria-pressed={shuffle}
+              className={`p-1.5 rounded-md transition-colors cursor-pointer ${shuffle ? 'text-[var(--keyColor)]' : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+                }`}
+            >
+              <Shuffle className="h-4 w-4" />
+            </button>
+
+            <div className="flex items-center gap-1">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  prevTrack();
+                }}
+                disabled={!activeTrack}
+                aria-label="Previous"
+                className="p-1.5 rounded-md text-[var(--systemPrimary)] disabled:opacity-40 hover:opacity-80 cursor-pointer"
+              >
+                <SkipBack className="h-4 w-4 fill-current" />
+              </button>
+
+              <button
+                onClick={handlePlayToggle}
+                disabled={!activeTrack}
+                aria-label={isPlaying ? 'Pause' : 'Play'}
+                className="p-1.5 rounded-full text-[var(--systemPrimary)] disabled:opacity-40 hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+              >
+                {isLoadingStream ? (
+                  <span className="block h-5 w-5 rounded-full border-2 border-[var(--keyColor)] border-t-transparent animate-spin" />
+                ) : isPlaying ? (
+                  <Pause className="h-5 w-5 fill-current" />
+                ) : (
+                  <Play className="h-5 w-5 fill-current" />
+                )}
+              </button>
+
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  nextTrack();
+                }}
+                disabled={!activeTrack}
+                aria-label="Next"
+                className="p-1.5 rounded-md text-[var(--systemPrimary)] disabled:opacity-40 hover:opacity-80 cursor-pointer"
+              >
+                <SkipForward className="h-4 w-4 fill-current" />
+              </button>
+            </div>
+
+            <button
+              onClick={handleCycleRepeat}
+              aria-label="Repeat"
+              aria-pressed={repeatMode !== 'off'}
+              className={`p-1.5 rounded-md transition-colors cursor-pointer ${repeatMode !== 'off' ? 'text-[var(--keyColor)]' : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+                }`}
+            >
+              {repeatMode === 'one' ? <Repeat1 className="h-4 w-4" /> : <Repeat className="h-4 w-4" />}
+            </button>
           </div>
 
-          <div className="min-w-0 flex-1 pr-2">
-            <h4 className="font-bold text-xs md:text-sm text-[#F5F7FA] truncate group-hover:text-[#DFFF00] transition-colors">
-              {activeTrack.title}
-            </h4>
-            <p className="text-[11px] md:text-xs text-[#9AA1AD] truncate font-medium mt-0.5">
-              {artistName}
-            </p>
+          {/* Center: Apple Music LCD */}
+          <div className="h-full min-w-0 px-3 flex flex-col justify-center">
+            {activeTrack ? (
+              <div className="group/lcd flex flex-col justify-center h-full">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <button
+                    onClick={() => setFullScreenPlayerOpen(true)}
+                    className="relative w-9 h-9 rounded-[6px] overflow-hidden shrink-0 ring-1 ring-white/15 cursor-pointer group/art"
+                    title="Open Full-Screen Player"
+                  >
+                    <Artwork
+                      source={resolveArtwork(activeTrack)}
+                      size="small"
+                      className="w-full h-full object-cover"
+                      alt={activeTrack.title}
+                    />
+                    <span className="absolute inset-0 bg-black/50 opacity-0 group-hover/art:opacity-100 flex items-center justify-center transition-opacity">
+                      <Maximize2 className="h-3.5 w-3.5 text-white" />
+                    </span>
+                  </button>
+
+                  <div
+                    onClick={() => setFullScreenPlayerOpen(true)}
+                    className="min-w-0 flex-1 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-[13px] font-semibold leading-4 truncate">{activeTrack.title}</span>
+                      {nerdStats.isLossless && (
+                        <span className="px-1 py-0.2 rounded text-[9px] font-bold bg-white/15 text-[var(--systemPrimary)] shrink-0">
+                          LOSSLESS
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] font-medium text-[var(--systemSecondary)] leading-4 truncate">
+                      {artistName}{albumName ? ` — ${albumName}` : ''}
+                    </div>
+                  </div>
+
+                  <span className="hidden xl:inline text-[10px] font-mono text-[var(--systemTertiary)] tabular-nums shrink-0 opacity-0 group-hover/lcd:opacity-100 transition-opacity">
+                    {formatTime(progress)} / {formatTime(duration)}
+                  </span>
+                </div>
+
+                {/* Integrated bottom LCD scrub bar */}
+                <div
+                  onClick={handleSeekClick}
+                  className="mt-1 h-[3px] hover:h-[5px] w-full bg-white/15 rounded-full overflow-hidden cursor-pointer transition-all"
+                >
+                  <div
+                    className="h-full bg-[var(--keyColor)] transition-[width] duration-150"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="text-center text-xs font-medium text-[var(--systemTertiary)]">
+                NeoTunes Studio Ready
+              </div>
+            )}
           </div>
 
-          <button
-            onClick={async (e) => {
-              e.stopPropagation();
-              const next = await likedSongsService.toggleLike(activeTrack);
-              setIsLiked(next);
-            }}
-            className="p-1.5 text-[#9AA1AD] hover:text-white transition-colors cursor-pointer hidden sm:block shrink-0"
-            title="Like track"
+          {/* Right: Actions + Volume Capsule */}
+          <div
+            className="flex items-center justify-end gap-1 pl-1"
+            onPointerLeave={() => setVolumeOpen(false)}
           >
-            <Heart className={`h-4 w-4 ${isLiked ? 'text-[#DFFF00] fill-[#DFFF00]' : ''}`} />
-          </button>
-        </div>
+            <button
+              onClick={handleLikeClick}
+              disabled={!activeTrack}
+              aria-label="Favorite"
+              className={`p-1.5 rounded-md transition-colors cursor-pointer disabled:opacity-40 ${isLiked ? 'text-[var(--keyColor)]' : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+                }`}
+            >
+              <Heart className={`h-4 w-4 ${isLiked ? 'fill-current' : ''}`} />
+            </button>
 
-        {/* Mobile Right Controls: Play/Pause and Next */}
-        <div className="flex sm:hidden items-center gap-2 shrink-0">
+            <button
+              onClick={() => setShowEqModal(true)}
+              aria-label="Equalizer & DSP"
+              title="NeoTunes Studio EQ & Tone Pad"
+              className="p-1.5 rounded-md text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] cursor-pointer"
+            >
+              <Sliders className="h-4 w-4" />
+            </button>
+
+            <button
+              onClick={() => toggleNeoSidePanel('lyrics')}
+              aria-label="Lyrics"
+              aria-pressed={neoSidePanel === 'lyrics'}
+              className={`p-1.5 rounded-md transition-colors cursor-pointer ${neoSidePanel === 'lyrics'
+                  ? 'text-[var(--keyColor)] bg-white/10'
+                  : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+                }`}
+            >
+              <MessageSquareQuote className="h-4 w-4" />
+            </button>
+
+            <button
+              onClick={() => toggleNeoSidePanel('up-next')}
+              aria-label="Up Next"
+              aria-pressed={neoSidePanel === 'up-next'}
+              className={`p-1.5 rounded-md transition-colors cursor-pointer ${neoSidePanel === 'up-next'
+                  ? 'text-[var(--keyColor)] bg-white/10'
+                  : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+                }`}
+            >
+              <ListMusic className="h-4 w-4" />
+            </button>
+
+            <button
+              onClick={() => toggleNeoSidePanel('nerd-stats')}
+              aria-label="Stats for Nerds"
+              aria-pressed={neoSidePanel === 'nerd-stats'}
+              title="Stats for Nerds"
+              className={`p-1.5 rounded-md transition-colors cursor-pointer ${neoSidePanel === 'nerd-stats'
+                  ? 'text-[var(--keyColor)] bg-white/10'
+                  : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+                }`}
+            >
+              <Activity className="h-4 w-4" />
+            </button>
+
+            {/* Volume Hover Capsule */}
+            <div
+              className="relative flex items-center"
+              onPointerEnter={() => setVolumeOpen(true)}
+              onWheel={(e) => {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.05 : -0.05;
+                setVolume(Math.max(0, Math.min(1, Number((volume + delta).toFixed(2)))));
+              }}
+            >
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleMute();
+                }}
+                aria-label="Volume"
+                className="p-1.5 rounded-md text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] cursor-pointer"
+              >
+                {isMuted || volume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+              </button>
+
+              {volumeOpen && (
+                <div className="absolute bottom-full right-0 mb-2 px-3 py-2 rounded-2xl glass-material border border-white/15 shadow-2xl flex items-center gap-2 z-50">
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.02}
+                    value={isMuted ? 0 : volume}
+                    onChange={(e) => setVolume(Number(e.target.value))}
+                    className="w-24 accent-[var(--keyColor)] cursor-pointer h-1"
+                    aria-label="Volume Slider"
+                  />
+                  <span className="text-[10px] font-mono w-7 text-right">
+                    {Math.round((isMuted ? 0 : volume) * 100)}%
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Compact Glass Mini Player */}
+      {activeTrack && (
+        <div
+          onClick={() => setFullScreenPlayerOpen(true)}
+          className="md:hidden fixed bottom-[calc(64px+env(safe-area-inset-bottom,0px)+8px)] left-3 right-3 h-14 rounded-2xl glass-pill px-3 flex items-center gap-2.5 z-[9901] cursor-pointer text-[var(--systemPrimary)] active:scale-[0.99] transition-transform"
+        >
+          <Artwork
+            source={resolveArtwork(activeTrack)}
+            size="small"
+            className="w-10 h-10 rounded-lg object-cover shrink-0 shadow-sm"
+            alt={activeTrack.title}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-bold truncate">{activeTrack.title}</div>
+            <div className="text-[11px] text-[var(--systemSecondary)] truncate">{artistName}</div>
+          </div>
+          <button
+            onClick={handleLikeClick}
+            className={`p-1.5 cursor-pointer ${isLiked ? 'text-[var(--keyColor)]' : 'text-[var(--systemSecondary)]'}`}
+            aria-label="Like"
+          >
+            <Heart className={`h-4 w-4 ${isLiked ? 'fill-current' : ''}`} />
+          </button>
           <button
             onClick={handlePlayToggle}
-            className="h-10 w-10 rounded-full bg-[#DFFF00] text-black flex items-center justify-center shadow-md active:scale-95 transition-all cursor-pointer"
+            className="p-1.5 text-[var(--systemPrimary)] cursor-pointer"
             aria-label={isPlaying ? 'Pause' : 'Play'}
           >
-            {isPlaying ? (
-              <Pause className="h-5 w-5 fill-black text-black" />
+            {isLoadingStream ? (
+              <span className="block h-4 w-4 rounded-full border-2 border-[var(--keyColor)] border-t-transparent animate-spin" />
+            ) : isPlaying ? (
+              <Pause className="h-5 w-5 fill-current" />
             ) : (
-              <Play className="h-5 w-5 fill-black text-black ml-0.5" />
+              <Play className="h-5 w-5 fill-current" />
             )}
           </button>
-
           <button
             onClick={(e) => {
               e.stopPropagation();
               nextTrack();
             }}
-            className="p-2 text-white/80 hover:text-white transition-colors cursor-pointer"
-            title="Next Track"
+            className="p-1.5 text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] cursor-pointer"
+            aria-label="Next track"
           >
-            <SkipForward className="h-5 w-5 fill-current" />
+            <SkipForward className="h-4 w-4 fill-current" />
           </button>
-        </div>
-
-        {/* Desktop Center: Transport Controls & Scrubber */}
-        <div className="hidden sm:flex flex-col items-center justify-center min-w-0 flex-1 max-w-[560px] px-2 md:px-6 space-y-1">
-          <div className="flex items-center gap-4 md:gap-5">
-            <button
-              onClick={() => setShuffle(!shuffle)}
-              className={`p-1.5 rounded-full hover:bg-white/5 transition-colors cursor-pointer ${
-                shuffle ? 'text-[#DFFF00]' : 'text-[#9AA1AD] hover:text-white'
-              }`}
-              title={shuffle ? 'Shuffle: On' : 'Shuffle: Off'}
-            >
-              <Shuffle className="h-4 w-4" />
-            </button>
-
-            <button
-              onClick={prevTrack}
-              className="p-1.5 text-[#9AA1AD] hover:text-white transition-colors cursor-pointer hover:scale-105 active:scale-95"
-              title="Previous Track"
-            >
-              <SkipBack className="h-4.5 w-4.5 fill-current" />
-            </button>
-
-            <button
-              onClick={handlePlayToggle}
-              className="h-10 w-10 rounded-full bg-[#DFFF00] text-black flex items-center justify-center shadow-md hover:scale-105 active:scale-95 transition-all cursor-pointer"
-              aria-label={isPlaying ? 'Pause' : 'Play'}
-            >
-              {isPlaying ? (
-                <Pause className="h-4.5 w-4.5 fill-black text-black" />
-              ) : (
-                <Play className="h-4.5 w-4.5 fill-black text-black ml-0.5" />
-              )}
-            </button>
-
-            <button
-              onClick={nextTrack}
-              className="p-1.5 text-[#9AA1AD] hover:text-white transition-colors cursor-pointer hover:scale-105 active:scale-95"
-              title="Next Track"
-            >
-              <SkipForward className="h-4.5 w-4.5 fill-current" />
-            </button>
-
-            <button
-              onClick={() => {
-                const nextMode = repeatMode === 'off' ? 'all' : repeatMode === 'all' ? 'one' : 'off';
-                setRepeatMode(nextMode);
-              }}
-              className={`p-1.5 rounded-full hover:bg-white/5 transition-colors cursor-pointer ${
-                repeatMode !== 'off' ? 'text-[#DFFF00]' : 'text-[#9AA1AD] hover:text-white'
-              }`}
-              title={`Repeat: ${repeatMode}`}
-            >
-              <Repeat className="h-4 w-4" />
-            </button>
-          </div>
-
-          {/* Scrubber */}
-          <div className="w-full flex items-center gap-2.5">
-            <span className="text-[11px] text-[#9AA1AD] min-w-[34px] text-right font-medium">
-              {formatTime(currentTime)}
-            </span>
-            <div
-              onClick={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                const clickX = e.clientX - rect.left;
-                const ratio = Math.max(0, Math.min(1, clickX / rect.width));
-                const newTime = ratio * displayDuration;
-                setProgress(newTime);
-                window.dispatchEvent(new CustomEvent('seek-track', { detail: { time: newTime } }));
-              }}
-              className="relative flex-1 h-1.5 bg-white/10 hover:h-2 rounded-full cursor-pointer group transition-all"
-            >
-              <div
-                className="h-full bg-[#DFFF00] rounded-full transition-all relative"
-                style={{ width: `${progressPercent}%` }}
-              >
-                <div className="absolute right-0 top-1/2 -translate-y-1/2 w-2.5 h-2.5 bg-white rounded-full opacity-0 group-hover:opacity-100 shadow transition-opacity" />
-              </div>
-            </div>
-            <span className="text-[11px] text-[#9AA1AD] min-w-[34px] font-medium">
-              {formatTime(displayDuration)}
-            </span>
+          <div className="absolute bottom-0 left-3 right-3 h-[2px] bg-[var(--systemQuaternary)] rounded-full overflow-hidden">
+            <div className="h-full bg-[var(--keyColor)] transition-[width] duration-150" style={{ width: `${pct}%` }} />
           </div>
         </div>
+      )}
 
-        {/* Desktop Right: Extra Actions & Volume */}
-        <div className="hidden sm:flex items-center justify-end gap-2.5 sm:w-1/4 sm:max-w-[280px]">
-          <button
-            onClick={() => router.push('/lyrics')}
-            className="p-2 text-[#9AA1AD] hover:text-white transition-colors cursor-pointer"
-            title="View Lyrics"
-          >
-            <FileText className="h-4 w-4" />
-          </button>
-
-          <button
-            onClick={() => setShowQueueDrawer(true)}
-            className="p-2 text-[#9AA1AD] hover:text-[#DFFF00] transition-colors cursor-pointer"
-            title="Queue"
-          >
-            <ListMusic className="h-4 w-4" />
-          </button>
-
-          <div className="flex items-center gap-1.5 group">
-            <button
-              onClick={toggleMute}
-              className="p-1.5 text-[#9AA1AD] hover:text-white transition-colors cursor-pointer"
-              title={isMuted ? 'Unmute' : 'Mute'}
-            >
-              {isMuted || volume === 0 ? (
-                <VolumeX className="h-4 w-4 text-red-400" />
-              ) : (
-                <Volume2 className="h-4 w-4" />
-              )}
-            </button>
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.01"
-              value={isMuted ? 0 : volume}
-              onChange={(e) => setVolume(parseFloat(e.target.value))}
-              className="w-16 md:w-20 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-[#DFFF00]"
-              aria-label="Volume"
-            />
-          </div>
-
-          <button
-            onClick={() => router.push('/player')}
-            className="p-2 text-[#9AA1AD] hover:text-white transition-colors cursor-pointer"
-            title="Open Full Player"
-          >
-            <Maximize2 className="h-4 w-4" />
-          </button>
-        </div>
-      </footer>
-
-      {/* Auxiliary Player Sheets/Drawers */}
-      <QueueDrawer isOpen={showQueueDrawer} onClose={() => setShowQueueDrawer(false)} />
       <EqualizerModal isOpen={showEqModal} onClose={() => setShowEqModal(false)} />
-      <SleepTimerModal isOpen={showSleepTimerModal} onClose={() => setShowSleepTimerModal(false)} />
-      <DeviceSelectorModal isOpen={showDevicesModal} onClose={() => setShowDevicesModal(false)} />
-      <AudioQualityModal isOpen={showQualityModal} onClose={() => setShowQualityModal(false)} />
-      <AudioOutputSheet isOpen={showAudioOutputSheet} onClose={() => setShowAudioOutputSheet(false)} />
     </>
   );
 }

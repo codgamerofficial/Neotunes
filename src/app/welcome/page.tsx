@@ -31,15 +31,15 @@ export default function WelcomePage() {
       
       {/* ── 1. CINEMATIC AMBIENT LIGHT BACKDROP ── */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -z-10 h-80 w-80 sm:h-96 sm:w-96 rounded-full bg-[#00D9FF]/15 blur-[130px] animate-pulse" />
-      <div className="absolute bottom-20 left-1/4 -z-10 h-72 w-72 rounded-full bg-[#DFFF00]/12 blur-[110px] animate-pulse" />
+      <div className="absolute bottom-20 left-1/4 -z-10 h-72 w-72 rounded-full bg-[var(--keyColor)]/12 blur-[110px] animate-pulse" />
       <div className="absolute top-1/3 right-10 -z-10 h-80 w-80 rounded-full bg-[#7A3CFF]/15 blur-[140px] animate-pulse" />
 
       {/* ── 2. TOP BRAND HEADER ── */}
       <header className="flex items-center justify-between w-full max-w-4xl mx-auto pt-2 z-10">
         <NeoTuneLogo size="md" showText onClick={() => router.push('/')} />
         
-        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono text-[#DFFF00] font-bold shadow-sm backdrop-blur-md">
-          <Sparkles className="h-3 w-3 text-[#DFFF00]" />
+        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono text-[var(--keyColor)] font-bold shadow-sm backdrop-blur-md">
+          <Sparkles className="h-3 w-3 text-[var(--keyColor)]" />
           <span className="hidden sm:inline">N/OS AUDIO ENGINE • Spatial • Intelligent • Personal</span>
           <span className="sm:hidden">N/OS AUDIO ENGINE</span>
         </div>
@@ -87,7 +87,7 @@ export default function WelcomePage() {
             initial={{ opacity: 0, scale: 0.9, y: 15 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ duration: 0.6 }}
-            className="relative z-20 w-40 sm:w-48 aspect-square rounded-3xl overflow-hidden border-2 border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.9)] ring-1 ring-[#DFFF00]/30"
+            className="relative z-20 w-40 sm:w-48 aspect-square rounded-3xl overflow-hidden border-2 border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.9)] ring-1 ring-[var(--keyColor)]/30"
           >
             <Artwork
               source={heroMainCover}
@@ -97,7 +97,7 @@ export default function WelcomePage() {
               className="w-full h-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex items-end p-3">
-              <span className="text-[10px] font-mono font-bold text-[#DFFF00] uppercase tracking-wider bg-black/60 px-2 py-0.5 rounded-full border border-white/10 backdrop-blur-md">
+              <span className="text-[10px] font-mono font-bold text-[var(--keyColor)] uppercase tracking-wider bg-black/60 px-2 py-0.5 rounded-full border border-white/10 backdrop-blur-md">
                 Hi-Res Audio
               </span>
             </div>
@@ -113,14 +113,14 @@ export default function WelcomePage() {
         >
           <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight uppercase font-sans">
             YOUR MUSIC. YOUR MOOD. <br />
-            <span className="bg-gradient-to-r from-[#DFFF00] via-[#00D9FF] to-[#A855F7] bg-clip-text text-transparent lowercase font-sans">
+            <span className="bg-gradient-to-r from-[var(--keyColor)] via-[#00D9FF] to-[#A855F7] bg-clip-text text-transparent lowercase font-sans">
               Your universe.
             </span>
           </h1>
-          <p className="text-xs sm:text-sm text-[#A1A1A6] max-w-md mx-auto leading-relaxed font-sans">
+          <p className="text-xs sm:text-sm text-[var(--systemSecondary)] max-w-md mx-auto leading-relaxed font-sans">
             Discover music, build your library, and listen your way with Hi-Res spatial soundscapes and intelligent recommendations.
           </p>
-          <p className="text-[11px] font-mono text-[#DFFF00]/90 tracking-wide pt-1">
+          <p className="text-[11px] font-mono text-[var(--keyColor)]/90 tracking-wide pt-1">
             Personal recommendations • Spatial audio • Smart discovery
           </p>
         </motion.div>
@@ -134,7 +134,7 @@ export default function WelcomePage() {
         >
           <button
             onClick={() => router.push('/auth?mode=signup')}
-            className="w-full h-14 rounded-2xl bg-[#DFFF00] text-black text-xs font-mono font-extrabold uppercase tracking-wider hover:scale-[1.02] active:scale-95 transition-all shadow-[0_10px_30px_rgba(223,255,0,0.25)] cursor-pointer flex items-center justify-center gap-2"
+            className="w-full h-14 rounded-2xl bg-[var(--keyColorBG)] text-[var(--keyColorText)] text-xs font-mono font-extrabold uppercase tracking-wider hover:scale-[1.02] active:scale-95 transition-all shadow-lg cursor-pointer flex items-center justify-center gap-2"
           >
             <span>GET STARTED</span>
             <ArrowRight className="h-4 w-4 text-black" />
@@ -150,13 +150,13 @@ export default function WelcomePage() {
       </main>
 
       {/* ── 4. FOOTER TERMS & PRIVACY ── */}
-      <footer className="text-center text-[11px] text-[#A1A1A6] pt-4 border-t border-white/5 max-w-4xl mx-auto w-full z-10">
+      <footer className="text-center text-[11px] text-[var(--systemSecondary)] pt-4 border-t border-white/5 max-w-4xl mx-auto w-full z-10">
         By continuing, you agree to our{' '}
-        <span onClick={() => router.push('/terms')} className="text-white underline cursor-pointer hover:text-[#DFFF00]">
+        <span onClick={() => router.push('/terms')} className="text-white underline cursor-pointer hover:text-[var(--keyColor)]">
           Terms of Service
         </span>{' '}
         and{' '}
-        <span onClick={() => router.push('/privacy')} className="text-white underline cursor-pointer hover:text-[#DFFF00]">
+        <span onClick={() => router.push('/privacy')} className="text-white underline cursor-pointer hover:text-[var(--keyColor)]">
           Privacy Policy
         </span>.
       </footer>

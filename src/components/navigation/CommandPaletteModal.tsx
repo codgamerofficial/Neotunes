@@ -399,11 +399,11 @@ export default function CommandPaletteModal({ isOpen, onClose }: CommandPaletteM
           exit={{ opacity: 0, scale: 0.96, y: -15 }}
           transition={{ type: 'spring', damping: 26, stiffness: 340 }}
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-2xl sm:max-w-3xl md:w-[720px] max-h-[75vh] bg-[#121318] border border-white/15 rounded-3xl shadow-2xl overflow-hidden flex flex-col my-auto select-none font-sans"
+          className="w-full max-w-2xl sm:max-w-3xl md:w-[720px] max-h-[75vh] neo-glass-modal rounded-3xl shadow-2xl overflow-hidden flex flex-col my-auto select-none font-sans"
         >
           {/* ── 1. HEADER INPUT BAR ── */}
-          <div className="flex items-center gap-3 px-5 py-4 border-b border-white/10 bg-[#17181D]">
-            <Search className="h-5 w-5 text-[#AFC7FF] shrink-0" />
+          <div className="flex items-center gap-3 px-5 py-4 border-b border-[var(--labelDivider)] bg-[var(--systemHeaderMaterialSover)]">
+            <Search className="h-5 w-5 text-[var(--keyColor)] shrink-0" />
             <input
               type="text"
               autoFocus
@@ -413,17 +413,17 @@ export default function CommandPaletteModal({ isOpen, onClose }: CommandPaletteM
                 setSelectedIndex(0);
               }}
               placeholder="Search music, artists, playlists, or ask Neo..."
-              className="flex-1 bg-transparent text-white text-sm md:text-base focus:outline-none placeholder-[#A8A7AF]"
+              className="flex-1 bg-transparent text-[var(--systemPrimary)] text-sm md:text-base focus:outline-none placeholder:text-[var(--systemTertiary)]"
             />
             {query && (
               <button 
                 onClick={() => setQuery('')}
-                className="p-1 rounded-full text-[#A8A7AF] hover:text-white transition-colors"
+                className="p-1 rounded-full text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] transition-colors cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             )}
-            <kbd className="hidden sm:inline-flex items-center px-2 py-0.5 text-[10px] font-mono font-bold bg-white/10 rounded border border-white/10 text-white/70">
+            <kbd className="hidden sm:inline-flex items-center px-2 py-0.5 text-[10px] font-mono font-bold bg-[var(--systemQuinary)] rounded border border-[var(--border-subtle)] text-[var(--systemSecondary)]">
               ESC
             </kbd>
           </div>
@@ -435,12 +435,12 @@ export default function CommandPaletteModal({ isOpen, onClose }: CommandPaletteM
           >
             {sections.map((sec) => (
               <div key={sec.category} className="space-y-1">
-                <div className="flex items-center justify-between px-3 py-1 text-[10px] font-bold text-[#A8A7AF] uppercase tracking-wider">
+                <div className="flex items-center justify-between px-3 py-1 text-[10px] font-bold text-[var(--systemTertiary)] uppercase tracking-wider">
                   <span>{sec.category}</span>
                   {sec.category === 'RECENT SEARCHES' && recentSearches.length > 0 && (
                     <button
                       onClick={() => setRecentSearches([])}
-                      className="text-[10px] text-[#AFC7FF] hover:underline cursor-pointer flex items-center gap-1"
+                      className="text-[10px] text-[var(--keyColor)] hover:underline cursor-pointer flex items-center gap-1"
                     >
                       <Trash2 className="h-3 w-3" /> Clear
                     </button>
@@ -465,8 +465,8 @@ export default function CommandPaletteModal({ isOpen, onClose }: CommandPaletteM
                         onMouseEnter={() => setSelectedIndex(itemIndex)}
                         className={`w-full flex items-center justify-between p-2.5 rounded-2xl transition-all cursor-pointer border ${
                           isSelected
-                            ? 'bg-[#AFC7FF]/15 border-[#AFC7FF] text-white shadow-sm'
-                            : 'bg-[#17181D]/60 hover:bg-[#17181D] border-transparent text-white/80'
+                            ? 'bg-[var(--keyColor)]/12 border-[var(--keyColor)]/60 text-[var(--systemPrimary)] shadow-sm'
+                            : 'bg-[var(--systemQuinary)] hover:bg-[var(--systemQuaternary)] border-transparent text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
                         }`}
                       >
                         <div className="flex items-center gap-3.5 min-w-0 flex-1">
@@ -475,39 +475,39 @@ export default function CommandPaletteModal({ isOpen, onClose }: CommandPaletteM
                             <img
                               src={item.coverUrl}
                               alt={item.title}
-                              className={`h-10 w-10 object-cover flex-shrink-0 border border-white/10 ${
+                              className={`h-10 w-10 object-cover flex-shrink-0 border border-[var(--border-subtle)] ${
                                 item.type === 'artist' ? 'rounded-full' : 'rounded-xl'
                               }`}
                             />
                           ) : IconComp ? (
                             <div className={`h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                              isSelected ? 'bg-[#AFC7FF] text-black' : 'bg-white/5 text-[#AFC7FF]'
+                              isSelected ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)]' : 'bg-[var(--systemQuaternary)] text-[var(--keyColor)]'
                             }`}>
                               <IconComp className="h-5 w-5" />
                             </div>
                           ) : (
-                            <div className="h-10 w-10 rounded-xl bg-white/5 flex items-center justify-center text-[#AFC7FF]">
+                            <div className="h-10 w-10 rounded-xl bg-[var(--systemQuaternary)] flex items-center justify-center text-[var(--keyColor)]">
                               <Music className="h-5 w-5" />
                             </div>
                           )}
 
                           <div className="min-w-0 flex-1">
-                            <div className={`text-xs font-bold truncate ${isSelected ? 'text-[#AFC7FF]' : 'text-white'}`}>
+                            <div className={`text-xs font-bold truncate ${isSelected ? 'text-[var(--keyColor)]' : 'text-[var(--systemPrimary)]'}`}>
                               {item.title}
                             </div>
                             {item.subtitle && (
-                              <div className="text-[11px] text-[#A8A7AF] truncate">{item.subtitle}</div>
+                              <div className="text-[11px] text-[var(--systemSecondary)] truncate">{item.subtitle}</div>
                             )}
                           </div>
                         </div>
 
                         {/* Action Hint Indicator */}
                         {item.type === 'song' ? (
-                          <button className="h-8 w-8 rounded-full bg-[#AFC7FF] text-black flex items-center justify-center shrink-0 ml-2 shadow-md">
-                            <Play className="h-4 w-4 fill-black ml-0.5" />
+                          <button className="h-8 w-8 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] flex items-center justify-center shrink-0 ml-2 shadow-md">
+                            <Play className="h-4 w-4 fill-current ml-0.5" />
                           </button>
                         ) : (
-                          <ArrowRight className={`h-4 w-4 shrink-0 transition-transform ${isSelected ? 'text-[#AFC7FF] translate-x-1' : 'text-white/30'}`} />
+                          <ArrowRight className={`h-4 w-4 shrink-0 transition-transform ${isSelected ? 'text-[var(--keyColor)] translate-x-1' : 'text-[var(--systemTertiary)]'}`} />
                         )}
                       </div>
                     );
@@ -517,32 +517,32 @@ export default function CommandPaletteModal({ isOpen, onClose }: CommandPaletteM
             ))}
 
             {isSearching && (
-              <div className="p-4 text-center text-xs text-[#AFC7FF] font-bold animate-pulse">
+              <div className="p-4 text-center text-xs text-[var(--keyColor)] font-bold animate-pulse">
                 Searching music, artists &amp; catalog...
               </div>
             )}
           </div>
 
           {/* ── 3. SHORTCUT FOOTER BAR (Spec 9) ── */}
-          <div className="px-5 py-3 bg-[#17181D] border-t border-white/10 flex items-center justify-between text-[11px] font-mono text-[#A8A7AF]">
+          <div className="px-5 py-3 bg-[var(--systemHeaderMaterialSover)] border-t border-[var(--labelDivider)] flex items-center justify-between text-[11px] font-mono text-[var(--systemSecondary)]">
             <div className="flex items-center gap-4">
               <span className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-white font-bold">↑</kbd>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-white font-bold">↓</kbd>
+                <kbd className="px-1.5 py-0.5 rounded bg-[var(--systemQuinary)] border border-[var(--border-subtle)] text-[var(--systemPrimary)] font-bold">↑</kbd>
+                <kbd className="px-1.5 py-0.5 rounded bg-[var(--systemQuinary)] border border-[var(--border-subtle)] text-[var(--systemPrimary)] font-bold">↓</kbd>
                 <span>Navigate</span>
               </span>
               <span className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-white font-bold">↵</kbd>
+                <kbd className="px-1.5 py-0.5 rounded bg-[var(--systemQuinary)] border border-[var(--border-subtle)] text-[var(--systemPrimary)] font-bold">↵</kbd>
                 <span>Open</span>
               </span>
               <span className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-white font-bold">Esc</kbd>
+                <kbd className="px-1.5 py-0.5 rounded bg-[var(--systemQuinary)] border border-[var(--border-subtle)] text-[var(--systemPrimary)] font-bold">Esc</kbd>
                 <span>Close</span>
               </span>
             </div>
 
-            <span className="hidden sm:inline-block font-sans text-xs text-[#AFC7FF] font-bold">
-              NeoTunes Universal Command Center
+            <span className="hidden sm:inline-block font-sans text-xs text-[var(--keyColor)] font-bold">
+              NeoTunes Command Center
             </span>
           </div>
 

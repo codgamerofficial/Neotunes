@@ -20,8 +20,8 @@ export function GlassTabBar() {
   ];
 
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 md:hidden w-[calc(100%-32px)] max-w-md">
-      <div className="h-16 px-3 rounded-full bg-white/[0.08] backdrop-blur-2xl border border-white/15 shadow-[0_10px_30px_rgba(0,0,0,0.8)] flex items-center justify-around font-sans">
+    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 md:hidden w-[calc(100%-32px)] max-w-md pb-safe">
+      <div className="h-16 px-3 rounded-full glass-pill flex items-center justify-around font-sans">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = pathname === tab.href || (tab.href !== '/' && pathname.startsWith(tab.href));
@@ -32,13 +32,13 @@ export function GlassTabBar() {
               onClick={() => router.push(tab.href)}
               className={`flex flex-col items-center justify-center p-2 rounded-full transition-all cursor-pointer min-w-[44px] min-h-[44px] ${
                 isActive
-                  ? 'text-[#DFFF00] scale-105'
-                  : 'text-[#A1A1A6] hover:text-white'
+                  ? 'text-[var(--keyColor)] scale-105'
+                  : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
               }`}
               aria-label={tab.label}
             >
               <div className={`p-2 rounded-full transition-all ${
-                isActive ? 'bg-[#DFFF00]/15 border border-[#DFFF00]/40' : ''
+                isActive ? 'bg-[var(--keyColor)]/15 border border-[var(--keyColor)]/35' : ''
               }`}>
                 <Icon className="w-5 h-5" />
               </div>

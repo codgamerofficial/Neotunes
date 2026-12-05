@@ -185,34 +185,37 @@ function calculateClientRelevanceScore(
 
   // Exact Match Boost
   if (title === q) return 100;
-  if (combined === q || combinedRev === q) return 98;
-  if (artist === q) return 95;
-  if (artist.includes(q) || q.includes(artist)) return 92;
+  if (combined === q || combinedRev === q) return 99;
+  if (artist === q || artist.includes(q)) return 94;
   if (album === q) return 85;
+
+  // Token Coverage across Title + Artist + Album
+  const queryTokens = q.split(/\s+/).filter((w) => w.length >= 2);
+  const titleTokens = title.split(/\s+/).filter(Boolean);
+  const artistTokens = artist.split(/\s+/).filter(Boolean);
+
+  const matchedTitleTokens = queryTokens.filter(tok => title.includes(tok) || titleTokens.some(t => t.includes(tok) || tok.includes(t)));
+  const matchedArtistTokens = queryTokens.filter(tok => artist.includes(tok) || artistTokens.some(a => a.includes(tok) || tok.includes(a)));
+  const coveredTokens = new Set([...matchedTitleTokens, ...matchedArtistTokens]);
+
+  if (queryTokens.length >= 2 && coveredTokens.size === queryTokens.length && matchedTitleTokens.length >= 1 && matchedArtistTokens.length >= 1) {
+    return 97;
+  }
+  if (queryTokens.length > 0 && matchedTitleTokens.length === queryTokens.length) return 93;
+  if (queryTokens.length > 0 && matchedArtistTokens.length === queryTokens.length) return 75;
+  if (matchedTitleTokens.length > 0 && matchedArtistTokens.length > 0) return 82;
 
   // Prefix Match
   if (title.startsWith(q)) return 80;
   if (artist.startsWith(q)) return 75;
 
-  // Token Overlap
-  const queryTokens = q.split(/\s+/).filter(Boolean);
-  const titleTokens = title.split(/\s+/).filter(Boolean);
-  const artistTokens = artist.split(/\s+/).filter(Boolean);
-
-  const matchedTitleTokens = queryTokens.filter(tok => titleTokens.some(t => t.includes(tok) || tok.includes(t)));
-  const matchedArtistTokens = queryTokens.filter(tok => artistTokens.some(a => a.includes(tok) || tok.includes(a)));
-
-  if (matchedTitleTokens.length === queryTokens.length) return 75;
-  if (matchedArtistTokens.length === queryTokens.length) return 70;
-  if (matchedTitleTokens.length > 0 && matchedArtistTokens.length > 0) return 72;
-
   // Substring Match
-  if (title.includes(q)) return 60;
-  if (artist.includes(q)) return 55;
-  if (album.includes(q)) return 50;
+  if (title.includes(q)) return 65;
+  if (artist.includes(q)) return 40;
+  if (album.includes(q)) return 45;
 
-  if (matchedTitleTokens.length > 0) return 40;
-  if (matchedArtistTokens.length > 0) return 35;
+  if (matchedTitleTokens.length > 0) return 45;
+  if (matchedArtistTokens.length > 0) return 30;
 
   return 0;
 }
@@ -334,7 +337,14 @@ export class MusicSearchService {
           language = data.language;
 
           if (data.topResult && data.topResult.data) {
-            serverTopResult = data.topResult;
+            const topData = { ...data.topResult.data };
+            if (data.topResult.type === 'artist') {
+              const img = topData.imageUrl || topData.avatarUrl || topData.coverUrl || '';
+              topData.imageUrl = img;
+              topData.avatarUrl = img;
+              topData.coverUrl = img;
+            }
+            serverTopResult = { type: data.topResult.type, data: topData };
           }
 
           songs = (data.songs || []).map((s: any) => {
@@ -517,7 +527,6 @@ export class MusicSearchService {
         if (
           rankedArtists.length > 0 &&
           (normalizeString(rankedArtists[0].name) === normQ ||
-            normQ.includes(normalizeString(rankedArtists[0].name)) ||
             normalizeString(rankedArtists[0].name).includes(normQ))
         ) {
           topResult = { type: 'artist', data: rankedArtists[0] };

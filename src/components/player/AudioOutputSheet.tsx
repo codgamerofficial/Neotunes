@@ -74,7 +74,7 @@ export function AudioOutputSheet({ isOpen, onClose }: AudioOutputSheetProps) {
         >
           {/* Ambient Lighting */}
           <div className="absolute top-0 right-0 w-64 h-64 bg-[#00D9FF]/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-64 h-64 bg-[#DFFF00]/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute bottom-0 left-0 w-64 h-64 bg-[var(--keyColor)]/10 rounded-full blur-3xl pointer-events-none" />
 
           {/* Header */}
           <div className="flex items-center justify-between border-b border-white/10 pb-4 relative z-10">
@@ -86,7 +86,7 @@ export function AudioOutputSheet({ isOpen, onClose }: AudioOutputSheetProps) {
                 <h3 className="text-sm font-mono font-bold text-white uppercase tracking-wider flex items-center gap-2">
                   N/O/S AUDIO
                 </h3>
-                <p className="text-[11px] text-[#A1A1A6]">
+                <p className="text-[11px] text-[var(--systemSecondary)]">
                   Spatial • Intelligent • Personal
                 </p>
               </div>
@@ -94,7 +94,7 @@ export function AudioOutputSheet({ isOpen, onClose }: AudioOutputSheetProps) {
 
             <button
               onClick={onClose}
-              className="h-8 w-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-[#A1A1A6] hover:text-white hover:bg-white/10 transition-colors"
+              className="h-8 w-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-[var(--systemSecondary)] hover:text-white hover:bg-white/10 transition-colors"
             >
               <X className="h-4 w-4" />
             </button>
@@ -109,13 +109,13 @@ export function AudioOutputSheet({ isOpen, onClose }: AudioOutputSheetProps) {
                   <span className="text-xs font-mono font-bold text-white uppercase tracking-wider">
                     {canSpatialize ? (dolbyAtmosReported ? 'Dolby Atmos Active' : 'Immersive Active') : 'Stereo Mode'}
                   </span>
-                  <p className="text-[10px] text-[#A1A1A6]">
+                  <p className="text-[10px] text-[var(--systemSecondary)]">
                     {outputDeviceName}
                   </p>
                 </div>
               </div>
 
-              <span className="text-[10px] font-mono font-bold text-[#DFFF00] bg-[#DFFF00]/10 px-2.5 py-1 rounded-full border border-[#DFFF00]/30">
+              <span className="text-[10px] font-mono font-bold text-[var(--keyColor)] bg-[var(--keyColor)]/10 px-2.5 py-1 rounded-full border border-[var(--keyColor)]/30">
                 24-bit / 96kHz
               </span>
             </div>
@@ -130,7 +130,7 @@ export function AudioOutputSheet({ isOpen, onClose }: AudioOutputSheetProps) {
                 <Layers className="h-4 w-4 text-[#00D9FF]" />
                 <div>
                   <div className="text-xs font-bold text-white">Spatial Soundstage</div>
-                  <div className="text-[10px] text-[#A1A1A6]">Hardware acoustic spatialization</div>
+                  <div className="text-[10px] text-[var(--systemSecondary)]">Hardware acoustic spatialization</div>
                 </div>
               </div>
 
@@ -145,10 +145,10 @@ export function AudioOutputSheet({ isOpen, onClose }: AudioOutputSheetProps) {
             {/* Head Tracking Toggle */}
             <div className="flex items-center justify-between p-3.5 rounded-2xl bg-white/5 border border-white/10">
               <div className="flex items-center gap-3">
-                <Compass className="h-4 w-4 text-[#DFFF00]" />
+                <Compass className="h-4 w-4 text-[var(--keyColor)]" />
                 <div>
                   <div className="text-xs font-bold text-white">Head Tracking</div>
-                  <div className="text-[10px] text-[#A1A1A6]">
+                  <div className="text-[10px] text-[var(--systemSecondary)]">
                     {headTrackingAvailable ? 'Dynamic head positioning' : 'Not available on this device'}
                   </div>
                 </div>
@@ -157,7 +157,7 @@ export function AudioOutputSheet({ isOpen, onClose }: AudioOutputSheetProps) {
               <button
                 disabled={!headTrackingAvailable}
                 onClick={toggleHeadTracking}
-                className={`w-12 h-6 rounded-full transition-colors relative ${!headTrackingAvailable ? 'opacity-40 cursor-not-allowed' : ''} ${headTrackingEnabled ? 'bg-[#DFFF00]' : 'bg-white/20'}`}
+                className={`w-12 h-6 rounded-full transition-colors relative ${!headTrackingAvailable ? 'opacity-40 cursor-not-allowed' : ''} ${headTrackingEnabled ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)]' : 'bg-white/20'}`}
               >
                 <div className={`w-4 h-4 rounded-full bg-black absolute top-1 transition-transform ${headTrackingEnabled ? 'left-7' : 'left-1'}`} />
               </button>
@@ -169,7 +169,7 @@ export function AudioOutputSheet({ isOpen, onClose }: AudioOutputSheetProps) {
                 <Activity className="h-4 w-4 text-[#A855F7]" />
                 <div>
                   <div className="text-xs font-bold text-white">Adaptive Loudness</div>
-                  <div className="text-[10px] text-[#A1A1A6]">Normalize volume across tracks</div>
+                  <div className="text-[10px] text-[var(--systemSecondary)]">Normalize volume across tracks</div>
                 </div>
               </div>
 
@@ -188,7 +188,7 @@ export function AudioOutputSheet({ isOpen, onClose }: AudioOutputSheetProps) {
                   <Sliders className="h-4 w-4 text-[#00D9FF]" />
                   <span className="text-xs font-bold text-white">N/O/S Sound Signature EQ</span>
                 </div>
-                <span className="text-[10px] font-mono text-[#DFFF00] uppercase font-bold">
+                <span className="text-[10px] font-mono text-[var(--keyColor)] uppercase font-bold">
                   {EQ_PRESETS[eqPreset]?.name || 'Off'}
                 </span>
               </div>
@@ -198,7 +198,7 @@ export function AudioOutputSheet({ isOpen, onClose }: AudioOutputSheetProps) {
                   <button
                     key={presetId}
                     onClick={() => setEqPreset(presetId)}
-                    className={`py-2 px-2.5 rounded-xl text-[10px] font-mono font-bold transition-all text-center border truncate cursor-pointer ${eqPreset === presetId ? 'bg-[#00D9FF]/20 border-[#00D9FF] text-[#00D9FF]' : 'bg-white/5 border-white/10 text-[#A1A1A6] hover:bg-white/10'}`}
+                    className={`py-2 px-2.5 rounded-xl text-[10px] font-mono font-bold transition-all text-center border truncate cursor-pointer ${eqPreset === presetId ? 'bg-[#00D9FF]/20 border-[#00D9FF] text-[#00D9FF]' : 'bg-white/5 border-white/10 text-[var(--systemSecondary)] hover:bg-white/10'}`}
                   >
                     {EQ_PRESETS[presetId].name}
                   </button>
@@ -217,7 +217,7 @@ export function AudioOutputSheet({ isOpen, onClose }: AudioOutputSheetProps) {
                     <button
                       key={dev.id}
                       onClick={() => setOutputDevice(dev.id, dev.label)}
-                      className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all text-center cursor-pointer ${isActive ? 'bg-[#DFFF00]/15 border-[#DFFF00] text-[#DFFF00]' : 'bg-white/5 border-white/10 text-[#A1A1A6] hover:bg-white/10'}`}
+                      className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all text-center cursor-pointer ${isActive ? 'bg-[var(--keyColor)]/15 border-[var(--keyColor)] text-[var(--keyColor)]' : 'bg-white/5 border-white/10 text-[var(--systemSecondary)] hover:bg-white/10'}`}
                     >
                       <Icon className="h-4 w-4" />
                       <span className="text-[9px] font-mono font-bold truncate leading-tight w-full">

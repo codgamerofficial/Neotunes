@@ -3,57 +3,25 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { usePlaybackStore } from '@/store/playback-store';
-import { 
-  Play, 
-  Pause, 
-  Sparkles, 
-  Clock, 
-  TrendingUp, 
-  Heart, 
-  Compass, 
-  Plus, 
-  RotateCcw,
-  Globe, 
-  Disc3, 
-  Moon, 
-  Brain, 
-  Dumbbell,
-  Flame,
-  Radio
-} from 'lucide-react';
+import { Sparkles, Clock, Radio, BarChart3 } from 'lucide-react';
 import { createClientBrowser } from '@/lib/supabase-browser';
-import { Artwork } from '@/components/ui/Artwork';
-import { NeoCard } from '@/components/ui/NeoCard';
-import { NeoButton } from '@/components/ui/NeoButton';
 import { NeoTrackRow } from '@/components/ui/NeoTrackRow';
-import { NeoSkeleton } from '@/components/ui/NeoSkeleton';
-import { NeoChip } from '@/components/ui/NeoChip';
-import { NeoSection } from '@/components/ui/NeoSection';
 import { useToast } from '@/components/ui/NeoToast';
-import { Track, getArtistName } from '@/types';
-import { resolveArtwork } from '@/utils/artwork';
+import { Track } from '@/types';
 import { MusicSearchService } from '@/services/MusicSearchService';
 import { normalizeTrack } from '@/services/normalizeTrack';
+import { likedSongsService } from '@/services/likedSongsService';
+import ShelfGrid, { ShelfSkeleton } from '@/components/studio/ShelfGrid';
+import { NeoHeroCard } from '@/components/studio/NeoHeroCard';
+import { NeoSectionHeader } from '@/components/studio/NeoSectionHeader';
+import { NeoTrackShelf } from '@/components/studio/NeoTrackShelf';
+import type { YtmShelf } from '@/services/ytmusic/innertubeService';
 
 const QUICK_FILTERS = ['For You', 'Recently Played', 'Made For You', 'Trending', 'New Releases'];
 
-const MOODS_LIST = [
-  { id: 'focus', title: 'Deep Focus', desc: 'Flow state ambient & lofi', icon: Brain, color: '#DFFF00', query: 'Ambient Focus Concentration' },
-  { id: 'chill', title: 'Late Night', desc: 'Warm acoustic & smooth lofi', icon: Moon, color: '#00E5FF', query: 'Lo-Fi Chill Beats' },
-  { id: 'workout', title: 'Workout Hype', desc: 'High energy EDM & trap', icon: Dumbbell, color: '#DFFF00', query: 'Gym Trap Workout' },
-  { id: 'romance', title: 'Romantic', desc: 'Intimate vocal melodies', icon: Heart, color: '#00E5FF', query: 'Romantic Acoustic Songs' },
-];
-
-const REGIONAL_SOUNDS = [
-  { id: 'bengali', title: 'Bengali Hits', desc: 'Modern & Classic Melodies', query: 'Bengali Top Hits' },
-  { id: 'punjabi', title: 'Punjabi Hype', desc: 'Bhangra, Urban & Pop', query: 'Punjabi Top Hits' },
-  { id: 'hindi', title: 'Bollywood Top 50', desc: 'Hindi Cinema & Indie', query: 'Hindi Top Hits' },
-  { id: 'english', title: 'Global Pop', desc: 'International Pop & R&B', query: 'Global Pop Top Hits' },
-];
-
 export default function HomePage() {
   const router = useRouter();
-  const { history, playTrack, currentTrack, isPlaying, setPlaying } = usePlaybackStore();
+  const { history } = usePlaybackStore();
   const { showToast } = useToast();
 
   const [greeting, setGreeting] = useState('Good evening');
@@ -65,7 +33,9 @@ export default function HomePage() {
   const [madeForYouTracks, setMadeForYouTracks] = useState<Track[]>([]);
   const [trendingTracks, setTrendingTracks] = useState<Track[]>([]);
   const [newReleases, setNewReleases] = useState<Track[]>([]);
+  const [ytmShelves, setYtmShelves] = useState<YtmShelf[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [ytmLoading, setYtmLoading] = useState(true);
 
   useEffect(() => {
     const hour = new Date().getHours();
@@ -83,49 +53,60 @@ export default function HomePage() {
     });
 
     let isMounted = true;
+
+    // Fetch live YouTube Music Home Shelves (NeoTunes InnerTube)
+    fetch('/api/ytmusic?action=home')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (isMounted && Array.isArray(data?.shelves)) {
+          setYtmShelves(data.shelves);
+        }
+      })
+      .catch(() => { })
+      .finally(() => {
+        if (isMounted) setYtmLoading(false);
+      });
+
     async function loadHomeData() {
       setIsLoading(true);
       try {
         const [featRes, madeForYouRes, trendRes, releaseRes] = await Promise.allSettled([
           MusicSearchService.searchAll('Where This Flower Blooms Tyler The Creator', { limit: 1 }),
           MusicSearchService.searchAll('Arijit Singh Pritam Hits', { limit: 6 }),
-          MusicSearchService.searchAll('Trending Hits 2026', { limit: 5 }),
-          MusicSearchService.searchAll('New Releases Albums 2026', { limit: 5 })
+          MusicSearchService.searchAll('Trending Hits 2026', { limit: 6 }),
+          MusicSearchService.searchAll('New Releases Albums 2026', { limit: 6 }),
         ]);
 
         if (isMounted) {
-          if (featRes.status === 'fulfilled' && featRes.value.songs && featRes.value.songs.length > 0) {
-            setFeaturedTrack(normalizeTrack(featRes.value.songs[0]));
+          if (featRes.status === 'fulfilled' && featRes.value.songs?.length) {
+            const hero = normalizeTrack(featRes.value.songs[0]);
+            setFeaturedTrack(hero);
+            setIsSavedHero(likedSongsService.isLiked(hero.id));
           } else {
-            setFeaturedTrack(normalizeTrack({
+            const fallbackHero = normalizeTrack({
               id: 'feat_1',
               title: 'Where This Flower Blooms',
               artists: ['Tyler, The Creator', 'Frank Ocean'],
               album: 'Flower Boy',
-              duration: 196
-            }));
+              duration: 196,
+            });
+            setFeaturedTrack(fallbackHero);
+            setIsSavedHero(likedSongsService.isLiked(fallbackHero.id));
           }
 
           if (madeForYouRes.status === 'fulfilled' && madeForYouRes.value?.songs) {
-            const normalized = madeForYouRes.value.songs.map(normalizeTrack);
-            const deduped = Array.from(new Map(normalized.map((t) => [t.id, t])).values());
-            setMadeForYouTracks(deduped);
+            const norm = madeForYouRes.value.songs.map(normalizeTrack);
+            setMadeForYouTracks(Array.from(new Map(norm.map((t) => [t.id, t])).values()));
           }
-
           if (trendRes.status === 'fulfilled' && trendRes.value?.songs) {
-            const normalized = trendRes.value.songs.map(normalizeTrack);
-            const deduped = Array.from(new Map(normalized.map((t) => [t.id, t])).values());
-            setTrendingTracks(deduped);
+            const norm = trendRes.value.songs.map(normalizeTrack);
+            setTrendingTracks(Array.from(new Map(norm.map((t) => [t.id, t])).values()));
           }
-
           if (releaseRes.status === 'fulfilled' && releaseRes.value?.songs) {
-            const normalized = releaseRes.value.songs.map(normalizeTrack);
-            const deduped = Array.from(new Map(normalized.map((t) => [t.id, t])).values());
-            setNewReleases(deduped);
+            const norm = releaseRes.value.songs.map(normalizeTrack);
+            setNewReleases(Array.from(new Map(norm.map((t) => [t.id, t])).values()));
           }
         }
-      } catch (err) {
-        console.warn('Home page data load error:', err);
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -137,285 +118,229 @@ export default function HomePage() {
     };
   }, []);
 
-  const activeHero = featuredTrack || normalizeTrack({
-    id: 'feat_1',
-    title: 'Where This Flower Blooms',
-    artists: ['Tyler, The Creator', 'Frank Ocean'],
-    album: 'Flower Boy',
-    duration: 196
-  });
+  const handleHeroSave = async () => {
+    if (!featuredTrack) return;
+    const saved = await likedSongsService.toggleLike(featuredTrack);
+    setIsSavedHero(saved);
+    showToast(saved ? `Saved "${featuredTrack.title}" to Liked Songs` : 'Removed from Liked Songs');
+  };
 
-  const isHeroPlaying = (currentTrack?.id === activeHero.id || currentTrack?.canonicalId === activeHero.canonicalId) && isPlaying;
-  const heroArtwork = resolveArtwork(activeHero);
+  // Always show all sections; filter pills remain for visual state only
+  const showAll = true;
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 space-y-8 text-[#F5F7FA] font-sans select-none max-w-7xl mx-auto min-h-screen">
-      
-      {/* ── 1. TOP GREETING & RESUME BAR ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.06] pb-5">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+    <div className="p-5 sm:p-8 lg:px-10 max-w-7xl mx-auto space-y-8 font-sans select-none fade-in">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--labelDivider)] pb-5">
+        <div className="fade-in" style={{ animationDelay: '50ms' }}>
+          <h1 className="text-[30px] sm:text-[34px] font-black tracking-tight leading-[1.1] text-[var(--systemPrimary)]">
             {greeting}, {userName}
           </h1>
-          <p className="text-xs sm:text-sm text-[#9AA1AD] mt-1 font-medium">
-            Explore personalized soundtracks and intelligent audio streams.
+          <p className="text-[13px] text-[var(--systemSecondary)] mt-2">
+            Lossless Streaming • Zero Ads • Background Playback • Studio DSP
           </p>
         </div>
 
-        {currentTrack && (
-          <NeoButton
-            variant="secondary"
-            size="sm"
-            onClick={() => router.push('/player')}
-            className="self-start sm:self-auto"
+        <div className="flex items-center gap-2 fade-in" style={{ animationDelay: '100ms' }}>
+          <button
+            onClick={() => router.push('/replay')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--systemQuinary)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--systemPrimary)] text-xs font-semibold cursor-pointer transition-colors hover-lift"
           >
-            <RotateCcw className="h-3.5 w-3.5 text-[#DFFF00]" /> Resume Listening
-          </NeoButton>
-        )}
-      </div>
-
-      {/* ── 2. QUICK FILTER NAVIGATION CHIPS ── */}
-      <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1 min-h-[44px]">
-        {QUICK_FILTERS.map((cat) => (
-          <NeoChip
-            key={cat}
-            selected={activeFilter === cat}
-            onClick={() => setActiveFilter(cat)}
+            <BarChart3 className="h-3.5 w-3.5 text-[var(--keyColor)]" /> Replay
+          </button>
+          <button
+            onClick={() => router.push('/jam')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] text-xs font-bold cursor-pointer hover:scale-105 transition-transform shadow-md"
           >
-            {cat}
-          </NeoChip>
-        ))}
-      </div>
-
-      {/* ── 3. SIGNATURE DYNAMIC HERO MODULE ── */}
-      <div className="relative rounded-3xl bg-gradient-to-r from-[#11141A] via-[#171A21] to-[#0B0D12] border border-white/[0.1] p-5 sm:p-8 overflow-hidden shadow-2xl group">
-        {/* Ambient Artwork Light Glow */}
-        {heroArtwork && (
-          <div
-            className="absolute right-0 top-0 bottom-0 w-1/2 bg-cover bg-center filter blur-[60px] opacity-20 pointer-events-none transition-all duration-700 group-hover:opacity-30"
-            style={{ backgroundImage: `url(${heroArtwork})` }}
-          />
-        )}
-
-        <div className="relative z-10 flex flex-col sm:flex-row items-center sm:items-start gap-6">
-          <Artwork
-            source={heroArtwork}
-            size="large"
-            canonicalId={activeHero.id}
-            type="track"
-            className="w-36 h-36 sm:w-44 sm:h-44 rounded-2xl object-cover border border-white/10 shrink-0 shadow-2xl group-hover:scale-105 transition-transform duration-300"
-          />
-
-          <div className="space-y-3 text-center sm:text-left min-w-0 flex-1">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#DFFF00] px-3 py-1 rounded-full bg-[#DFFF00]/10 border border-[#DFFF00]/25">
-              <Sparkles className="h-3 w-3 text-[#DFFF00]" /> FEATURED FOR YOU
-            </span>
-
-            <div>
-              <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white tracking-tight line-clamp-1">
-                {activeHero.title}
-              </h2>
-              <p className="text-xs sm:text-sm font-semibold text-[#9AA1AD] mt-1">
-                {getArtistName(activeHero.artists || activeHero.artist)}
-              </p>
-              <p className="text-xs text-[#9AA1AD]/70 line-clamp-1 mt-0.5">
-                Album: {typeof activeHero.album === 'string' ? activeHero.album : 'Single'}
-              </p>
-            </div>
-
-            <div className="pt-2 flex items-center justify-center sm:justify-start gap-3">
-              <NeoButton
-                variant="primary"
-                size="md"
-                onClick={() => {
-                  if (isHeroPlaying) {
-                    setPlaying(false);
-                  } else {
-                    playTrack(activeHero);
-                  }
-                }}
-              >
-                {isHeroPlaying ? (
-                  <>
-                    <Pause className="w-4 h-4 fill-black text-black" /> Pause
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-4 h-4 fill-black text-black ml-0.5" /> Play Now
-                  </>
-                )}
-              </NeoButton>
-
-              <NeoButton
-                variant="secondary"
-                size="md"
-                onClick={() => {
-                  setIsSavedHero(!isSavedHero);
-                  showToast(isSavedHero ? 'Removed from Library' : 'Saved to Library');
-                }}
-              >
-                {isSavedHero ? (
-                  <Heart className="w-4 h-4 fill-[#DFFF00] text-[#DFFF00]" />
-                ) : (
-                  <Plus className="w-4 h-4" />
-                )}
-                <span>{isSavedHero ? 'Saved' : 'Save'}</span>
-              </NeoButton>
-            </div>
-          </div>
+            <Radio className="h-3.5 w-3.5" /> Listen Together
+          </button>
         </div>
       </div>
 
-      {/* ── 4. MADE FOR YOU SHELF ── */}
-      <NeoSection
-        title="Made For You"
-        subtitle="Handpicked algorithmic mixes and trending discoveries"
-        icon={<Sparkles className="h-4 w-4 text-[#DFFF00]" />}
-        actionText="See all"
-        onAction={() => router.push('/browse')}
-      >
-        {isLoading ? (
-          <NeoSkeleton variant="card" count={5} />
-        ) : (
-          <div className="flex gap-4 overflow-x-auto scrollbar-none py-1">
-            {madeForYouTracks.map((trk, idx) => (
-              <NeoCard
-                key={`${trk.id}_${idx}`}
-                interactive
-                onClick={() => playTrack(trk, madeForYouTracks)}
-                className="w-36 sm:w-44 p-3 shrink-0 space-y-2.5 group"
-              >
-                <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-white/5 border border-white/5">
-                  <Artwork
-                    source={resolveArtwork(trk)}
-                    size="medium"
-                    canonicalId={trk.id}
-                    type="track"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute right-2 bottom-2 h-9 w-9 rounded-full bg-[#DFFF00] text-black flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all shadow-lg active:scale-95">
-                    <Play className="h-4 w-4 fill-black ml-0.5" />
-                  </div>
-                </div>
-                <div>
-                  <h4 className="font-bold text-xs text-white truncate group-hover:text-[#DFFF00] transition-colors">
-                    {trk.title}
-                  </h4>
-                  <p className="text-[11px] text-[#9AA1AD] truncate mt-0.5 font-medium">
-                    {getArtistName(trk.artists || trk.artist)}
-                  </p>
-                </div>
-              </NeoCard>
-            ))}
-          </div>
-        )}
-      </NeoSection>
+      {/* Filter Pills */}
+      <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1 fade-in" style={{ animationDelay: '150ms' }}>
+        {QUICK_FILTERS.map((f) => {
+          const active = activeFilter === f;
+          return (
+            <button
+              key={f}
+              onClick={() => setActiveFilter(f)}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-all cursor-pointer hover-lift ${active
+                ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] shadow-md'
+                : 'bg-[var(--systemQuinary)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] border border-[var(--border-subtle)]'
+                }`}
+            >
+              {f}
+            </button>
+          );
+        })}
+      </div>
 
-      {/* ── 5. RECENTLY PLAYED / CONTINUE LISTENING ── */}
-      {history.length > 0 && (
-        <NeoSection
-          title="Recently Played"
-          subtitle="Continue where you left off"
-          icon={<Clock className="h-4 w-4 text-[#DFFF00]" />}
-          actionText="See all"
-          onAction={() => router.push('/history')}
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {history.slice(0, 6).map((rawTrk, idx) => {
-              const trk = normalizeTrack(rawTrk);
-              return (
-                <NeoTrackRow
-                  key={`${trk.id}_${idx}`}
-                  track={trk}
-                  showIndex={false}
-                  showDuration={true}
-                  playlistContext={history.map(normalizeTrack)}
-                />
-              );
-            })}
-          </div>
-        </NeoSection>
+      {/* Featured Hero Card */}
+      {showAll && (
+        <NeoHeroCard
+          track={featuredTrack || ({
+            id: 'feat_1',
+            title: 'Where This Flower Blooms',
+            artists: ['Tyler, The Creator', 'Frank Ocean'],
+            album: 'Flower Boy',
+            duration: 196,
+          } as Track)}
+          isSaved={isSavedHero}
+          onSaveToggle={handleHeroSave}
+          className="fade-in hover-lift"
+        />
       )}
 
-      {/* ── 6. TRENDING NOW ── */}
-      <NeoSection
-        title="Trending Now"
-        subtitle="Chart-toppers and viral streaming hits"
-        icon={<TrendingUp className="h-4 w-4 text-[#DFFF00]" />}
-        actionText="Explore Charts"
-        onAction={() => router.push('/search?q=Trending')}
-      >
-        {isLoading ? (
-          <NeoSkeleton variant="track" count={4} />
-        ) : (
-          <div className="space-y-1.5">
-            {trendingTracks.map((trk, idx) => (
-              <NeoTrackRow
-                key={`${trk.id}_${idx}`}
-                track={trk}
-                index={idx}
-                showIndex={true}
-                playlistContext={trendingTracks}
-              />
-            ))}
-          </div>
-        )}
-      </NeoSection>
+      {/* Recently Played Shelf */}
+      {(showAll || activeFilter === 'Recently Played') && history.length > 0 && (
+        <section className="fade-in" style={{ animationDelay: '200ms' }}>
+          <NeoSectionHeader
+            title="Recently Played"
+            seeAllHref="/history"
+            seeAllLabel="See All"
+          />
+          <NeoTrackShelf
+            tracks={history.slice(0, 8)}
+            showArtwork
+            showDuration={false}
+            showLike={false}
+          />
+        </section>
+      )}
 
-      {/* ── 7. MOODS & ACTIVITY (Selective Neubrutalism) ── */}
-      <NeoSection
-        title="Mood & Activity"
-        subtitle="Curated sonic environments tailored to your mindset"
-        icon={<Disc3 className="h-4 w-4 text-[#DFFF00]" />}
-      >
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-          {MOODS_LIST.map((m) => {
-            const Icon = m.icon;
-            return (
-              <NeoCard
-                key={m.id}
-                interactive
-                onClick={() => router.push(`/search?q=${encodeURIComponent(m.query)}`)}
-                className="p-4 cursor-pointer group space-y-3 hover:border-[#DFFF00]/40 transition-all min-h-[130px] flex flex-col justify-between"
-              >
-                <div className="p-2.5 rounded-xl bg-white/5 text-[#DFFF00] group-hover:bg-[#DFFF00] group-hover:text-black transition-colors w-fit shadow-sm">
-                  <Icon className="h-4 w-4" />
-                </div>
-                <div>
-                  <h4 className="font-extrabold text-xs sm:text-sm text-white group-hover:text-[#DFFF00] transition-colors">
-                    {m.title}
-                  </h4>
-                  <p className="text-[11px] text-[#9AA1AD] truncate mt-0.5 font-medium">{m.desc}</p>
-                </div>
-              </NeoCard>
-            );
-          })}
+      {/* NeoTunes Live YouTube Music InnerTube Shelves */}
+      {showAll && (
+        <div className="space-y-8 fade-in" style={{ animationDelay: '250ms' }}>
+          {ytmLoading ? (
+            <>
+              <ShelfSkeleton layout="tracks" />
+              <ShelfSkeleton layout="square" />
+            </>
+          ) : (
+            ytmShelves.map((shelf, idx) => <ShelfGrid key={`${shelf.title}-${idx}`} shelf={shelf} />)
+          )}
         </div>
-      </NeoSection>
+      )}
 
-      {/* ── 8. REGIONAL SOUNDS ── */}
-      <NeoSection
-        title="Regional Music"
-        subtitle="Discover rich cultural and linguistic soundscapes"
-        icon={<Globe className="h-4 w-4 text-[#00E5FF]" />}
-      >
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-          {REGIONAL_SOUNDS.map((r) => (
-            <NeoCard
-              key={r.id}
-              interactive
-              onClick={() => router.push(`/search?q=${encodeURIComponent(r.query)}`)}
-              className="p-4 cursor-pointer group hover:border-[#00E5FF]/40 transition-all space-y-1.5"
-            >
-              <div className="text-xs sm:text-sm font-extrabold text-white group-hover:text-[#00E5FF] truncate transition-colors">
-                {r.title}
-              </div>
-              <p className="text-[11px] text-[#9AA1AD] truncate leading-snug font-medium">{r.desc}</p>
-            </NeoCard>
-          ))}
+      {/* Made For You */}
+      {(showAll || activeFilter === 'Made For You') && (
+        <section className="fade-in space-y-3" style={{ animationDelay: '300ms' }}>
+          <NeoSectionHeader
+            title="Made For You"
+            subtitle="Personalized for your taste"
+          />
+          {isLoading && madeForYouTracks.length === 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="h-14 rounded-xl bg-[var(--systemQuinary)] animate-shimmer" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {madeForYouTracks.map((t, i) => (
+                <NeoTrackRow
+                  key={t.id}
+                  track={t}
+                  index={i}
+                  playlistContext={madeForYouTracks}
+                  showCover
+                  showDuration
+                  showLike
+                  showMore
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Trending */}
+      {(showAll || activeFilter === 'Trending') && trendingTracks.length > 0 && (
+        <section className="fade-in space-y-3" style={{ animationDelay: '350ms' }}>
+          <NeoSectionHeader
+            title="Trending Now"
+            seeAllHref="/search?q=Trending+Hits"
+            seeAllLabel="See All"
+          />
+          <NeoTrackShelf
+            tracks={trendingTracks.slice(0, 8)}
+            showArtwork
+            showDuration={false}
+            showLike={false}
+          />
+        </section>
+      )}
+
+      {/* New Releases */}
+      {(showAll || activeFilter === 'New Releases') && newReleases.length > 0 && (
+        <section className="fade-in space-y-3" style={{ animationDelay: '400ms' }}>
+          <NeoSectionHeader
+            title="New Releases"
+            seeAllHref="/search?q=New+Releases"
+            seeAllLabel="See All"
+          />
+          <NeoTrackShelf
+            tracks={newReleases.slice(0, 8)}
+            showArtwork
+            showDuration={false}
+            showLike={false}
+          />
+        </section>
+      )}
+
+      {/* Moods & Regional */}
+      {showAll && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-2 fade-in" style={{ animationDelay: '450ms' }}>
+          <section className="space-y-3">
+            <NeoSectionHeader title="Mood & Activity" />
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                { id: 'focus', title: 'Deep Focus', desc: 'Flow state ambient & lofi', icon: Sparkles, color: '#fa586a', query: 'Ambient Focus Concentration' },
+                { id: 'chill', title: 'Late Night', desc: 'Warm acoustic & smooth lofi', icon: Clock, color: '#00E5FF', query: 'Lo-Fi Chill Beats' },
+              ].map((m) => {
+                const Icon = m.icon;
+                return (
+                  <button
+                    key={m.id}
+                    onClick={() => router.push(`/search?q=${encodeURIComponent(m.query)}`)}
+                    className="p-4 rounded-2xl apple-glass-card text-left flex items-center gap-3 cursor-pointer hover-lift artwork-press"
+                  >
+                    <div className="p-2.5 rounded-xl bg-white/8" style={{ color: m.color }}>
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold truncate text-[var(--systemPrimary)]">{m.title}</div>
+                      <div className="text-[11px] text-[var(--systemSecondary)] truncate">{m.desc}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="space-y-3">
+            <NeoSectionHeader title="Regional Sounds" />
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                { id: 'bengali', title: 'Bengali Hits', desc: 'Modern & Classic Melodies', query: 'Bengali Top Hits' },
+                { id: 'punjabi', title: 'Punjabi Hype', desc: 'Bhangra, Urban & Pop', query: 'Punjabi Top Hits' },
+                { id: 'hindi', title: 'Bollywood Top 50', desc: 'Hindi Cinema & Indie', query: 'Hindi Top Hits' },
+                { id: 'english', title: 'Global Pop', desc: 'International Pop & R&B', query: 'Global Pop Top Hits' },
+              ].map((r) => (
+                <button
+                  key={r.id}
+                  onClick={() => router.push(`/search?q=${encodeURIComponent(r.query)}`)}
+                  className="p-4 rounded-2xl apple-glass-card text-left cursor-pointer hover-lift artwork-press"
+                >
+                  <div className="text-sm font-bold truncate text-[var(--systemPrimary)]">{r.title}</div>
+                  <div className="text-[11px] text-[var(--systemSecondary)] truncate mt-0.5">{r.desc}</div>
+                </button>
+              ))}
+            </div>
+          </section>
         </div>
-      </NeoSection>
-
+      )}
     </div>
   );
 }

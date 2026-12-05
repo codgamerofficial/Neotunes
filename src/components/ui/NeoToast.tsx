@@ -52,21 +52,21 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -12, scale: 0.95 }}
               transition={{ duration: 0.18 }}
-              className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#171A21]/95 backdrop-blur-xl border border-white/10 shadow-2xl text-white text-xs font-semibold w-full"
+              className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-2xl neo-glass-elevated text-[var(--systemPrimary)] text-xs font-semibold w-full"
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 {toast.type === 'error' ? (
-                  <AlertCircle className="h-4 w-4 text-red-400 shrink-0" />
+                  <AlertCircle className="h-4 w-4 text-red-500 shrink-0" />
                 ) : toast.type === 'info' ? (
-                  <Info className="h-4 w-4 text-[#00E5FF] shrink-0" />
+                  <Info className="h-4 w-4 text-[var(--keyColor)] shrink-0" />
                 ) : (
-                  <CheckCircle2 className="h-4 w-4 text-[#DFFF00] shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-[var(--keyColor)] shrink-0" />
                 )}
                 <span className="truncate">{toast.message}</span>
               </div>
               <button
                 onClick={() => removeToast(toast.id)}
-                className="p-1 rounded-full text-[#9AA1AD] hover:text-white transition-colors"
+                className="p-1 rounded-full text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] transition-colors cursor-pointer"
                 aria-label="Dismiss toast"
               >
                 <X className="h-3.5 w-3.5" />

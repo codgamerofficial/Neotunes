@@ -39,25 +39,25 @@ export default function RadioDiscoveryHubPage() {
 
   return (
     <FeatureErrorBoundary featureName="Radio & Discovery Hub">
-      <div className="p-4 sm:p-6 md:p-8 space-y-8 text-[#F5F7FA] font-sans select-none pb-44 md:pb-28 max-w-5xl mx-auto min-h-screen">
+      <div className="p-4 sm:p-6 md:p-8 space-y-8 text-[var(--systemPrimary)] font-sans select-none pb-44 md:pb-28 max-w-5xl mx-auto min-h-screen">
         
         {/* Header */}
-        <div className="space-y-1 border-b border-white/[0.06] pb-5">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
-            <Radio className="h-6 w-6 text-[#DFFF00]" /> Smart Radio &amp; Discovery Hub
+        <div className="space-y-1 border-b border-[var(--labelDivider)] pb-5">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--systemPrimary)] tracking-tight flex items-center gap-2.5">
+            <Radio className="h-6 w-6 text-[var(--keyColor)]" /> Smart Radio &amp; Discovery Hub
           </h1>
-          <p className="text-xs sm:text-sm text-[#9AA1AD]">
+          <p className="text-xs sm:text-sm text-[var(--systemSecondary)]">
             Endless personalized radio stations and recommendation algorithms seeded from your favorite songs and artists.
           </p>
         </div>
 
         {/* Novelty Mode Selector */}
-        <div className="p-5 sm:p-6 rounded-3xl bg-[#11141A] border border-white/10 space-y-4 shadow-xl">
+        <div className="p-5 sm:p-6 rounded-3xl bg-[var(--surface-glass)] border border-[var(--border-subtle)] space-y-4 shadow-xl">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
+            <h3 className="text-xs font-extrabold text-[var(--systemPrimary)] uppercase tracking-wider flex items-center gap-2">
               <Compass className="h-4 w-4 text-[#00E5FF]" /> Discovery Novelty Mode
             </h3>
-            <span className="text-[10px] font-mono text-[#DFFF00] uppercase font-bold px-2.5 py-0.5 rounded-full bg-[#DFFF00]/10 border border-[#DFFF00]/25">
+            <span className="text-[10px] font-mono text-[var(--keyColor)] uppercase font-bold px-2.5 py-0.5 rounded-full bg-[var(--keyColor)]/10 border border-[var(--keyColor)]/25">
               {noveltyMode}
             </span>
           </div>
@@ -69,8 +69,8 @@ export default function RadioDiscoveryHubPage() {
                 onClick={() => setNoveltyMode(mode)}
                 className={`py-2.5 px-3 rounded-xl font-mono text-xs font-bold uppercase transition-all cursor-pointer ${
                   noveltyMode === mode
-                    ? 'bg-[#DFFF00] text-black shadow-md'
-                    : 'bg-white/5 text-[#9AA1AD] border border-white/5 hover:text-white hover:bg-white/10'
+                    ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] shadow-md'
+                    : 'bg-[var(--systemQuinary)] text-[var(--systemSecondary)] border border-[var(--border-subtle)] hover:text-[var(--systemPrimary)] hover:bg-white/10'
                 }`}
               >
                 {mode}
@@ -81,32 +81,32 @@ export default function RadioDiscoveryHubPage() {
 
         {/* Radio Stations Grid */}
         <div className="space-y-4">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#9AA1AD] flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#DFFF00]" /> Curated Radio Stations
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--systemSecondary)] flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-[var(--keyColor)]" /> Curated Radio Stations
           </h3>
           
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             {RADIO_STATIONS.map((station) => (
               <NeoCard
                 key={station.id}
-                className="p-5 flex flex-col justify-between gap-4 group bg-[#11141A] border-white/10"
+                className="p-5 flex flex-col justify-between gap-4 group bg-[var(--surface-glass)] border-[var(--border-subtle)]"
               >
                 <div className="space-y-1">
                   <span className="text-[10px] font-mono text-[#00E5FF] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-[#00E5FF]/10 border border-[#00E5FF]/25 inline-block">
                     {station.type} RADIO
                   </span>
-                  <h4 className="text-sm font-bold text-white group-hover:text-[#DFFF00] transition-colors pt-1">
+                  <h4 className="text-sm font-bold text-[var(--systemPrimary)] group-hover:text-[var(--keyColor)] transition-colors pt-1">
                     {station.name}
                   </h4>
                   {station.artistName && (
-                    <p className="text-xs text-[#9AA1AD]">Based on {station.artistName}</p>
+                    <p className="text-xs text-[var(--systemSecondary)]">Based on {station.artistName}</p>
                   )}
                 </div>
 
                 <NeoButton
                   variant="secondary"
                   size="sm"
-                  className="w-full group-hover:border-[#DFFF00]/40"
+                  className="w-full group-hover:border-[var(--keyColor)]/40"
                   onClick={() => handleStartStation(station)}
                   disabled={loadingSeedId === station.id}
                   isLoading={loadingSeedId === station.id}

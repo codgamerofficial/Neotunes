@@ -66,19 +66,41 @@ export function calculateConfidenceScore(
     (parsedQuery as SearchQuery)?.entities
       ? (parsedQuery as SearchQuery)
       : (parseSearchQuery ? parseSearchQuery(rawQuery) : {
-          rawQuery,
-          normalizedQuery: normQuery,
-          language: 'en',
-          transliteratedQueries: [],
-          tokens: [],
-          intent: 'general',
-          entities: {},
-          confidence: 1.0,
-        });
+        rawQuery,
+        normalizedQuery: normQuery,
+        language: 'en',
+        transliteratedQueries: [],
+        tokens: [],
+        intent: 'general',
+        entities: {},
+        confidence: 1.0,
+      });
 
-  // 2. Combined Artist + Title Match Score (e.g. "Arijit Singh Channa Mereya" or "Karan Aujla Wavy")
+  // 2. Full multi-word token coverage boost & missing-token penalty
   let combinedScore = 0;
-  if (safeParsed.entities?.artist && safeParsed.entities?.track) {
+  const queryWords = normQuery.split(/\s+/).filter((w) => w.length >= 2);
+  const titleWordsList = `${normTitle} ${normCleanTitle}`.split(/\s+/).filter(Boolean);
+  const artistWordsList = normArtist.split(/\s+/).filter(Boolean);
+  const albumWordsList = normAlbum.split(/\s+/).filter(Boolean);
+  const combinedWordSet = new Set([...titleWordsList, ...artistWordsList, ...albumWordsList]);
+
+  const tokenMatchesTitle = (w: string) =>
+    normTitle.includes(w) || normCleanTitle.includes(w) || titleWordsList.some((tw) => tw.includes(w));
+  const tokenMatchesArtist = (w: string) =>
+    normArtist.includes(w) || artistWordsList.some((aw) => aw.includes(w));
+  const tokenMatchesAny = (w: string) =>
+    tokenMatchesTitle(w) || tokenMatchesArtist(w) || combinedWordSet.has(w) || normAlbum.includes(w);
+
+  const matchedCount = queryWords.filter(tokenMatchesAny).length;
+  const titleMatchedCount = queryWords.filter(tokenMatchesTitle).length;
+  const artistMatchedCount = queryWords.filter(tokenMatchesArtist).length;
+  const missingTokensCount = Math.max(0, queryWords.length - matchedCount);
+
+  if (queryWords.length >= 2 && matchedCount === queryWords.length && titleMatchedCount >= 1 && artistMatchedCount >= 1) {
+    combinedScore = Math.max(combinedScore, 94);
+  } else if (queryWords.length >= 2 && matchedCount === queryWords.length && titleMatchedCount === queryWords.length) {
+    combinedScore = Math.max(combinedScore, 91);
+  } else if (safeParsed.entities?.artist && safeParsed.entities?.track) {
     const normTargetArtist = normalizeString(safeParsed.entities.artist);
     const normTargetTrack = normalizeString(safeParsed.entities.track);
     const artistMatches = normArtist.includes(normTargetArtist) || normTargetArtist.includes(normArtist);
@@ -92,7 +114,7 @@ export function calculateConfidenceScore(
     } else if (trackMatches) {
       combinedScore = 80;
     } else if (artistMatches) {
-      combinedScore = 65;
+      combinedScore = 45;
     }
   }
 
@@ -170,12 +192,13 @@ export function calculateConfidenceScore(
   // 7. Official Catalog Score
   let officialScore = 50;
   const isOfficial =
-    !track.id.startsWith('yt_') &&
-    !track.id.startsWith('pod-') &&
-    !track.id.startsWith('mood-');
+    track.id.startsWith('ytm_') ||
+    (!track.id.startsWith('yt_') &&
+      !track.id.startsWith('pod-') &&
+      !track.id.startsWith('mood-'));
 
   if (isOfficial) {
-    officialScore = 90;
+    officialScore = track.id.startsWith('ytm_') ? 92 : 90;
   } else {
     if (titleLower.includes('official audio') || titleLower.includes('official music video')) {
       officialScore = 75;
@@ -212,12 +235,13 @@ export function calculateConfidenceScore(
 
   // Weighted aggregation
   let totalScore = 0;
+  const missingTokenPenalty = queryWords.length >= 2 && missingTokensCount > 0 ? missingTokensCount * 28 : 0;
 
   if (exactScore >= 95) {
     // Exact match guarantees top tier ranking (never overridden by generic popularity)
     totalScore = 100 + (popularityScore * 0.05) + versionScore;
   } else if (combinedScore >= 90) {
-    totalScore = 95 + (popularityScore * 0.05) + versionScore;
+    totalScore = 90 + (popularityScore * 0.04) + versionScore;
   } else {
     totalScore =
       (fuzzyScore * 0.45) +
@@ -226,7 +250,8 @@ export function calculateConfidenceScore(
       (popularityScore * 0.1) +
       (freshnessScore * 0.1) +
       versionScore +
-      personalizationScore;
+      personalizationScore -
+      missingTokenPenalty;
   }
 
   const overallConfidence = Math.min(100, Math.max(0, Math.round(totalScore)));

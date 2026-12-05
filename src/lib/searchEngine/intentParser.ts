@@ -56,7 +56,10 @@ export const KNOWN_ARTISTS = [
   'bad bunny', 'dua lipa', 'sidhu moosewala', 'ap dhillon', 'shubh',
   'ar rahman', 'anirudh', 'nachiketa', 'hemanta mukherjee', 'manna dey',
   'imagine dragons', 'drake', 'eminem', 'post malone', 'travis scott',
-  'justin bieber', 'selena gomez', 'ariana grande', 'bts', 'blackpink'
+  'justin bieber', 'selena gomez', 'ariana grande', 'bts', 'blackpink',
+  'guru randhawa', 'yo yo honey singh', 'honey singh', 'badshah', 'harrdy sandhu',
+  'b praak', 'jass manak', 'ammy virk', 'parmish verma', 'neha kakkar',
+  'jubin nautiyal', 'darshan raval', 'vishal mishra', 'anuv jain', 'king'
 ];
 
 /**

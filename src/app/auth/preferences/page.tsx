@@ -58,14 +58,14 @@ export default function MusicPreferencesPage() {
       
       {/* Background Glow */}
       <div className="absolute top-10 left-1/2 -translate-x-1/2 -z-10 h-96 w-96 rounded-full bg-[#00D9FF]/15 blur-[120px] animate-pulse" />
-      <div className="absolute bottom-10 right-1/4 -z-10 h-80 w-80 rounded-full bg-[#DFFF00]/10 blur-[100px] animate-pulse" />
+      <div className="absolute bottom-10 right-1/4 -z-10 h-80 w-80 rounded-full bg-[var(--keyColor)]/10 blur-[100px] animate-pulse" />
 
       {/* Header */}
       <header className="flex items-center justify-between w-full max-w-3xl mx-auto pt-2 z-10">
         <NeoTuneLogo size="md" showText onClick={() => router.push('/')} />
         <button
           onClick={handleFinish}
-          className="text-xs font-mono font-bold text-[#A1A1A6] hover:text-white transition-colors cursor-pointer"
+          className="text-xs font-mono font-bold text-[var(--systemSecondary)] hover:text-white transition-colors cursor-pointer"
         >
           Skip for now
         </button>
@@ -76,20 +76,20 @@ export default function MusicPreferencesPage() {
         
         {/* Title */}
         <div className="space-y-2 text-center">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono text-[#DFFF00] font-bold">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono text-[var(--keyColor)] font-bold">
             <Sparkles className="h-3 w-3" /> PERSONALIZATION
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             What do you listen to?
           </h1>
-          <p className="text-xs text-[#A1A1A6] max-w-md mx-auto">
+          <p className="text-xs text-[var(--systemSecondary)] max-w-md mx-auto">
             Select your favorite genres and moods so NeoTunes can tune recommendations specifically for you.
           </p>
         </div>
 
         {/* Genres Selection Grid */}
         <div className="space-y-3">
-          <h3 className="text-xs font-mono font-bold text-[#A1A1A6] uppercase tracking-wider">
+          <h3 className="text-xs font-mono font-bold text-[var(--systemSecondary)] uppercase tracking-wider">
             GENRES &amp; STYLES
           </h3>
           <div className="flex flex-wrap gap-2.5">
@@ -101,12 +101,12 @@ export default function MusicPreferencesPage() {
                   onClick={() => toggleGenre(g.id)}
                   className={`px-4 py-2.5 rounded-2xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-[#DFFF00]/15 border-[#DFFF00] text-white shadow-md'
-                      : 'bg-white/5 border-white/10 text-[#A1A1A6] hover:text-white hover:border-white/20'
+                      ? 'bg-[var(--keyColor)]/15 border-[var(--keyColor)] text-white shadow-md'
+                      : 'bg-white/5 border-white/10 text-[var(--systemSecondary)] hover:text-white hover:border-white/20'
                   }`}
                 >
                   <span>{g.label}</span>
-                  {isSelected && <Check className="h-3.5 w-3.5 text-[#DFFF00]" />}
+                  {isSelected && <Check className="h-3.5 w-3.5 text-[var(--keyColor)]" />}
                 </button>
               );
             })}
@@ -115,7 +115,7 @@ export default function MusicPreferencesPage() {
 
         {/* Vibes Selection Grid */}
         <div className="space-y-3">
-          <h3 className="text-xs font-mono font-bold text-[#A1A1A6] uppercase tracking-wider">
+          <h3 className="text-xs font-mono font-bold text-[var(--systemSecondary)] uppercase tracking-wider">
             CHOOSE YOUR VIBE
           </h3>
           <div className="flex flex-wrap gap-2.5">
@@ -128,7 +128,7 @@ export default function MusicPreferencesPage() {
                   className={`px-4 py-2.5 rounded-2xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                     isSelected
                       ? 'bg-[#00D9FF]/15 border-[#00D9FF] text-white shadow-md'
-                      : 'bg-white/5 border-white/10 text-[#A1A1A6] hover:text-white hover:border-white/20'
+                      : 'bg-white/5 border-white/10 text-[var(--systemSecondary)] hover:text-white hover:border-white/20'
                   }`}
                 >
                   <span>{v.label}</span>
@@ -142,7 +142,7 @@ export default function MusicPreferencesPage() {
         {/* Action Button */}
         <button
           onClick={handleFinish}
-          className="w-full py-4 rounded-2xl bg-[#DFFF00] text-black text-xs font-mono font-bold uppercase tracking-wider hover:scale-[1.02] active:scale-95 transition-all shadow-xl cursor-pointer flex items-center justify-center gap-2"
+          className="w-full py-4 rounded-2xl bg-[var(--keyColorBG)] text-[var(--keyColorText)] text-xs font-mono font-bold uppercase tracking-wider hover:scale-[1.02] active:scale-95 transition-all shadow-xl cursor-pointer flex items-center justify-center gap-2"
         >
           <span>Finish &amp; Start Listening</span>
           <ArrowRight className="h-4 w-4" />

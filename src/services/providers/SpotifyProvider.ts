@@ -1,6 +1,6 @@
 import { MusicProvider, ProviderName, ProviderSearchResult } from './types';
 import { Track, Artist, Album, Playlist, getCanonicalId } from '@/types';
-import { getSpotifyAccessToken } from '@/services/spotify';
+import { getSpotifyAccessToken, isSpotifyApiAvailable, markSpotifyApiBlocked } from '@/services/spotify';
 
 export class SpotifyProvider implements MusicProvider {
   readonly name: ProviderName = 'spotify';
@@ -10,17 +10,21 @@ export class SpotifyProvider implements MusicProvider {
   }
 
   private async fetchApi<T>(endpoint: string): Promise<T | null> {
+    if (!isSpotifyApiAvailable()) return null;
     try {
       const token = await getSpotifyAccessToken();
       if (!token) return null;
       const res = await fetch(`https://api.spotify.com/v1${endpoint}`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
+        signal: AbortSignal.timeout(4000),
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) markSpotifyApiBlocked(15);
+        return null;
+      }
       return (await res.json()) as T;
-    } catch (err) {
-      console.warn(`[SpotifyProvider] API call failed (${endpoint}):`, err);
+    } catch {
       return null;
     }
   }

@@ -12,9 +12,37 @@ import {
   ToolCallRequest,
 } from './INeoAIProvider';
 
+interface BedrockCircuitState {
+  blockedUntil: number;
+  reason: string;
+}
+
+const g = globalThis as typeof globalThis & { __neoBedrockCircuit?: BedrockCircuitState };
+const AUTH_BLOCK_MS = 30 * 60 * 1000;
+const TIMEOUT_BLOCK_MS = 5 * 60 * 1000;
+
 export class BedrockProvider implements INeoAIProvider {
   public readonly providerId = 'amazon_bedrock';
   private client: BedrockRuntimeClient | null = null;
+
+  private isCircuitOpen(): string | null {
+    const state = g.__neoBedrockCircuit;
+    if (state && Date.now() < state.blockedUntil) {
+      return state.reason;
+    }
+    return null;
+  }
+
+  private tripCircuit(durationMs: number, reason: string) {
+    const previouslyOpen = Boolean(g.__neoBedrockCircuit && Date.now() < g.__neoBedrockCircuit.blockedUntil);
+    g.__neoBedrockCircuit = {
+      blockedUntil: Date.now() + durationMs,
+      reason,
+    };
+    if (!previouslyOpen) {
+      console.warn(`[BedrockProvider] Circuit opened (${Math.round(durationMs / 1000)}s): ${reason}`);
+    }
+  }
 
   public get defaultModelId(): string {
     return getBedrockConfig().modelId;
@@ -39,6 +67,11 @@ export class BedrockProvider implements INeoAIProvider {
     }
   ): Promise<ProviderResponse> {
     const startTime = Date.now();
+    const blockedReason = this.isCircuitOpen();
+    if (blockedReason) {
+      throw new Error(`Bedrock circuit active: ${blockedReason}`);
+    }
+
     const config = getBedrockConfig();
     const targetModelId = options?.modelId || config.modelId;
 
@@ -120,7 +153,12 @@ export class BedrockProvider implements INeoAIProvider {
           modelId: targetModelId,
         };
       } catch (sdkError: any) {
-        console.warn('[BedrockProvider] SDK execution failed, attempting fallback:', sdkError?.message);
+        const msg = sdkError?.message || 'SDK failure';
+        if (/401|403|AccessDenied|UnrecognizedClient|InvalidSignature|ExpiredToken/i.test(msg)) {
+          this.tripCircuit(AUTH_BLOCK_MS, msg);
+          throw sdkError;
+        }
+        console.warn('[BedrockProvider] SDK execution failed, attempting fallback:', msg);
       }
     }
 
@@ -131,7 +169,7 @@ export class BedrockProvider implements INeoAIProvider {
           `https://bedrock-runtime.${config.region}.amazonaws.com/model/${encodeURIComponent(targetModelId)}/converse`,
           {
             method: 'POST',
-            signal: AbortSignal.timeout(5000),
+            signal: AbortSignal.timeout(3000),
             headers: {
               'Content-Type': 'application/json',
               Authorization: `Bearer ${config.apiKey}`,
@@ -180,10 +218,18 @@ export class BedrockProvider implements INeoAIProvider {
           };
         } else {
           const errBody = await directRes.text();
+          if (directRes.status === 401 || directRes.status === 403) {
+            this.tripCircuit(AUTH_BLOCK_MS, `HTTP ${directRes.status}`);
+          } else if (directRes.status >= 500 || directRes.status === 429) {
+            this.tripCircuit(TIMEOUT_BLOCK_MS, `HTTP ${directRes.status}`);
+          }
           throw new Error(`Bedrock API responded with HTTP ${directRes.status}: ${errBody}`);
         }
       } catch (httpError: any) {
-        console.warn('[BedrockProvider] HTTP Direct call failed:', httpError?.message);
+        const msg = httpError?.message || 'HTTP Direct failure';
+        if (/timeout|abort|fetch failed|ENOTFOUND|ECONNREFUSED|ETIMEDOUT/i.test(msg)) {
+          this.tripCircuit(TIMEOUT_BLOCK_MS, msg);
+        }
         throw httpError;
       }
     }
@@ -206,17 +252,10 @@ export class BedrockProvider implements INeoAIProvider {
         message: 'Bedrock provider connection verified',
       };
     } catch (err: any) {
-      if (config.apiKey) {
-        return {
-          isHealthy: true,
-          modelId: config.modelId,
-          message: 'Amazon Bedrock API Key configured and active',
-        };
-      }
       return {
         isHealthy: false,
         modelId: config.modelId,
-        message: err?.message || 'Bedrock provider unreachable',
+        message: err?.message || (config.apiKey ? 'Bedrock API unreachable or credentials invalid' : 'Bedrock credentials not configured'),
       };
     }
   }

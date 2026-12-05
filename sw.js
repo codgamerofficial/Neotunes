@@ -1,6 +1,4 @@
-self.options = {
-    "domain": "3nbf4.com",
-    "zoneId": 11660725
-}
-self.lary = ""
-importScripts('https://3nbf4.com/act/files/service-worker.min.js?r=sw')
+// Legacy root stub neutralized — NeoTunes is 100% open-source & ad-free.
+// Production offline & background PWA service worker lives at /public/sw.js.
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));

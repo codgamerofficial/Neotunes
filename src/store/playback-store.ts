@@ -19,6 +19,23 @@ export type PlaybackStatus =
 
 export type StreamType = 'FULL' | 'PREVIEW' | null;
 
+export interface NerdStatsSnapshot {
+  sourceName: string;
+  codec: string;
+  container: string;
+  bitrateKbps: number | null;
+  sampleRateHz: number | null;
+  bitDepth: number | null;
+  channels: number;
+  isLossless: boolean;
+  engineMode: 'webaudio' | 'youtube' | 'idle';
+  automixActive: boolean;
+  bpm: number | null;
+  camelotKey: string | null;
+  bufferSec: number;
+  latencyMs: number | null;
+}
+
 export interface StreamDiagnostics {
   trackId: string | null;
   provider: string;
@@ -54,6 +71,8 @@ interface PlaybackState {
   proMode: boolean;
   audioDiagnostics: boolean;
   streamCache: Record<string, string>;
+  seekNonce: number;
+  nerdStats: NerdStatsSnapshot;
   
   // Soundstage DSP & Equalizer
   crossfade: number; // 0 to 12 seconds
@@ -94,11 +113,13 @@ interface PlaybackState {
   setVolume: (volume: number) => void;
   toggleMute: () => void;
   setProgress: (progress: number) => void;
+  seekTo: (seconds: number) => void;
   setBuffered: (buffered: number) => void;
   setDuration: (duration: number) => void;
   setShuffle: (shuffle: boolean) => void;
   setRepeatMode: (mode: 'off' | 'all' | 'one') => void;
   setPlaybackRate: (rate: number) => void;
+  setNerdStats: (patch: Partial<NerdStatsSnapshot>) => void;
   setCrossfade: (seconds: number) => void;
   setEqPreset: (presetName: string, gains: number[]) => void;
   setEqGain: (bandIndex: number, dB: number) => void;
@@ -152,6 +173,23 @@ export const usePlaybackStore = create<PlaybackState>()(
       audioDiagnostics: false,
       streamCache: {},
       streamType: 'FULL',
+      seekNonce: 0,
+      nerdStats: {
+        sourceName: 'YouTube Music',
+        codec: 'Opus',
+        container: 'WebM / IFrame',
+        bitrateKbps: 160,
+        sampleRateHz: 48000,
+        bitDepth: 16,
+        channels: 2,
+        isLossless: false,
+        engineMode: 'idle',
+        automixActive: false,
+        bpm: null,
+        camelotKey: null,
+        bufferSec: 0,
+        latencyMs: null,
+      },
 
       // Enterprise Defaults
       crossfade: 3,
@@ -234,13 +272,18 @@ export const usePlaybackStore = create<PlaybackState>()(
       },
 
       setSleepTimer: (minutes) => {
-        if (!minutes || minutes <= 0) {
+        if (minutes === -1) {
+          set({ sleepTimerMinutes: -1, sleepTimerEndTime: null });
+        } else if (!minutes || minutes <= 0) {
           set({ sleepTimerMinutes: null, sleepTimerEndTime: null });
         } else {
           const endTime = Date.now() + minutes * 60 * 1000;
           set({ sleepTimerMinutes: minutes, sleepTimerEndTime: endTime });
         }
       },
+
+      setNerdStats: (patch) =>
+        set((state) => ({ nerdStats: { ...state.nerdStats, ...patch } })),
 
       setPlaybackStatus: (status, error = null) => {
         const isPlaying = status === 'playing' ? true : (['paused', 'ended', 'idle', 'error'].includes(status) ? false : get().isPlaying);
@@ -344,25 +387,36 @@ export const usePlaybackStore = create<PlaybackState>()(
         set({ isAdvancingTrack: true });
 
         try {
-          const { queue, history, currentTrack, repeatMode, shuffle, autoplayEnabled, autoplayQueue } = get();
+          const { queue, history, currentTrack, repeatMode, shuffle, autoplayEnabled, autoplayQueue, sleepTimerMinutes } = get();
+
+          if (sleepTimerMinutes === -1) {
+            set({ sleepTimerMinutes: null, sleepTimerEndTime: null, progress: 0 });
+            get().setPlaybackStatus('paused');
+            return;
+          }
 
           if (repeatMode === 'one' && currentTrack) {
-            get().setProgress(0);
-            get().setPlaybackStatus('preparing');
-            set({ isAdvancingTrack: false });
+            get().seekTo(0);
+            get().setPlaying(true);
+            get().setPlaybackStatus('playing');
             return;
           }
 
           const activeQueue = queue.length > 0 ? queue : history;
 
-          let currentIndex = currentTrack
+          const currentIndex = currentTrack
             ? activeQueue.findIndex((t) => t.id === currentTrack.id)
             : -1;
 
           let nextIndex = currentIndex + 1;
 
-          if (shuffle && activeQueue.length > 0) {
-            nextIndex = Math.floor(Math.random() * activeQueue.length);
+          if (shuffle && activeQueue.length > 1) {
+            const candidates = activeQueue
+              .map((_, i) => i)
+              .filter((i) => i !== currentIndex);
+            nextIndex = candidates[Math.floor(Math.random() * candidates.length)] ?? 0;
+          } else if (shuffle && activeQueue.length === 1) {
+            nextIndex = 0;
           }
 
           // Case A: Next track exists in activeQueue
@@ -370,7 +424,6 @@ export const usePlaybackStore = create<PlaybackState>()(
             const target = activeQueue[nextIndex];
             if (target) {
               get().playTrack(target, activeQueue);
-              set({ isAdvancingTrack: false });
               return;
             }
           }
@@ -380,7 +433,6 @@ export const usePlaybackStore = create<PlaybackState>()(
             const target = activeQueue[0];
             if (target) {
               get().playTrack(target, activeQueue);
-              set({ isAdvancingTrack: false });
               return;
             }
           }
@@ -392,7 +444,6 @@ export const usePlaybackStore = create<PlaybackState>()(
             const newQueue = [...queue, nextAutoplayTrack];
             set({ queue: newQueue });
             get().playTrack(nextAutoplayTrack, newQueue);
-            set({ isAdvancingTrack: false });
             return;
           }
 
@@ -409,16 +460,16 @@ export const usePlaybackStore = create<PlaybackState>()(
       prevTrack: () => {
         const { queue, history, currentTrack, repeatMode, progress } = get();
 
-        // Section 17 Rule: If playing for > 3 seconds, restart current track first
+        // If playing for > 3 seconds, restart current track cleanly
         if (progress > 3) {
-          get().setProgress(0);
+          get().seekTo(0);
           return;
         }
 
         const activeQueue = queue.length > 0 ? queue : history;
         if (activeQueue.length === 0) return;
 
-        let currentIndex = currentTrack
+        const currentIndex = currentTrack
           ? activeQueue.findIndex((t) => t.id === currentTrack.id)
           : -1;
 
@@ -428,8 +479,7 @@ export const usePlaybackStore = create<PlaybackState>()(
           if (repeatMode === 'all') {
             prevIndex = activeQueue.length - 1;
           } else {
-            set({ progress: 0 });
-            get().setPlaybackStatus('idle');
+            get().seekTo(0);
             return;
           }
         }
@@ -443,6 +493,14 @@ export const usePlaybackStore = create<PlaybackState>()(
       setVolume: (volume) => set({ volume }),
       toggleMute: () => set({ isMuted: !get().isMuted }),
       setProgress: (progress) => set({ progress }),
+      seekTo: (seconds) => {
+        const dur = get().duration || 0;
+        const clamped = dur > 0 ? Math.max(0, Math.min(seconds, dur)) : Math.max(0, seconds);
+        set((s) => ({ progress: clamped, seekNonce: s.seekNonce + 1 }));
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('seek-track', { detail: { time: clamped } }));
+        }
+      },
       setBuffered: (buffered) => set({ buffered }),
       setDuration: (duration) => set({ duration }),
       setShuffle: (shuffle) => set({ shuffle }),

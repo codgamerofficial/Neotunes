@@ -2,35 +2,83 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  Settings as SettingsIcon, 
-  Volume2, 
-  Radio, 
-  Sparkles, 
-  Sliders, 
-  Download, 
-  Palette, 
-  Moon, 
-  Shield, 
-  RotateCcw, 
-  ChevronRight, 
-  Check, 
-  X,
-  HardDrive,
-  CheckCircle2
+import {
+  Settings as SettingsIcon,
+  Volume2,
+  Sliders,
+  Download,
+  Palette,
+  Moon,
+  Sun,
+  Monitor,
+  Shield,
+  RotateCcw,
+  ChevronRight,
+  Check,
+  Sparkles,
+  FileText,
+  Radio,
+  Disc3,
+  Puzzle,
+  BarChart3,
+  ArrowUp,
+  ArrowDown,
+  Activity,
 } from 'lucide-react';
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary';
-import { useSettingsStore, AudioQuality, SoundstagePreset } from '@/store/settings-store';
-import { usePlaybackStore } from '@/store/playback-store';
+import {
+  useSettingsStore,
+  type AudioQuality,
+  type SoundstagePreset,
+  type AccentColor,
+  type ThemeMode,
+  type AutomixMode,
+} from '@/store/settings-store';
+import { useAddonsStore } from '@/store/addons-store';
 import { NeoCard } from '@/components/ui/NeoCard';
 import { NeoButton } from '@/components/ui/NeoButton';
 import { useToast } from '@/components/ui/NeoToast';
 import EqualizerModal from '@/components/player/EqualizerModal';
-import StudioEqPanel from '@/components/player/StudioEqPanel';
+
+const ACCENT_OPTIONS: { id: AccentColor; name: string; hex: string }[] = [
+  { id: 'crimson', name: 'Apple Crimson', hex: '#fa586a' },
+  { id: 'lime', name: 'Electric Lime', hex: '#DFFF00' },
+  { id: 'cyan', name: 'Cyan Glow', hex: '#00E5FF' },
+  { id: 'violet', name: 'Cyber Violet', hex: '#9D4EDD' },
+  { id: 'pink', name: 'Neon Rose', hex: '#FF2D95' },
+  { id: 'emerald', name: 'Hi-Res Emerald', hex: '#10B981' },
+];
+
+const LYRIC_PROVIDER_LABELS: Record<string, { label: string; desc: string }> = {
+  lrc_red: { label: 'LRC.red Syllable Sync', desc: 'Word-by-word karaoke & TTML timings' },
+  bini_lyrics: { label: 'BiniLyrics Engine', desc: 'High-accuracy syllable & multilingual timing' },
+  better_lyrics: { label: 'BetterLyrics', desc: 'Apple Music-grade TTML phrasing & backing vocals' },
+  better_lyrics_portato: { label: 'BetterLyrics Portato', desc: 'Extended syllable decay & vocal runs' },
+  lyrics_plus: { label: 'LyricsPlus', desc: 'Rich synced global catalog' },
+  unison: { label: 'Unison Synced', desc: 'Line-by-line & chorus timing markers' },
+  youtube_captions: { label: 'YouTube Auto-Captions', desc: 'Built-in InnerTube video subtitle fallback' },
+  lrclib: { label: 'LRCLIB Open Database', desc: 'Community LRC timestamps & plain text' },
+  genius: { label: 'Genius Annotations', desc: 'Canonical song text fallback' },
+  neotunes_canonical: { label: 'NeoTunes Built-In', desc: 'Verified curated offline fallback' },
+};
+
+const TRANSLATION_LANGUAGES = [
+  { code: 'none', label: 'Off (Original Only)' },
+  { code: 'en', label: 'English' },
+  { code: 'hi', label: 'Hindi / Romanized' },
+  { code: 'bn', label: 'Bengali (বাংলা)' },
+  { code: 'es', label: 'Spanish (Español)' },
+  { code: 'ja', label: 'Japanese (日本語 / Romaji)' },
+  { code: 'ko', label: 'Korean (한국어 / Romanized)' },
+  { code: 'fr', label: 'French (Français)' },
+  { code: 'de', label: 'German (Deutsch)' },
+];
 
 export default function SettingsPage() {
   const router = useRouter();
   const { showToast } = useToast();
+  const addons = useAddonsStore((s) => s.addons);
+
   const {
     audioQuality,
     setAudioQuality,
@@ -44,12 +92,47 @@ export default function SettingsPage() {
     setSoundstagePreset,
     accentColor,
     setAccentColor,
+    themeMode,
+    setThemeMode,
     oledDarkMode,
     setOledDarkMode,
+    reduceMotion,
+    setReduceMotion,
+    reduceBlur,
+    setReduceBlur,
     downloadWifiOnly,
     setDownloadWifiOnly,
     privateSession,
     setPrivateSession,
+    automixEnabled,
+    setAutomixEnabled,
+    automixMode,
+    setAutomixMode,
+    silenceSkipEnabled,
+    setSilenceSkipEnabled,
+    loudnessNormalization,
+    setLoudnessNormalization,
+    sleepTimerFadeOut,
+    setSleepTimerFadeOut,
+    lyricsBlurUnfocused,
+    setLyricsBlurUnfocused,
+    lyricsPrioritizeSyllableSync,
+    setLyricsPrioritizeSyllableSync,
+    lyricsTranslationLang,
+    setLyricsTranslationLang,
+    lyricsProviderOrder,
+    setLyricsProviderOrder,
+    lyricsDisabledProviders,
+    toggleLyricsProvider,
+    statsForNerdsEnabled,
+    setStatsForNerdsEnabled,
+    scrobbleEnabled,
+    lastFmUsername,
+    lastFmSessionKey,
+    listenBrainzToken,
+    setScrobbleConfig,
+    discordPresenceEnabled,
+    setDiscordPresenceEnabled,
     resetSettings,
   } = useSettingsStore();
 
@@ -57,7 +140,7 @@ export default function SettingsPage() {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
 
   const qualityLabels: Record<AudioQuality, string> = {
-    very_high: 'Very High (320 kbps Lossless)',
+    very_high: 'Hi-Res Lossless / 320 kbps',
     high: 'High (256 kbps AAC)',
     data_saver: 'Data Saver (128 kbps Opus)',
   };
@@ -69,17 +152,24 @@ export default function SettingsPage() {
     bass: 'Bass Arena',
   };
 
-  const accentColors = [
-    { name: 'Electric Lime', hex: '#DFFF00' },
-    { name: 'Cyan Glow', hex: '#00E5FF' },
-    { name: 'Neon Rose', hex: '#FF2D95' },
-    { name: 'Cyber Violet', hex: '#9D4EDD' },
+  const automixOptions: { id: AutomixMode; title: string; desc: string }[] = [
+    { id: 'standard', title: 'Standard Crossfade', desc: 'Smooth equal-power linear blend between tracks' },
+    { id: 'smart_dj', title: 'Smart DJ (Harmonic)', desc: 'Camelot key + BPM beat-matched phrasing' },
+    { id: 'loop_mix', title: 'LoopMix Club', desc: 'High-pass bass swap with energetic phrase entry' },
   ];
+
+  const moveProvider = (idx: number, dir: -1 | 1) => {
+    const next = [...lyricsProviderOrder];
+    const swap = idx + dir;
+    if (swap < 0 || swap >= next.length) return;
+    [next[idx], next[swap]] = [next[swap], next[idx]];
+    setLyricsProviderOrder(next);
+  };
 
   const handleClearCache = () => {
     try {
       localStorage.removeItem('neotunes_recent_searches');
-      showToast('Cache and temporary search data cleared');
+      showToast('Temporary search and artwork caches cleared');
     } catch {
       showToast('Error clearing cache', 'error');
     }
@@ -88,102 +178,344 @@ export default function SettingsPage() {
   const handleConfirmReset = () => {
     resetSettings();
     setShowResetConfirm(false);
-    showToast('All settings restored to defaults');
+    showToast('All settings restored to factory defaults');
   };
 
   return (
     <FeatureErrorBoundary featureName="Settings">
-      <div className="p-4 sm:p-6 md:p-8 space-y-6 text-[#F5F7FA] font-sans select-none max-w-4xl mx-auto pb-44 md:pb-28 min-h-screen">
-        
+      <div
+        className="p-4 sm:p-6 md:p-8 space-y-7 font-sans select-none max-w-4xl mx-auto pb-44 md:pb-32 min-h-screen"
+        style={{ color: 'var(--textPrimary)' }}
+      >
         {/* Header */}
-        <div className="border-b border-white/[0.06] pb-4 space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
-            <SettingsIcon className="h-6 w-6 text-[#DFFF00]" /> Settings
+        <div
+          className="pb-5 space-y-2 border-b"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2.5">
+            <SettingsIcon className="h-7 w-7" style={{ color: 'var(--keyColor)' }} />
+            Settings &amp; NeoTunes Engine
           </h1>
-          <p className="text-xs sm:text-sm text-[#9AA1AD] font-medium">
-            Customize your audio engine, playback options, and application preferences.
+          <p className="text-xs sm:text-sm font-medium" style={{ color: 'var(--textSecondary)' }}>
+            Configure Apple Liquid Glass appearance, Dual-Deck DSP, AutoMix transitions, Addon sources, Lyrics providers, and Scrobbling.
           </p>
         </div>
 
-        {/* ── 1. PLAYBACK & AUDIO STREAMING ── */}
-        <div className="space-y-3">
-          <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#9AA1AD] flex items-center gap-2">
-            <Volume2 className="h-4 w-4 text-[#DFFF00]" /> Playback &amp; Audio Quality
-          </h2>
-
-          <NeoCard className="p-4 sm:p-5 space-y-4 divide-y divide-white/[0.06]">
-            
-            {/* Streaming Quality */}
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="text-xs sm:text-sm font-bold text-white">Streaming Audio Quality</div>
-                  <div className="text-[11px] text-[#9AA1AD]">Set default stream bitrate and audio resolution</div>
+        {/* Quick Links to Studio Modules */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button
+            type="button"
+            onClick={() => router.push('/addons')}
+            className="p-4 rounded-2xl border text-left transition-all hover:scale-[1.01] cursor-pointer flex items-center justify-between"
+            style={{ backgroundColor: 'var(--surface-glass)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex items-center gap-3">
+              <div
+                className="w-10 h-10 rounded-xl flex items-center justify-center"
+                style={{ backgroundColor: 'color-mix(in srgb, var(--keyColor) 16%, transparent)', color: 'var(--keyColor)' }}
+              >
+                <Puzzle className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="text-xs font-bold">Content Addons</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  {addons.filter((a) => a.enabled).length} active extensions
                 </div>
               </div>
+            </div>
+            <ChevronRight className="h-4 w-4 opacity-50" />
+          </button>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                {(['very_high', 'high', 'data_saver'] as AudioQuality[]).map((q) => {
-                  const isSelected = audioQuality === q;
+          <button
+            type="button"
+            onClick={() => router.push('/replay')}
+            className="p-4 rounded-2xl border text-left transition-all hover:scale-[1.01] cursor-pointer flex items-center justify-between"
+            style={{ backgroundColor: 'var(--surface-glass)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex items-center gap-3">
+              <div
+                className="w-10 h-10 rounded-xl flex items-center justify-center"
+                style={{ backgroundColor: 'color-mix(in srgb, var(--keyColor) 16%, transparent)', color: 'var(--keyColor)' }}
+              >
+                <BarChart3 className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="text-xs font-bold">NeoTunes Replay</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  Stories, Posters &amp; Backup
+                </div>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 opacity-50" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => router.push('/audio')}
+            className="p-4 rounded-2xl border text-left transition-all hover:scale-[1.01] cursor-pointer flex items-center justify-between"
+            style={{ backgroundColor: 'var(--surface-glass)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex items-center gap-3">
+              <div
+                className="w-10 h-10 rounded-xl flex items-center justify-center"
+                style={{ backgroundColor: 'color-mix(in srgb, var(--keyColor) 16%, transparent)', color: 'var(--keyColor)' }}
+              >
+                <Activity className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="text-xs font-bold">Studio Audio Lab</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  Tone Pad, FFT &amp; DJ Cues
+                </div>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 opacity-50" />
+          </button>
+        </div>
+
+        {/* ── 1. APPEARANCE & APPLE LIQUID GLASS ── */}
+        <div className="space-y-3">
+          <h2 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: 'var(--textSecondary)' }}>
+            <Palette className="h-4 w-4" style={{ color: 'var(--keyColor)' }} /> Appearance &amp; Liquid Glass
+          </h2>
+
+          <NeoCard className="p-4 sm:p-5 space-y-5 divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+            {/* Theme Mode */}
+            <div className="space-y-2.5">
+              <div>
+                <div className="text-xs sm:text-sm font-bold">Theme Mode</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  Switch between Apple Music Dark Glass, Light Glass, or OS System preference
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  { id: 'dark', label: 'Dark Glass', icon: Moon },
+                  { id: 'light', label: 'Light Glass', icon: Sun },
+                  { id: 'system', label: 'System Auto', icon: Monitor },
+                ] as { id: ThemeMode; label: string; icon: React.ComponentType<{ className?: string }> }[]).map((opt) => {
+                  const Icon = opt.icon;
+                  const active = themeMode === opt.id;
                   return (
                     <button
-                      key={q}
-                      onClick={() => setAudioQuality(q)}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#171A21] border-[#DFFF00] text-white shadow-sm'
-                          : 'bg-white/[0.02] border-white/5 text-[#9AA1AD] hover:text-white hover:border-white/15'
-                      }`}
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setThemeMode(opt.id)}
+                      className="p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2.5"
+                      style={{
+                        borderColor: active ? 'var(--keyColor)' : 'var(--border-subtle)',
+                        backgroundColor: active
+                          ? 'color-mix(in srgb, var(--keyColor) 14%, transparent)'
+                          : 'var(--surface-glass)',
+                      }}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold">{qualityLabels[q].split(' ')[0]}</span>
-                        {isSelected && <Check className="h-3.5 w-3.5 text-[#DFFF00]" />}
-                      </div>
-                      <div className="text-[10px] text-[#9AA1AD] mt-1">{qualityLabels[q]}</div>
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="text-xs font-bold">{opt.label}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Gapless Playback */}
-            <div className="flex items-center justify-between pt-4">
+            {/* Accent Color */}
+            <div className="space-y-2.5 pt-4">
               <div>
-                <div className="text-xs sm:text-sm font-bold text-white">Gapless Playback</div>
-                <div className="text-[11px] text-[#9AA1AD]">Eliminate silence between consecutive album tracks</div>
+                <div className="text-xs sm:text-sm font-bold">Dynamic Accent Color</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  Applies across active controls, play buttons, lyric highlights, and sliders
+                </div>
               </div>
-              <input
-                type="checkbox"
-                checked={gaplessPlayback}
-                onChange={(e) => setGaplessPlayback(e.target.checked)}
-                className="w-5 h-5 accent-[#DFFF00] cursor-pointer rounded"
-                aria-label="Gapless Playback"
-              />
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {ACCENT_OPTIONS.map((c) => {
+                  const active = accentColor === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setAccentColor(c.id)}
+                      className="p-2.5 rounded-xl border flex items-center gap-2.5 transition-all cursor-pointer"
+                      style={{
+                        borderColor: active ? c.hex : 'var(--border-subtle)',
+                        backgroundColor: active ? `${c.hex}1A` : 'var(--surface-glass)',
+                      }}
+                    >
+                      <span
+                        className="w-4 h-4 rounded-full shrink-0 border border-white/25"
+                        style={{ backgroundColor: c.hex }}
+                      />
+                      <span className="text-xs font-bold truncate">{c.name}</span>
+                      {active && <Check className="h-3.5 w-3.5 ml-auto shrink-0" style={{ color: c.hex }} />}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Autoplay */}
-            <div className="flex items-center justify-between pt-4">
+            {/* OLED / Reduce Blur / Reduce Motion / Stats for Nerds */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold">Pure OLED Black Canvas</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>True #000 background in Dark mode</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={oledDarkMode}
+                  onChange={(e) => setOledDarkMode(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold">Stats for Nerds Telemetry</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Codec, bitrate, BPM, Camelot key, DSP meters</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={statsForNerdsEnabled}
+                  onChange={(e) => setStatsForNerdsEnabled(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold">Reduce Glass Blur</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Boosts GPU frame rate on low-power devices</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={reduceBlur}
+                  onChange={(e) => setReduceBlur(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold">Reduce Motion</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Freeze WebGL mesh animation &amp; transitions</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={reduceMotion}
+                  onChange={(e) => setReduceMotion(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </label>
+            </div>
+          </NeoCard>
+        </div>
+
+        {/* ── 2. PLAYBACK, AUTOMIX & LOUDNESS ── */}
+        <div className="space-y-3">
+          <h2 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: 'var(--textSecondary)' }}>
+            <Volume2 className="h-4 w-4" style={{ color: 'var(--keyColor)' }} /> Playback, AutoMix &amp; Audio Engine
+          </h2>
+
+          <NeoCard className="p-4 sm:p-5 space-y-5 divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+            {/* Streaming Quality */}
+            <div className="space-y-2.5">
               <div>
-                <div className="text-xs sm:text-sm font-bold text-white">Autoplay Recommended Music</div>
-                <div className="text-[11px] text-[#9AA1AD]">Continue playing similar music when queue ends</div>
+                <div className="text-xs sm:text-sm font-bold">Streaming Audio Quality</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  Preferred tier requested from Addon providers and InnerTube streams
+                </div>
               </div>
-              <input
-                type="checkbox"
-                checked={autoplay}
-                onChange={(e) => setAutoplay(e.target.checked)}
-                className="w-5 h-5 accent-[#DFFF00] cursor-pointer rounded"
-                aria-label="Autoplay"
-              />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(['very_high', 'high', 'data_saver'] as AudioQuality[]).map((q) => {
+                  const isSelected = audioQuality === q;
+                  return (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => setAudioQuality(q)}
+                      className="p-3 rounded-xl border text-left transition-all cursor-pointer"
+                      style={{
+                        borderColor: isSelected ? 'var(--keyColor)' : 'var(--border-subtle)',
+                        backgroundColor: isSelected
+                          ? 'color-mix(in srgb, var(--keyColor) 14%, transparent)'
+                          : 'var(--surface-glass)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold">{qualityLabels[q].split(' ')[0]}</span>
+                        {isSelected && <Check className="h-3.5 w-3.5" style={{ color: 'var(--keyColor)' }} />}
+                      </div>
+                      <div className="text-[10px] mt-1" style={{ color: 'var(--textSecondary)' }}>
+                        {qualityLabels[q]}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Crossfade Duration */}
+            {/* AutoMix Transition Mode */}
+            <div className="space-y-3 pt-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-xs sm:text-sm font-bold flex items-center gap-1.5">
+                    <Disc3 className="h-4 w-4" style={{ color: 'var(--keyColor)' }} /> NeoTunes AutoMix Transitions
+                  </div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                    Real-time Web Audio phrase analysis, Camelot key matching, and high-pass EQ transitions
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={automixEnabled}
+                  onChange={(e) => setAutomixEnabled(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </div>
+
+              {automixEnabled && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {automixOptions.map((mode) => {
+                    const active = automixMode === mode.id;
+                    return (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        onClick={() => setAutomixMode(mode.id)}
+                        className="p-3 rounded-xl border text-left transition-all cursor-pointer"
+                        style={{
+                          borderColor: active ? 'var(--keyColor)' : 'var(--border-subtle)',
+                          backgroundColor: active
+                            ? 'color-mix(in srgb, var(--keyColor) 14%, transparent)'
+                            : 'var(--surface-glass)',
+                        }}
+                      >
+                        <div className="text-xs font-bold">{mode.title}</div>
+                        <div className="text-[10px] mt-1" style={{ color: 'var(--textSecondary)' }}>
+                          {mode.desc}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Crossfade Slider */}
             <div className="space-y-2 pt-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="text-xs sm:text-sm font-bold text-white">Crossfade Duration</div>
-                  <div className="text-[11px] text-[#9AA1AD]">Seamless transition between tracks</div>
+                  <div className="text-xs sm:text-sm font-bold">Crossfade Overlap Duration</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                    Seconds of Dual-Deck overlap between outgoing and incoming tracks
+                  </div>
                 </div>
-                <span className="text-xs font-mono font-bold text-[#DFFF00]">{crossfadeDuration}s</span>
+                <span className="text-xs font-mono font-bold" style={{ color: 'var(--keyColor)' }}>
+                  {crossfadeDuration}s
+                </span>
               </div>
               <input
                 type="range"
@@ -191,34 +523,109 @@ export default function SettingsPage() {
                 max={12}
                 step={1}
                 value={crossfadeDuration}
-                onChange={(e) => setCrossfadeDuration(parseInt(e.target.value))}
-                className="w-full h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#DFFF00]"
-                aria-label="Crossfade Duration"
+                onChange={(e) => setCrossfadeDuration(parseInt(e.target.value, 10))}
+                className="w-full h-1.5 bg-white/15 rounded-lg appearance-none cursor-pointer"
+                style={{ accentColor: 'var(--keyColor)' }}
               />
             </div>
 
+            {/* Toggles Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold">Gapless Playback</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Eliminate gaps on live/continuous albums</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={gaplessPlayback}
+                  onChange={(e) => setGaplessPlayback(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold">Autoplay Endless Queue</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Queue InnerTube Up-Next tracks automatically</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={autoplay}
+                  onChange={(e) => setAutoplay(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold">Loudness Normalization (-14 LUFS)</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Dynamic soft limiter to match volume across tracks</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={loudnessNormalization}
+                  onChange={(e) => setLoudnessNormalization(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold">Sleep Timer Exponential Fade</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Gently fade out volume over final 15s</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={sleepTimerFadeOut}
+                  onChange={(e) => setSleepTimerFadeOut(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold">Skip Track Silence</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Trim silent outro tails before advancing</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={silenceSkipEnabled}
+                  onChange={(e) => setSilenceSkipEnabled(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </label>
+            </div>
           </NeoCard>
         </div>
 
-        {/* ── 2. EQUALIZER & SOUNDSTAGE ── */}
+        {/* ── 3. EQUALIZER & SOUNDSTAGE ── */}
         <div className="space-y-3">
-          <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#9AA1AD] flex items-center gap-2">
-            <Sliders className="h-4 w-4 text-[#00E5FF]" /> Equalizer &amp; Soundstage
+          <h2 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: 'var(--textSecondary)' }}>
+            <Sliders className="h-4 w-4" style={{ color: 'var(--keyColor)' }} /> Studio DSP, Tone Pad &amp; Soundstage
           </h2>
 
-          <NeoCard className="p-4 sm:p-5 space-y-4">
-            <div className="flex items-center justify-between">
+          <NeoCard className="p-4 sm:p-5 space-y-4" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="text-xs sm:text-sm font-bold text-white">Spatial Soundstage Preset</div>
-                <div className="text-[11px] text-[#9AA1AD]">Active acoustic impulse response simulation</div>
+                <div className="text-xs sm:text-sm font-bold">NeoTunes Dual-Deck DSP &amp; 2D Tone Pad</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  7-band SVF parametric EQ, Karaoke vocal suppressor, Spatial Haas width &amp; live FFT
+                </div>
               </div>
-              <NeoButton
-                variant="outline"
-                size="sm"
-                onClick={() => setShowEqModal(true)}
-              >
-                Open Equalizer
-              </NeoButton>
+              <div className="flex items-center gap-2">
+                <NeoButton variant="outline" size="sm" onClick={() => router.push('/audio')}>
+                  Studio Lab
+                </NeoButton>
+                <NeoButton variant="primary" size="sm" onClick={() => setShowEqModal(true)}>
+                  Open EQ &amp; Tone Pad
+                </NeoButton>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
@@ -227,15 +634,20 @@ export default function SettingsPage() {
                 return (
                   <button
                     key={preset}
+                    type="button"
                     onClick={() => setSoundstagePreset(preset)}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#171A21] border-[#00E5FF] text-white shadow-sm'
-                        : 'bg-white/[0.02] border-white/5 text-[#9AA1AD] hover:text-white'
-                    }`}
+                    className="p-3 rounded-xl border text-left transition-all cursor-pointer"
+                    style={{
+                      borderColor: isSelected ? 'var(--keyColor)' : 'var(--border-subtle)',
+                      backgroundColor: isSelected
+                        ? 'color-mix(in srgb, var(--keyColor) 14%, transparent)'
+                        : 'var(--surface-glass)',
+                    }}
                   >
                     <div className="text-xs font-bold">{soundstageLabels[preset]}</div>
-                    <div className="text-[10px] text-[#9AA1AD] mt-0.5">{isSelected ? 'Active' : 'Preset'}</div>
+                    <div className="text-[10px] mt-0.5" style={{ color: 'var(--textSecondary)' }}>
+                      {isSelected ? 'Active' : 'Preset'}
+                    </div>
                   </button>
                 );
               })}
@@ -243,31 +655,271 @@ export default function SettingsPage() {
           </NeoCard>
         </div>
 
-        {/* ── 3. DOWNLOADS & STORAGE ── */}
+        {/* ── 4. SYLLASYNC LYRICS & TRANSLATION WATERFALL ── */}
         <div className="space-y-3">
-          <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#9AA1AD] flex items-center gap-2">
-            <Download className="h-4 w-4 text-[#DFFF00]" /> Offline &amp; Storage
+          <h2 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: 'var(--textSecondary)' }}>
+            <FileText className="h-4 w-4" style={{ color: 'var(--keyColor)' }} /> Lyrics, Syllable Sync &amp; Translation
           </h2>
 
-          <NeoCard className="p-4 sm:p-5 space-y-4 divide-y divide-white/[0.06]">
+          <NeoCard className="p-4 sm:p-5 space-y-5 divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold">Depth-Blur Inactive Lines</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Apple Music Liquid Glass blur on unfocused lines</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={lyricsBlurUnfocused}
+                  onChange={(e) => setLyricsBlurUnfocused(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold">Prioritize Word-Level Karaoke Sync</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Prefer TTML/LRC.red syllable timings over line-sync</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={lyricsPrioritizeSyllableSync}
+                  onChange={(e) => setLyricsPrioritizeSyllableSync(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </label>
+            </div>
+
+            <div className="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="text-xs sm:text-sm font-bold">Default Lyric Translation Language</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  Inline bilingual translation beneath active synced lyrics
+                </div>
+              </div>
+              <select
+                value={lyricsTranslationLang}
+                onChange={(e) => setLyricsTranslationLang(e.target.value)}
+                className="px-3 py-2 rounded-xl border text-xs font-semibold outline-none cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--surface-elevated)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--textPrimary)',
+                }}
+              >
+                {TRANSLATION_LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Provider Waterfall Priority */}
+            <div className="pt-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-xs sm:text-sm font-bold">Lyrics Waterfall Priority</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                    Reorder or disable providers tried when fetching lyrics
+                  </div>
+                </div>
+              </div>
+              <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                {lyricsProviderOrder.map((id, idx) => {
+                  const meta = LYRIC_PROVIDER_LABELS[id] || { label: id, desc: 'Lyric provider' };
+                  const enabled = !lyricsDisabledProviders.includes(id);
+                  return (
+                    <div
+                      key={id}
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border"
+                      style={{ backgroundColor: 'var(--surface-glass)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      <label className="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
+                        <input
+                          type="checkbox"
+                          checked={enabled}
+                          onChange={() => toggleLyricsProvider(id)}
+                          className="w-4 h-4 rounded cursor-pointer"
+                          style={{ accentColor: 'var(--keyColor)' }}
+                        />
+                        <div className="min-w-0">
+                          <div className={`text-xs font-bold truncate ${enabled ? '' : 'opacity-45 line-through'}`}>
+                            {idx + 1}. {meta.label}
+                          </div>
+                          <div className="text-[10px] truncate" style={{ color: 'var(--textSecondary)' }}>
+                            {meta.desc}
+                          </div>
+                        </div>
+                      </label>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => moveProvider(idx, -1)}
+                          disabled={idx === 0}
+                          className="p-1 rounded-lg hover:bg-white/10 disabled:opacity-25 cursor-pointer"
+                          title="Move up"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveProvider(idx, 1)}
+                          disabled={idx === lyricsProviderOrder.length - 1}
+                          className="p-1 rounded-lg hover:bg-white/10 disabled:opacity-25 cursor-pointer"
+                          title="Move down"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </NeoCard>
+        </div>
+
+        {/* ── 5. SCROBBLING & INTEGRATIONS ── */}
+        <div className="space-y-3">
+          <h2 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: 'var(--textSecondary)' }}>
+            <Radio className="h-4 w-4" style={{ color: 'var(--keyColor)' }} /> Scrobbling &amp; Presence
+          </h2>
+
+          <NeoCard className="p-4 sm:p-5 space-y-4 divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-xs sm:text-sm font-bold">Enable Automatic Scrobbling</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  Submit played tracks (&ge; 30s) to Last.fm / ListenBrainz alongside local Replay stats
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={scrobbleEnabled}
+                onChange={(e) => setScrobbleConfig({ scrobbleEnabled: e.target.checked })}
+                className="w-5 h-5 cursor-pointer rounded"
+                style={{ accentColor: 'var(--keyColor)' }}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4">
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold" style={{ color: 'var(--textSecondary)' }}>
+                  Last.fm Username
+                </label>
+                <input
+                  type="text"
+                  value={lastFmUsername}
+                  onChange={(e) => setScrobbleConfig({ lastFmUsername: e.target.value })}
+                  placeholder="your-lastfm-handle"
+                  className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
+                  style={{
+                    backgroundColor: 'var(--surface-glass)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--textPrimary)',
+                  }}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold" style={{ color: 'var(--textSecondary)' }}>
+                  Last.fm Session Key (Optional)
+                </label>
+                <input
+                  type="password"
+                  value={lastFmSessionKey}
+                  onChange={(e) => setScrobbleConfig({ lastFmSessionKey: e.target.value })}
+                  placeholder="Session token"
+                  className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
+                  style={{
+                    backgroundColor: 'var(--surface-glass)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--textPrimary)',
+                  }}
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-2">
+                <label className="text-[11px] font-bold" style={{ color: 'var(--textSecondary)' }}>
+                  ListenBrainz User Token
+                </label>
+                <input
+                  type="password"
+                  value={listenBrainzToken}
+                  onChange={(e) => setScrobbleConfig({ listenBrainzToken: e.target.value })}
+                  placeholder="Paste your ListenBrainz token for direct client scrobbling"
+                  className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
+                  style={{
+                    backgroundColor: 'var(--surface-glass)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--textPrimary)',
+                  }}
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center justify-between gap-3 pt-4 cursor-pointer">
+              <div>
+                <div className="text-xs sm:text-sm font-bold">Rich Presence Broadcast</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  Expose Now Playing metadata over MediaSession &amp; BroadcastChannel listeners
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={discordPresenceEnabled}
+                onChange={(e) => setDiscordPresenceEnabled(e.target.checked)}
+                className="w-5 h-5 cursor-pointer rounded"
+                style={{ accentColor: 'var(--keyColor)' }}
+              />
+            </label>
+          </NeoCard>
+        </div>
+
+        {/* ── 6. DOWNLOADS & STORAGE ── */}
+        <div className="space-y-3">
+          <h2 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: 'var(--textSecondary)' }}>
+            <Download className="h-4 w-4" style={{ color: 'var(--keyColor)' }} /> Offline Vault &amp; Storage
+          </h2>
+
+          <NeoCard className="p-4 sm:p-5 space-y-4 divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
             <div className="flex items-center justify-between pt-1">
               <div>
-                <div className="text-xs sm:text-sm font-bold text-white">Download Over Wi-Fi Only</div>
-                <div className="text-[11px] text-[#9AA1AD]">Prevent cellular data usage when saving offline audio</div>
+                <div className="text-xs sm:text-sm font-bold">Download Over Wi-Fi Only</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  Prevent cellular data usage when saving offline lossless audio
+                </div>
               </div>
               <input
                 type="checkbox"
                 checked={downloadWifiOnly}
                 onChange={(e) => setDownloadWifiOnly(e.target.checked)}
-                className="w-5 h-5 accent-[#DFFF00] cursor-pointer rounded"
-                aria-label="Download Over Wi-Fi Only"
+                className="w-5 h-5 cursor-pointer rounded"
+                style={{ accentColor: 'var(--keyColor)' }}
               />
             </div>
 
             <div className="flex items-center justify-between pt-4">
               <div>
-                <div className="text-xs sm:text-sm font-bold text-white">Clear Temporary Cache</div>
-                <div className="text-[11px] text-[#9AA1AD]">Clear temporary artwork and search caches</div>
+                <div className="text-xs sm:text-sm font-bold">Offline Vault &amp; Local Audio Importer</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  Manage IndexedDB cached audio and import local FLAC / MP3 / WAV files
+                </div>
+              </div>
+              <NeoButton variant="outline" size="sm" onClick={() => router.push('/downloads')}>
+                Open Vault
+              </NeoButton>
+            </div>
+
+            <div className="flex items-center justify-between pt-4">
+              <div>
+                <div className="text-xs sm:text-sm font-bold">Clear Temporary Cache</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  Clear recent searches and ephemeral artwork lookup entries
+                </div>
               </div>
               <NeoButton variant="secondary" size="sm" onClick={handleClearCache}>
                 Clear Cache
@@ -276,31 +928,34 @@ export default function SettingsPage() {
           </NeoCard>
         </div>
 
-        {/* ── 4. PRIVACY & RESET ── */}
+        {/* ── 7. PRIVACY & RESET ── */}
         <div className="space-y-3">
-          <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#9AA1AD] flex items-center gap-2">
+          <h2 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: 'var(--textSecondary)' }}>
             <Shield className="h-4 w-4 text-emerald-400" /> Privacy &amp; Reset
           </h2>
 
-          <NeoCard className="p-4 sm:p-5 space-y-4 divide-y divide-white/[0.06]">
+          <NeoCard className="p-4 sm:p-5 space-y-4 divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
             <div className="flex items-center justify-between pt-1">
               <div>
-                <div className="text-xs sm:text-sm font-bold text-white">Private Session</div>
-                <div className="text-[11px] text-[#9AA1AD]">Pause listening history and recommendation tracking</div>
+                <div className="text-xs sm:text-sm font-bold">Private Session</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  Pause listening history, Replay logging, and scrobbling
+                </div>
               </div>
               <input
                 type="checkbox"
                 checked={privateSession}
                 onChange={(e) => setPrivateSession(e.target.checked)}
                 className="w-5 h-5 accent-emerald-400 cursor-pointer rounded"
-                aria-label="Private Session"
               />
             </div>
 
             <div className="flex items-center justify-between pt-4">
               <div>
-                <div className="text-xs sm:text-sm font-bold text-white">Reset All Settings</div>
-                <div className="text-[11px] text-[#9AA1AD]">Restore default playback and audio configurations</div>
+                <div className="text-xs sm:text-sm font-bold">Reset All Settings</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  Restore NeoTunes Apple Glass, DSP, lyrics, and playback settings to defaults
+                </div>
               </div>
               <NeoButton variant="danger" size="sm" onClick={() => setShowResetConfirm(true)}>
                 <RotateCcw className="h-3.5 w-3.5" /> Reset
@@ -315,10 +970,14 @@ export default function SettingsPage() {
         {/* Reset Confirmation Dialog */}
         {showResetConfirm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md select-none">
-            <div className="w-full max-w-sm p-6 rounded-3xl bg-[#11141A] border border-white/10 shadow-2xl space-y-4 text-center">
-              <h3 className="text-base font-bold text-white">Reset All Preferences?</h3>
-              <p className="text-xs text-[#9AA1AD]">
-                This will restore all playback, audio quality, and soundstage settings to factory defaults.
+            <div
+              className="w-full max-w-sm p-6 rounded-3xl border shadow-2xl space-y-4 text-center"
+              style={{ backgroundColor: 'var(--surface-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              <Sparkles className="h-6 w-6 mx-auto" style={{ color: 'var(--keyColor)' }} />
+              <h3 className="text-base font-bold">Reset All Preferences?</h3>
+              <p className="text-xs" style={{ color: 'var(--textSecondary)' }}>
+                This will restore all theme, DSP, AutoMix, lyrics, and playback settings to defaults.
               </p>
               <div className="flex items-center justify-center gap-3 pt-2">
                 <NeoButton variant="ghost" size="sm" onClick={() => setShowResetConfirm(false)}>
@@ -331,7 +990,6 @@ export default function SettingsPage() {
             </div>
           </div>
         )}
-
       </div>
     </FeatureErrorBoundary>
   );

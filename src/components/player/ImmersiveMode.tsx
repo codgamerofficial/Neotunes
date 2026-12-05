@@ -140,7 +140,7 @@ export default function ImmersiveMode({ isOpen, onClose }: ImmersiveModeProps) {
             onClick={togglePlay}
             className="h-16 w-16 rounded-full bg-[#AFC7FF] text-black flex items-center justify-center shadow-[0_0_30px_rgba(175,199,255,0.6)] hover:scale-105 transition-transform cursor-pointer"
           >
-            {isPlaying ? <Pause className="h-7 w-7 fill-black" /> : <Play className="h-7 w-7 fill-black ml-1" />}
+            {isPlaying ? <Pause className="h-7 w-7 fill-current" /> : <Play className="h-7 w-7 fill-current ml-1" />}
           </button>
 
           <button onClick={nextTrack} className="p-3 text-white/70 hover:text-white transition-colors cursor-pointer">

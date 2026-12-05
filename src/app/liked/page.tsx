@@ -81,22 +81,22 @@ export default function LikedPage() {
 
   return (
     <FeatureErrorBoundary featureName="Liked Songs">
-      <div className="p-4 sm:p-6 md:p-10 space-y-6 text-[#F5F7FA] font-sans select-none max-w-5xl mx-auto min-h-screen pb-44 md:pb-28">
+      <div className="p-4 sm:p-6 md:p-10 space-y-6 text-[var(--systemPrimary)] font-sans select-none max-w-5xl mx-auto min-h-screen pb-44 md:pb-28">
         
         {/* Header Hero */}
-        <div className="flex flex-col sm:flex-row items-center sm:items-end gap-5 pb-6 border-b border-white/[0.06]">
-          <div className="h-32 w-32 sm:h-40 sm:w-40 rounded-2xl bg-gradient-to-br from-[#DFFF00] via-[#00E5FF] to-[#171A21] flex items-center justify-center shadow-2xl shrink-0 border border-white/10">
-            <Heart className="h-16 w-16 text-black fill-black" />
+        <div className="flex flex-col sm:flex-row items-center sm:items-end gap-5 pb-6 border-b border-[var(--labelDivider)]">
+          <div className="h-32 w-32 sm:h-40 sm:w-40 rounded-2xl bg-gradient-to-br from-[var(--keyColor)] via-[#00E5FF] to-[var(--surface-elevated)] flex items-center justify-center shadow-2xl shrink-0 border border-[var(--border-subtle)]">
+            <Heart className="h-16 w-16 text-black fill-current" />
           </div>
 
           <div className="space-y-2 text-center sm:text-left min-w-0 flex-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#DFFF00]">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--keyColor)]">
               PLAYLIST
             </span>
-            <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
+            <h1 className="text-2xl sm:text-4xl font-extrabold text-[var(--systemPrimary)] tracking-tight">
               Liked Songs
             </h1>
-            <p className="text-xs text-[#9AA1AD]">
+            <p className="text-xs text-[var(--systemSecondary)]">
               {tracks.length} {tracks.length === 1 ? 'song' : 'songs'} • {totalMinutes > 0 ? `${totalMinutes} min` : '0 min'}
             </p>
 
@@ -107,7 +107,7 @@ export default function LikedPage() {
                   size="md"
                   onClick={handlePlayAll}
                 >
-                  <Play className="h-4 w-4 fill-black text-black ml-0.5" /> Play All
+                  <Play className="h-4 w-4 fill-current ml-0.5" /> Play All
                 </NeoButton>
 
                 <NeoButton
@@ -125,32 +125,32 @@ export default function LikedPage() {
         {/* Filter & Sort Bar */}
         {tracks.length > 0 && (
           <div className="flex items-center justify-between gap-3">
-            <div className="relative flex items-center bg-[#11141A] border border-white/10 rounded-2xl px-3.5 py-2 flex-1 sm:max-w-xs">
-              <Search className="h-3.5 w-3.5 text-[#9AA1AD] mr-2 shrink-0" />
+            <div className="relative flex items-center bg-[var(--surface-glass)] border border-[var(--border-subtle)] rounded-2xl px-3.5 py-2 flex-1 sm:max-w-xs">
+              <Search className="h-3.5 w-3.5 text-[var(--systemSecondary)] mr-2 shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search liked songs..."
-                className="bg-transparent text-xs text-white placeholder-[#9AA1AD] focus:outline-none w-full"
+                className="bg-transparent text-xs text-[var(--systemPrimary)] placeholder:text-[var(--systemTertiary)] focus:outline-none w-full"
               />
               {searchQuery && (
-                <button onClick={() => setSearchQuery('')} className="text-[#9AA1AD] hover:text-white">
+                <button onClick={() => setSearchQuery('')} className="text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]">
                   <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              <ArrowUpDown className="h-3.5 w-3.5 text-[#9AA1AD]" />
+              <ArrowUpDown className="h-3.5 w-3.5 text-[var(--systemSecondary)]" />
               <select
                 value={sortMode}
                 onChange={(e) => setSortMode(e.target.value as SortMode)}
-                className="bg-[#11141A] border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none cursor-pointer"
+                className="bg-[var(--surface-glass)] border border-[var(--border-subtle)] rounded-xl px-2.5 py-1.5 text-xs text-[var(--systemPrimary)] focus:outline-none cursor-pointer"
               >
-                <option value="recently_added" className="bg-[#11141A] text-white">Recently Added</option>
-                <option value="alphabetical" className="bg-[#11141A] text-white">A–Z Title</option>
-                <option value="artist" className="bg-[#11141A] text-white">Artist Name</option>
+                <option value="recently_added" className="bg-[var(--surface-glass)] text-[var(--systemPrimary)]">Recently Added</option>
+                <option value="alphabetical" className="bg-[var(--surface-glass)] text-[var(--systemPrimary)]">A–Z Title</option>
+                <option value="artist" className="bg-[var(--surface-glass)] text-[var(--systemPrimary)]">Artist Name</option>
               </select>
             </div>
           </div>

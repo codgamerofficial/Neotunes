@@ -34,7 +34,7 @@ export default function ArtworkStage({
 
       {/* Main Square 1:1 Sharp Artwork Container */}
       <div
-        className={`relative z-10 ${sizeClassName} rounded-[28px] sm:rounded-[32px] overflow-hidden border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.85)] transition-all duration-500 ease-out bg-[#11141A] ${
+        className={`relative z-10 ${sizeClassName} rounded-[28px] sm:rounded-[32px] overflow-hidden border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.85)] transition-all duration-500 ease-out bg-[var(--surface-glass)] ${
           isPlaying ? 'scale-[1.01]' : 'scale-100'
         }`}
       >

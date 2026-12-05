@@ -95,30 +95,30 @@ export function NeoTrackRow({
   return (
     <div
       onClick={handleRowClick}
-      className={`group relative flex items-center justify-between gap-3 px-3 py-2.5 rounded-2xl hover:bg-white/[0.06] transition-all duration-150 cursor-pointer select-none border border-transparent hover:border-white/[0.08] ${
-        isCurrentTrack ? 'bg-white/[0.08] border-white/[0.12] shadow-sm' : ''
-      } ${className}`}
+      className={`group relative flex items-center justify-between gap-3 px-3 py-2.5 rounded-2xl hover:bg-[var(--tracklistHoverColor)] transition-all duration-150 cursor-pointer select-none border border-transparent hover:border-[var(--border-subtle)] ${isCurrentTrack ? 'bg-[var(--tracklistHoverColor)] border-[var(--border-subtle)] shadow-sm' : ''
+        } ${className}`}
     >
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {showIndex && typeof index === 'number' && (
-          <span className="w-5 text-center text-xs font-mono font-bold text-[#9AA1AD] group-hover:hidden shrink-0">
-            {isCurrentlyPlaying ? <Volume2 className="h-3.5 w-3.5 text-[#DFFF00] animate-pulse mx-auto" /> : index + 1}
+          <span className="w-5 text-center text-xs font-mono font-bold text-[var(--systemSecondary)] group-hover:hidden shrink-0">
+            {isCurrentlyPlaying ? <Volume2 className="h-3.5 w-3.5 text-[var(--keyColor)] animate-pulse mx-auto" /> : index + 1}
           </span>
         )}
 
         {showIndex && (
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               handleRowClick();
             }}
-            className="w-5 hidden group-hover:flex items-center justify-center text-white shrink-0 cursor-pointer"
+            className="w-5 hidden group-hover:flex items-center justify-center text-[var(--systemPrimary)] shrink-0 cursor-pointer"
             aria-label={isCurrentlyPlaying ? 'Pause' : 'Play'}
           >
             {isCurrentlyPlaying ? (
-              <Pause className="h-4 w-4 fill-current text-[#DFFF00]" />
+              <Pause className="h-4 w-4 fill-current text-[var(--keyColor)]" />
             ) : (
-              <Play className="h-4 w-4 fill-current text-white" />
+              <Play className="h-4 w-4 fill-current text-[var(--systemPrimary)]" />
             )}
           </button>
         )}
@@ -128,11 +128,11 @@ export function NeoTrackRow({
             <Artwork
               track={track}
               size="small"
-              className="h-11 w-11 rounded-xl object-cover border border-white/10 shadow-sm"
+              className="h-11 w-11 rounded-xl object-cover border border-[var(--border-subtle)] shadow-sm"
             />
             {isCurrentlyPlaying && (
               <div className="absolute inset-0 bg-black/40 rounded-xl flex items-center justify-center">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#DFFF00] shadow-[0_0_8px_#DFFF00] animate-pulse" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[var(--keyColor)] shadow-md animate-pulse" />
               </div>
             )}
           </div>
@@ -140,35 +140,35 @@ export function NeoTrackRow({
 
         <div className="min-w-0 flex-1">
           <h4
-            className={`text-sm font-bold truncate transition-colors ${
-              isCurrentTrack ? 'text-[#DFFF00]' : 'text-[#F5F7FA] group-hover:text-white'
-            }`}
+            className={`text-sm font-bold truncate transition-colors ${isCurrentTrack ? 'text-[var(--keyColor)]' : 'text-[var(--systemPrimary)]'
+              }`}
           >
             {track.title}
           </h4>
-          <p className="text-xs text-[#9AA1AD] truncate mt-0.5 font-medium">
+          <p className="text-xs text-[var(--systemSecondary)] truncate mt-0.5 font-medium">
             {artistName}
           </p>
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
         {showLike && (
           <button
+            type="button"
             onClick={handleLike}
-            className={`p-2 rounded-full hover:bg-white/10 transition-colors touch-target flex items-center justify-center cursor-pointer ${
-              isLiked ? 'text-[#DFFF00]' : 'text-[#9AA1AD] hover:text-white'
-            }`}
+            className={`p-2 rounded-full hover:bg-[var(--systemQuinary)] transition-colors touch-target flex items-center justify-center cursor-pointer ${isLiked ? 'text-[var(--keyColor)]' : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+              }`}
             title="Like track"
           >
-            <Heart className={`h-4 w-4 ${isLiked ? 'fill-[#DFFF00]' : ''}`} />
+            <Heart className={`h-4 w-4 ${isLiked ? 'fill-current' : ''}`} />
           </button>
         )}
 
         {showAddQueue && (
           <button
+            type="button"
             onClick={handleAddQueue}
-            className="p-2 rounded-full hover:bg-white/10 text-[#9AA1AD] hover:text-[#DFFF00] transition-colors hidden sm:flex touch-target items-center justify-center cursor-pointer"
+            className="p-2 rounded-full hover:bg-[var(--systemQuinary)] text-[var(--systemSecondary)] hover:text-[var(--keyColor)] transition-colors hidden sm:flex touch-target items-center justify-center cursor-pointer"
             title="Add to queue"
           >
             <Plus className="h-4 w-4" />
@@ -176,15 +176,16 @@ export function NeoTrackRow({
         )}
 
         {showDuration && (
-          <span className="text-xs text-[#9AA1AD] font-mono min-w-[36px] text-right">
+          <span className="text-xs text-[var(--systemSecondary)] font-mono min-w-[36px] text-right">
             {formatDuration(track.duration)}
           </span>
         )}
 
         {showMore && (
           <button
+            type="button"
             onClick={handleMore}
-            className="p-2 rounded-full hover:bg-white/10 text-[#9AA1AD] hover:text-white transition-colors touch-target flex items-center justify-center cursor-pointer"
+            className="p-2 rounded-full hover:bg-[var(--systemQuinary)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] transition-colors touch-target flex items-center justify-center cursor-pointer"
             title="More options"
           >
             <MoreHorizontal className="h-4 w-4" />

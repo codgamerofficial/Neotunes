@@ -11,11 +11,17 @@ import {
   Download,
   History,
   Sparkles,
+  BarChart3,
+  Sliders,
+  Plug,
+  Radio,
+  Disc3,
+  ListMusic,
+  Settings,
 } from 'lucide-react';
 import SidebarHeader from './sidebar/SidebarHeader';
 import SidebarNavItem from './sidebar/SidebarNavItem';
 import SidebarProfile from './sidebar/SidebarProfile';
-import { usePlaybackStore } from '@/store/playback-store';
 
 export interface NeoSidebarProps {
   isOpen: boolean;
@@ -34,64 +40,50 @@ export function NeoSidebar({
 }: NeoSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { currentTrack, isPlaying } = usePlaybackStore();
 
   const isRouteActive = (href: string) => {
     if (href === '/') return pathname === '/';
     return pathname === href || pathname.startsWith(href + '/');
   };
 
-  const primaryNavItems = [
+  const primaryNav = [
     { label: 'Home', href: '/', icon: Home },
+    { label: 'New & Explore', href: '/browse', icon: Compass },
     { label: 'Search', href: '/search', icon: Search },
-    { label: 'Browse', href: '/browse', icon: Compass },
-    { label: 'Library', href: '/library', icon: Library },
   ];
 
-  const yourSoundItems = [
+  const libraryNav = [
+    { label: 'Library', href: '/library', icon: Library },
+    { label: 'Replay Stats', href: '/replay', icon: BarChart3, badge: 'NEW' },
+    { label: 'Playlists', href: '/playlists', icon: ListMusic },
     { label: 'Liked Songs', href: '/liked', icon: Heart },
-    { label: 'Downloads', href: '/downloads', icon: Download },
+    { label: 'Offline & Local', href: '/downloads', icon: Download },
     { label: 'History', href: '/history', icon: History },
+  ];
+
+  const neoEngineNav = [
+    { label: 'Audio Lab & EQ', href: '/audio', icon: Sliders },
+    { label: 'Addons / Sources', href: '/addons', icon: Plug },
+    { label: 'Listen Together', href: '/jam', icon: Radio, badge: 'LIVE' },
+    { label: 'Spotify Import', href: '/spotify', icon: Disc3 },
+    { label: 'Settings', href: '/settings', icon: Settings },
   ];
 
   return (
     <aside
-      className={`hidden md:flex flex-col h-full bg-[#090A0F] border-r border-white/[0.06] select-none shrink-0 relative z-30 transition-[width] duration-[240ms] ease-out ${
-        isOpen ? 'w-[260px]' : 'w-[76px]'
-      }`}
+      className={`hidden md:flex flex-col h-full glass-material border-r border-[var(--labelDivider)] select-none shrink-0 relative z-30 transition-[width] duration-200 ease-out overflow-hidden ${isOpen ? 'w-[248px]' : 'w-[72px]'
+        }`}
       aria-label="Sidebar Navigation"
     >
-      {/* Subtle ambient music energy along the right edge when playing */}
-      {currentTrack && (
-        <div
-          aria-hidden="true"
-          className={`absolute right-0 top-0 bottom-0 w-[1px] pointer-events-none transition-opacity duration-700 z-10 ${
-            isPlaying ? 'opacity-100' : 'opacity-30'
-          }`}
-          style={{
-            background:
-              'linear-gradient(180deg, transparent 0%, rgba(223, 255, 0, 0.4) 25%, rgba(0, 229, 255, 0.3) 75%, transparent 100%)',
-            boxShadow: isPlaying ? '0 0 12px rgba(223, 255, 0, 0.2)' : 'none',
-          }}
-        />
-      )}
-
-      {/* 1. Header: Branding & Toggle */}
       <SidebarHeader
         isOpen={isOpen}
         onToggle={onToggle}
         onLogoClick={() => router.push('/')}
       />
 
-      {/* 2. Middle Navigation (Independent Scroll) */}
-      <div
-        className={`flex-1 py-3 px-3 flex flex-col gap-4 ${
-          isOpen ? 'overflow-y-auto scrollbar-none' : 'overflow-visible'
-        }`}
-      >
-        {/* Primary Navigation Section */}
-        <nav className="flex flex-col gap-1" aria-label="Primary Navigation">
-          {primaryNavItems.map((item) => (
+      <div className="flex-1 min-h-0 py-2 px-2.5 flex flex-col gap-2 overflow-y-auto overflow-x-hidden scrollbar-none">
+        <nav className="flex flex-col gap-0.5 shrink-0" aria-label="Discover">
+          {primaryNav.map((item) => (
             <SidebarNavItem
               key={item.href}
               href={item.href}
@@ -103,21 +95,38 @@ export function NeoSidebar({
           ))}
         </nav>
 
-        {/* Section Divider & "YOUR SOUND" Header */}
-        <div className="pt-2">
+        <div className="shrink-0">
           {isOpen ? (
-            <div className="px-3 pb-2">
-              <span className="text-[10px] font-bold text-white/40 uppercase tracking-[0.18em]">
-                Your Sound
-              </span>
+            <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--systemTertiary)]">
+              Library
             </div>
           ) : (
-            <div className="mx-auto w-6 h-[1px] bg-white/[0.08] mb-2" />
+            <div className="mx-auto w-6 h-[1px] bg-[var(--labelDivider)] my-1" />
           )}
+          <nav className="flex flex-col gap-0.5" aria-label="Library">
+            {libraryNav.map((item) => (
+              <SidebarNavItem
+                key={item.href}
+                href={item.href}
+                icon={item.icon}
+                label={item.label}
+                badge={item.badge}
+                isOpen={isOpen}
+                isActive={isRouteActive(item.href)}
+              />
+            ))}
+          </nav>
+        </div>
 
-          {/* Sound & Utility Navigation */}
-          <div className="flex flex-col gap-1" aria-label="Your Sound Navigation">
-            {/* Signature "Ask Neo AI" Button */}
+        <div className="shrink-0">
+          {isOpen ? (
+            <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--systemTertiary)]">
+              Studio &amp; Sources
+            </div>
+          ) : (
+            <div className="mx-auto w-6 h-[1px] bg-[var(--labelDivider)] my-1" />
+          )}
+          <nav className="flex flex-col gap-0.5" aria-label="Studio & Sources">
             <SidebarNavItem
               onClick={onOpenAskNeo}
               icon={Sparkles}
@@ -126,23 +135,22 @@ export function NeoSidebar({
               isSpecial={true}
               badge="AI"
             />
-
-            {yourSoundItems.map((item) => (
+            {neoEngineNav.map((item) => (
               <SidebarNavItem
                 key={item.href}
                 href={item.href}
                 icon={item.icon}
                 label={item.label}
+                badge={item.badge}
                 isOpen={isOpen}
                 isActive={isRouteActive(item.href)}
               />
             ))}
-          </div>
+          </nav>
         </div>
       </div>
 
-      {/* 3. Bottom Profile Card */}
-      <div className="px-3 pb-3 pt-1 border-t border-white/[0.06] shrink-0">
+      <div className="px-2.5 py-2 border-t border-[var(--labelDivider)] shrink-0">
         <SidebarProfile
           isOpen={isOpen}
           user={user}

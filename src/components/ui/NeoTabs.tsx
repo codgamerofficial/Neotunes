@@ -26,28 +26,33 @@ export function NeoTabs<T extends string = string>({
 }: NeoTabsProps<T>) {
   if (variant === 'underline') {
     return (
-      <div className={`flex items-center gap-6 border-b border-white/[0.08] overflow-x-auto scrollbar-none ${className}`}>
+      <div className={`flex items-center gap-6 border-b border-[var(--labelDivider)] overflow-x-auto scrollbar-none ${className}`}>
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
             <button
               key={tab.id}
+              type="button"
               onClick={() => onChange(tab.id)}
-              className={`pb-3 text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all relative shrink-0 ${
-                isActive ? 'text-[#DFFF00]' : 'text-[#9AA1AD] hover:text-white'
-              }`}
+              className={`pb-3 text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all relative shrink-0 ${isActive
+                  ? 'text-[var(--keyColor)]'
+                  : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+                }`}
             >
               {tab.icon && <span>{tab.icon}</span>}
               <span>{tab.label}</span>
               {typeof tab.count === 'number' && (
-                <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${
-                  isActive ? 'bg-[#DFFF00]/20 text-[#DFFF00]' : 'bg-white/5 text-[#9AA1AD]'
-                }`}>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] ${isActive
+                      ? 'bg-[var(--keyColor)]/20 text-[var(--keyColor)]'
+                      : 'bg-[var(--systemQuinary)] text-[var(--systemSecondary)]'
+                    }`}
+                >
                   {tab.count}
                 </span>
               )}
               {isActive && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#DFFF00] rounded-full shadow-[0_0_8px_rgba(223,255,0,0.5)]" />
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[var(--keyColor)] rounded-full" />
               )}
             </button>
           );
@@ -56,25 +61,38 @@ export function NeoTabs<T extends string = string>({
     );
   }
 
-  // Segmented control / Pills
   return (
-    <div className={`flex items-center gap-1.5 p-1 rounded-2xl bg-[#11141A] border border-white/[0.08] overflow-x-auto scrollbar-none ${className}`}>
+    <div
+      className={`flex items-center gap-1 p-1 rounded-2xl border overflow-x-auto scrollbar-none ${className}`}
+      style={{
+        backgroundColor: 'var(--surface-glass)',
+        borderColor: 'var(--border-subtle)',
+      }}
+    >
       {tabs.map((tab) => {
         const isActive = activeTab === tab.id;
         return (
           <button
             key={tab.id}
+            type="button"
             onClick={() => onChange(tab.id)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition-all duration-150 shrink-0 select-none ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition-all duration-150 shrink-0 select-none ${isActive
+                ? 'shadow-sm'
+                : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] hover:bg-[var(--systemQuinary)]'
+              }`}
+            style={
               isActive
-                ? 'bg-[#171A21] text-white shadow-md border border-white/10'
-                : 'text-[#9AA1AD] hover:text-white hover:bg-white/[0.04]'
-            }`}
+                ? { backgroundColor: 'var(--keyColorBG)', color: 'var(--keyColorText)' }
+                : undefined
+            }
           >
-            {tab.icon && <span className={isActive ? 'text-[#DFFF00]' : 'text-[#9AA1AD]'}>{tab.icon}</span>}
+            {tab.icon && <span>{tab.icon}</span>}
             <span>{tab.label}</span>
             {typeof tab.count === 'number' && (
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-white/5 text-[#9AA1AD]">
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${isActive ? 'bg-black/20 text-current' : 'bg-[var(--systemQuinary)] text-[var(--systemSecondary)]'
+                  }`}
+              >
                 {tab.count}
               </span>
             )}
