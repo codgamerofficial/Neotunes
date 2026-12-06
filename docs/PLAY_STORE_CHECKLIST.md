@@ -42,4 +42,4 @@ Upload the generated file from:
     - *Zero data shared with data brokers or ad networks*.
 - **Target Audience & Content:** General audience `13+` (Not primarily directed to children under 13).
 - **License & Copyright:** Open-source **MIT License** (`LICENSE` and `/licenses`) with **DMCA Takedown Notice** inside `/terms#dmca`.
-- **Android Manifest Security:** `cleartextTraffic = false`, `allowMixedContent = false`, only `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, and `MODIFY_AUDIO_SETTINGS` permissions declared.
+- **Android Manifest Security & Permissions:** `cleartextTraffic = false`, `allowMixedContent = false`, `allowBackup = false`, declaring only `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `MODIFY_AUDIO_SETTINGS`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, and `POST_NOTIFICATIONS`. Under **App content -> Foreground service permissions** in Play Console, select **Media playback** and point reviewers to background audio playback via `MediaPlaybackService`.

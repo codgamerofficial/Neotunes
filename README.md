@@ -1,148 +1,201 @@
-# NeoTunes - "The Future Sounds Better" 🎧
+<div align="center">
+  <img src="public/icon-192.png" alt="NeoTunes Icon" width="96" height="96" />
+  <br />
+  <img src="public/logo-horizontal.svg" alt="NeoTunes Logo" height="44" />
+  <p><strong>"The Future Sounds Better"</strong> — Ad-free, open-source Hi-Res music streaming &amp; studio audio player for Web, PWA, and Android.</p>
 
-NeoTunes is a premium, production-ready hybrid music streaming platform combining the library completeness of YouTube, the metadata depth of Spotify, and the personal locker upload utility of SoundCloud into a unified, high-performance web experience.
-
-This application is built as a single, consolidated **Next.js 15 (App Router)** and **React 19** codebase, leveraging **Supabase** for Auth, Storage, and PostgreSQL relational data, and **Upstash Redis** for caching and rate limiting.
-
----
-
-## 🏗️ Architecture
-
-NeoTunes utilizes a high-efficiency server-client hybrid architecture:
-1. **Spotify Web API**: Used *server-side only* for global music metadata (artists, albums, genres, popularity) and seed signals for recommendations. Audio is *never* streamed from Spotify.
-2. **YouTube Data API v3**: Resolves Spotify metadata queries dynamically to corresponding YouTube video streams on-demand (cached indefinitely in Redis).
-3. **Official YouTube IFrame Player API**: Embedded invisibly to coordinate and synchronize playback (play, pause, seek, volume, autoplay) in the client.
-4. **Supabase Auth & Storage**: Handles email/password, magic link, and Google OAuth sessions, with a secure private storage bucket (`cloud_songs`) to host user cloud uploads.
-5. **Supabase PostgreSQL**: Hosts profile and preference sync triggers, playlist records, play history logging, liked songs, and GIN/trigram indexes for fuzzy local database autocomplete.
-6. **Upstash Redis**: Caches hybrid search outputs and resolved YouTube video IDs to protect APIs from quota limits.
+  <p>
+    <a href="https://neotunes.vercel.app"><img src="https://img.shields.io/badge/Live_App-neotunes.vercel.app-00D2FF?style=for-the-badge&logo=vercel&logoColor=white" alt="Live App" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" alt="MIT License" /></a>
+    <a href="https://github.com/codgamerofficial/Neotunes/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/codgamerofficial/Neotunes/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI Status" /></a>
+    <img src="https://img.shields.io/badge/Android-Capacitor_8_(API_35)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android Capacitor 8" />
+    <img src="https://img.shields.io/badge/Next.js-15_%2B_React_19-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 15 & React 19" />
+  </p>
+</div>
 
 ---
 
-## 📁 Repository Directory Structure
+## ✨ Overview
 
-```
+**NeoTunes** (`com.neotunes.app`) is an open-source, zero-ad music streaming platform and audio DSP studio built by **Saswata Dey (`codgamerofficial`) — NeoTunes Studio**. It unifies global music catalog search, a multi-engine background audio core, word-synced & Romanized lyrics, AI playlist orchestration, a personal cloud/local audio vault, and a native Android Capacitor shell inside one Next.js 15 + React 19 codebase.
+
+Live deployment: **[https://neotunes.vercel.app](https://neotunes.vercel.app)**
+
+---
+
+## 🔥 Core Features
+
+- **Apple Liquid Glass & Adaptive Fluid UI**
+  - Spring-driven Framer Motion transitions, artwork-reactive glass player surfaces, responsive desktop rail & mobile bottom dock, plus dedicated **Player**, **Lyrics**, **Queue**, **EQ/DSP**, and **Devices** views.
+- **NeoCore Multi-Engine Audio & Screen-Off Background Playback (`NeoAudioGraph`)**
+  - Real-time 10-band Parametric EQ + interactive Tone Pad, 2D Spatial Soundstage crossfeed, Karaoke mid-channel vocal suppression, dynamics compressor/limiter, BPM/Camelot **DJ AutoMix** & crossfade, and live FFT spectrum analyzer (`src/services/neocore/audioGraph.ts`).
+  - **Background & Lock-Screen Persistence**:
+    - Same-origin HTTP Byte-Range audio proxy (`GET / HEAD /api/stream`, supporting `206 Partial Content` & `Accept-Ranges: bytes`) with JioSaavn 320kbps AAC fallback so mobile browsers keep playing on screen lock.
+    - OS lock-screen & notification media controls via `MediaSessionController` (`src/player/MediaSession.ts`).
+    - Native Android `AudioDevicePlugin.resolveAudioStream` (on-device InnerTube resolution) + `MediaPlaybackService` Foreground Service (`foregroundServiceType="mediaPlayback"` & `PARTIAL_WAKE_LOCK`) in `android/` so Android APK playback continues cleanly when the screen turns off.
+- **Synchronized & Romanized Lyrics (`BiniLyrics`)**
+  - Line-synced and word-level timestamps (`/api/lyrics`) with automatic **English Romanization** (transliteration of Hindi, Bengali, Punjabi, Tamil, Telugu, and other scripts) plus translation toggle (`/api/lyrics/translate`).
+- **Real Multi-Source Search, Browse & Spotify Import**
+  - Unified, normalized, deduplicated search across Songs, Artists, Albums, and Playlists with language & mood filters (`/api/search`, `/api/search/suggestions`).
+  - YouTube Music discovery shelves, artist/album pages, and Radio (`/api/ytmusic`, `/api/recommendations`).
+  - Direct **Spotify Playlist / Album / Artist importer** (`/spotify`, `/api/spotify/*`).
+- **Neo AI Music Copilot (`/ai/copilot`)**
+  - Natural-language music assistant powered by **Amazon Bedrock** (`/api/neo/*`, `/api/ai/*`) to play tracks, build mood playlists, inspect queues, and query active audio routes.
+- **Personal Vault, Offline Storage & Jam Rooms**
+  - Upload personal tracks to private Supabase Storage (`cloud_songs` via `/api/cloud`), import local `.flac` / `.mp3` / `.wav` files, manage Downloads (`/downloads`), configure lossless HTTP addons (`/addons`), and listen with friends in Jam rooms (`/jam`).
+- **Play Store Ready & Privacy-First Compliance**
+  - Zero third-party ads or ad tracking SDKs, Private Session mode, and dedicated built-in legal routes: `/privacy`, `/terms` (including DMCA policy), `/delete-account`, `/licenses`, `/help`, and `/about`.
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **Framework & UI** | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Framer Motion, Lucide Icons |
+| **State & Data** | Zustand (`playback-store`, `settings-store`, `addons-store`), TanStack React Query, IndexedDB (`idb`) |
+| **Audio & DSP** | Web Audio API (`NeoAudioGraph`), HTML5 Range Audio, `MediaSession` API, `youtubei.js` |
+| **Backend & Cache** | Next.js Route Handlers (Node Runtime), Supabase (Auth, PostgreSQL, Storage), Upstash Redis |
+| **AI Intelligence** | Amazon Bedrock (`@aws-sdk/client-bedrock-runtime`) |
+| **Mobile / Android** | Capacitor 8 (`@capacitor/android`, `@capacitor/core`), Java 17, Gradle 8.14, Android API 24–35 |
+| **Testing & CI** | Vitest, ESLint, GitHub Actions (`.github/workflows/ci.yml`) |
+
+---
+
+## 📁 Repository Structure
+
+```text
 ├── .github/
-│   └── workflows/
-│       └── ci.yml               # GitHub Actions CI Build & Test pipeline
-├── supabase/
-│   └── setup.sql                # PostgreSQL Tables, Triggers, GIN Trigram Indexes, and RLS Policies
+│   ├── ISSUE_TEMPLATE/             # Bug report & feature request templates
+│   ├── pull_request_template.md    # Standard PR checklist
+│   └── workflows/ci.yml            # GitHub Actions CI (tsc, vitest, next build)
+├── android/                        # Capacitor 8 Android native project (com.neotunes.app)
+│   └── app/src/main/
+│       ├── AndroidManifest.xml     # Foreground media playback, wake lock & notification permissions
+│       └── java/com/neotunes/app/
+│           ├── AudioDevicePlugin.java     # Bluetooth/USB/Wired routing, AudioFocus & native stream resolver
+│           ├── MainActivity.java          # BridgeActivity setup, POST_NOTIFICATIONS & screen-lock timer guard
+│           └── MediaPlaybackService.java  # Foreground service + PARTIAL_WAKE_LOCK notification
+├── docs/                           # Architecture, Audio Engine, Search, Lyrics, SDK & Play Store docs
+├── public/                         # Brand logos, icons, PWA manifest & Digital Asset Links
 ├── scripts/
-│   └── db-init.js               # Database schema initialization runner
+│   └── db-init.js                  # PostgreSQL schema initializer
+├── supabase/
+│   └── setup.sql                   # Tables, triggers, pg_trgm indexes & RLS policies
 ├── src/
-│   ├── app/                     # Next.js App Router Page directories
-│   │   ├── api/                 # Next.js API Route Handlers (Search, Playlists, Liked, History, Cloud)
-│   │   ├── auth/                # Sign In / Sign Up and OAuth views
-│   │   ├── home/                # User dashboard and recommendation listings
-│   │   ├── library/             # Tabbed Locker (Playlists, Liked, History, Cloud Uploads)
-│   │   ├── player/              # Fullscreen glassmorphic OLED Player & spectrum visualizer
-│   │   └── page.tsx             # Marketing landing page
-│   ├── components/              # UI widgets (MiniPlayer, AppLayout sidebar, YouTubePlayer iframe)
-│   ├── hooks/                   # Custom react hooks
-│   ├── lib/                     # Client/Server DB singletons and Supabase context splits
-│   ├── providers/               # Theme and TanStack React Query wrappers
-│   ├── store/                   # Zustand global playback coordination state
-│   └── types/                   # TypeScript interfaces
-├── vitest.config.ts             # Vitest test configurations
-└── docker-compose.yml           # Local dev Postgres and Redis container definitions
+│   ├── app/                        # App Router pages & /api/* Route Handlers
+│   ├── components/                 # Adaptive Layout, MiniPlayer, Fullscreen Player, YouTubePlayer, Search UI
+│   ├── lib/                        # Search normalization, Supabase clients, PostgreSQL helpers
+│   ├── player/                     # AudioEngine & OS MediaSessionController
+│   ├── providers/                  # Theme & React Query providers
+│   ├── services/                   # NeoCore DSP/AutoMix, InnerTube, Lyrics, Metadata, Device routing
+│   ├── store/                      # Zustand global stores
+│   └── types/                      # Canonical TypeScript interfaces
+├── capacitor.config.json           # Capacitor mobile bridge & allowNavigation config
+├── docker-compose.yml              # Local PostgreSQL & Redis containers
+└── vitest.config.ts                # Vitest unit/integration test configuration
 ```
 
 ---
 
-## 🚀 Setup & Local Execution Guide
+## 🚀 Local Setup & Development
 
-### 1. Initialize Infrastructure
-To spin up a local PostgreSQL and Redis server, run:
-```bash
-docker-compose up -d
-```
+### 1. Prerequisites
+- **Node.js 20+** (Node 22/24 recommended)
+- **PostgreSQL & Redis** (optional for Guest Mode; or start local containers via `docker-compose up -d`)
+- **Java 17+ / Android SDK (API 35)** *(only needed for building Android APK/AAB)*
 
 ### 2. Configure Environment Variables
-Create a `.env.local` file at the root of the project with the following keys filled:
-```env
-DATABASE_URL=your_postgresql_connection_string
-REDIS_URL=your_redis_connection_string
-
-SUPABASE_URL=your_supabase_project_url
-SUPABASE_ANON_KEY=your_supabase_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role
-
-YOUTUBE_API_KEY=your_youtube_data_api_key
-SPOTIFY_CLIENT_ID=your_spotify_client_id
-SPOTIFY_CLIENT_SECRET=your_spotify_client_secret
-
-UPSTASH_REDIS_REST_URL=your_upstash_redis_url
-UPSTASH_REDIS_REST_TOKEN=your_upstash_redis_token
-
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+Copy `.env.example` to `.env.local` and fill in your credentials:
+```bash
+cp .env.example .env.local
 ```
 
-### 3. Initialize Database Migrations
-Deploy tables, custom triggers (for auth-profile syncing), indexes, and Row Level Security rules by running:
+### 3. Install Dependencies & Initialize DB
 ```bash
+npm install
+# Optional if database is configured:
 npm run db:init
-# (Or manually: node scripts/db-init.js)
 ```
 
-### 4. Start Development Server
-Install packages and boot Next.js:
+### 4. Run Development Server
 ```bash
-npm install --legacy-peer-deps
 npm run dev
 ```
+Open **[http://localhost:3002](http://localhost:3002)** in your browser.
 
----
-
-## 🧪 Testing
-
-We use **Vitest** for server-side search ranking logic checks:
+### 5. Quality Verification (Tests, Lint, Typecheck & Build)
 ```bash
-# Run unit tests once
-npx vitest run
+# TypeScript verification
+npx tsc --noEmit --incremental false
 
-# Run in watch mode
-npx vitest
+# ESLint check
+npm run lint
+
+# Run Vitest test suite (on Windows, prefer single-worker mode for deterministic runs)
+npx vitest run --no-file-parallelism
+
+# Production Next.js build
+npm run build
 ```
 
 ---
 
-## 🌐 API Routes Documentation
+## 📱 Building the Android App (APK / Play Store AAB)
 
-### Unified Search Engine
-* `GET /api/search?q={query}` - Returns merged, deduplicated search results from local tables and Spotify, ranked using pg_trgm and cached in Upstash Redis.
-* `GET /api/spotify/search?q={query}` - Proxy searching Spotify Web API.
-* `GET /api/youtube/search?title={title}&artist={artist}` - Resolves a track metadata to a streamable YouTube Video ID (cached indefinitely).
+NeoTunes wraps the web studio inside a native Capacitor 8 Android container (`com.neotunes.app`, `minSdkVersion 24`, `targetSdkVersion 35`) with native Bluetooth/USB audio routing, OS audio focus, and a screen-off `MediaPlaybackService` foreground service.
 
-### Personalization & Social
-* `GET /api/recommendations?type=discover-weekly` - Fetches personalized tracks seeded by user liked songs or listening history.
-* `GET /api/user/stats` - Compiles profile stats (total plays, likes, favorite genre, and top 5 tracks).
-* `GET /api/history` - Fetches listening history.
-* `POST /api/history` - Logs a play event.
+```bash
+# Sync Capacitor config & web assets
+npx cap copy android
 
-### Library CRUD
-* `GET /api/liked` - Lists all liked songs.
-* `POST /api/liked` - Likes a track (dynamically cascading insertions to artists, albums, and tracks tables).
-* `DELETE /api/liked` - Unlikes a track.
-* `GET /api/playlists` - Lists playlists.
-* `POST /api/playlists` - Creates a new playlist.
-* `GET /api/playlists/[id]` - Fetches a specific playlist's details and tracks.
-* `PATCH /api/playlists/[id]` - Multi-action (add track, remove track, reorder positions, or update details).
-* `DELETE /api/playlists/[id]` - Deletes playlist.
+# Build Debug APK (for direct device installation)
+cd android
+./gradlew.bat assembleDebug --no-daemon      # Windows PowerShell
+# Output: android/app/build/outputs/apk/debug/app-debug.apk
 
-### Cloud MP3 Locker
-* `GET /api/cloud` - Lists user uploaded tracks.
-* `POST /api/cloud` - Logs a new storage upload reference in tracks/sources.
-* `GET /api/cloud/resolve?filePath={path}` - Generates a secure temporary signed URL from Supabase Storage to stream user uploads privately.
+# Build Release AAB (for Google Play Console)
+./gradlew.bat bundleRelease --no-daemon
+# Output: android/app/build/outputs/bundle/release/app-release.aab
+
+# Verify Android Lint & Java deprecation checks
+./gradlew.bat :app:compileDebugJavaWithJavac :app:lintDebug --no-daemon
+```
+
+> See [docs/PLAY_STORE_CHECKLIST.md](docs/PLAY_STORE_CHECKLIST.md) and [docs/android-background-playback.md](docs/android-background-playback.md) for signing, Digital Asset Links (`public/.well-known/assetlinks.json`), and Play Console submission instructions.
 
 ---
 
-## 📜 Brand, Legal & Open-Source License
+## 🌐 API Routes Overview
 
-- **Brand:** NeoTunes Studio (`com.neotunes.app`)
-- **License:** Open-source under the [MIT License](LICENSE) — Copyright © 2026 Saswata Dey (`codgamerofficial`).
-- **Privacy Policy:** `/privacy`
-- **Terms of Service & DMCA Policy:** `/terms`
-- **Account & Data Deletion:** `/delete-account`
-- **Open-Source Licenses:** `/licenses`
-- **Google Play Readiness Checklist:** [docs/PLAY_STORE_CHECKLIST.md](docs/PLAY_STORE_CHECKLIST.md)
+| Category | Endpoints |
+| :--- | :--- |
+| **Streaming & Audio** | `GET / HEAD /api/stream?videoId=&title=&artist=`, `GET /api/addons/builtin-lossless/[[...slug]]` |
+| **Search & Discovery** | `GET /api/search?q=`, `GET /api/search/suggestions?q=`, `GET /api/ytmusic`, `GET /api/youtube/search`, `GET /api/recommendations` |
+| **Lyrics** | `GET /api/lyrics`, `POST /api/lyrics/translate` |
+| **Spotify Import** | `GET /api/spotify/search`, `GET /api/spotify/albums/[id]`, `GET /api/spotify/artists/[id]`, `POST /api/spotify/import` |
+| **Library & User Data** | `GET/POST /api/playlists`, `GET/PATCH/DELETE /api/playlists/[id]`, `GET/POST/DELETE /api/liked`, `GET/POST /api/history`, `GET /api/user/stats`, `POST /api/account/delete` |
+| **Cloud Locker & Social** | `GET/POST /api/cloud`, `GET /api/cloud/resolve?filePath=`, `GET/POST /api/jam`, `GET/POST /api/addon` |
+| **Neo AI Copilot** | `POST /api/neo/chat`, `POST /api/neo/stream`, `POST /api/neo/execute-action`, `GET /api/neo/health`, `POST /api/ai/copilot`, `POST /api/ai/neo-assistant`, `GET /api/ai/recommend` |
+
+---
+
+## 📚 Additional Documentation
+
+- [Architecture Overview](docs/architecture.md)
+- [Audio Engine & DSP](docs/audio-engine.md)
+- [Android Background Playback](docs/android-background-playback.md)
+- [Search Engine Ranking](docs/search.md)
+- [Synced & Romanized Lyrics](docs/lyrics.md)
+- [Google Play Store Checklist](docs/PLAY_STORE_CHECKLIST.md)
+- [Development Guide](docs/development.md)
+
+---
+
+## 🤝 Contributing, Security & Legal
+
+- **Brand & Package:** NeoTunes Studio (`com.neotunes.app`)
+- **Maintainer:** Saswata Dey ([`@codgamerofficial`](https://github.com/codgamerofficial)) — `support@neotunes.app`
+- **License:** [MIT License](LICENSE) — Copyright © 2026 Saswata Dey (`codgamerofficial`)
+- **Community Guidelines:** [Contributing Guide](CONTRIBUTING.md) • [Code of Conduct](CODE_OF_CONDUCT.md) • [Security Policy](SECURITY.md) • [Changelog](CHANGELOG.md) • [Roadmap](ROADMAP.md)
+- **Built-In Compliance Pages:** `/privacy` • `/terms` • `/delete-account` • `/licenses` • `/about`
