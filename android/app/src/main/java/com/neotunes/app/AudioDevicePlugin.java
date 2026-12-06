@@ -9,9 +9,12 @@ import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSArray;
@@ -22,6 +25,9 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -29,6 +35,8 @@ import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -51,14 +59,24 @@ public class AudioDevicePlugin extends Plugin {
         final int bitrate;
         final long contentLength;
         final String client;
+        final String userAgent;
         final long expiresAt;
 
-        CachedStream(String url, String mimeType, int bitrate, long contentLength, String client, long expiresAt) {
+        CachedStream(
+            String url,
+            String mimeType,
+            int bitrate,
+            long contentLength,
+            String client,
+            String userAgent,
+            long expiresAt
+        ) {
             this.url = url;
             this.mimeType = mimeType;
             this.bitrate = bitrate;
             this.contentLength = contentLength;
             this.client = client;
+            this.userAgent = userAgent;
             this.expiresAt = expiresAt;
         }
     }
@@ -257,12 +275,8 @@ public class AudioDevicePlugin extends Plugin {
         }
 
         STREAM_EXECUTOR.execute(() -> {
-            CachedStream resolved = fetchBestAudioStreamNative(videoId);
+            CachedStream resolved = resolveCachedNativeStream(videoId, false);
             if (resolved != null && !resolved.url.isEmpty()) {
-                if (STREAM_CACHE.size() > 150) {
-                    STREAM_CACHE.clear();
-                }
-                STREAM_CACHE.put(videoId, resolved);
                 call.resolve(toStreamResult(resolved));
             } else {
                 JSObject empty = new JSObject();
@@ -282,7 +296,136 @@ public class AudioDevicePlugin extends Plugin {
         return obj;
     }
 
-    private CachedStream fetchBestAudioStreamNative(String videoId) {
+    public static WebResourceResponse interceptNativeAudio(WebResourceRequest request) {
+        Uri uri = request.getUrl();
+        String method = request.getMethod() != null ? request.getMethod().toUpperCase() : "GET";
+
+        Map<String, String> cors = new HashMap<>();
+        cors.put("Access-Control-Allow-Origin", "*");
+        cors.put("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+        cors.put("Access-Control-Allow-Headers", "Range, Content-Type");
+        cors.put("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges, Content-Type");
+
+        if ("OPTIONS".equals(method)) {
+            return new WebResourceResponse("text/plain", "UTF-8", 204, "No Content", cors, new ByteArrayInputStream(new byte[0]));
+        }
+
+        String videoId = uri != null ? uri.getQueryParameter("videoId") : null;
+        if (videoId == null || !videoId.matches("^[a-zA-Z0-9_-]{11}$")) {
+            return new WebResourceResponse("application/json", "UTF-8", 400, "Bad Request", cors, new ByteArrayInputStream(new byte[0]));
+        }
+
+        CachedStream resolved = resolveCachedNativeStream(videoId, false);
+        if (resolved == null || resolved.url.isEmpty()) {
+            return new WebResourceResponse("application/json", "UTF-8", 404, "Not Found", cors, new ByteArrayInputStream(new byte[0]));
+        }
+
+        String incomingRange = null;
+        if (request.getRequestHeaders() != null) {
+            incomingRange = request.getRequestHeaders().get("Range");
+            if (incomingRange == null) {
+                incomingRange = request.getRequestHeaders().get("range");
+            }
+        }
+
+        HttpURLConnection conn = openUpstreamStream(resolved, method, incomingRange);
+        try {
+            if (conn != null) {
+                int code = conn.getResponseCode();
+                if (code == 403 || code == 410) {
+                    conn.disconnect();
+                    resolved = resolveCachedNativeStream(videoId, true);
+                    if (resolved == null || resolved.url.isEmpty()) {
+                        return new WebResourceResponse("application/json", "UTF-8", 404, "Not Found", cors, new ByteArrayInputStream(new byte[0]));
+                    }
+                    conn = openUpstreamStream(resolved, method, incomingRange);
+                    code = conn != null ? conn.getResponseCode() : 502;
+                }
+
+                if (conn != null && (code == 200 || code == 206)) {
+                    Map<String, String> headers = new HashMap<>(cors);
+                    String cType = conn.getContentType();
+                    String mime = (cType != null && !cType.isEmpty()) ? cType.split(";")[0].trim() : resolved.mimeType;
+                    headers.put("Content-Type", mime);
+                    headers.put("Accept-Ranges", "bytes");
+
+                    String cRange = conn.getHeaderField("Content-Range");
+                    if (cRange != null && !cRange.isEmpty()) {
+                        headers.put("Content-Range", cRange);
+                    }
+                    String cLen = conn.getHeaderField("Content-Length");
+                    if (cLen != null && !cLen.isEmpty()) {
+                        headers.put("Content-Length", cLen);
+                    } else if (resolved.contentLength > 0 && code == 200) {
+                        headers.put("Content-Length", String.valueOf(resolved.contentLength));
+                    }
+
+                    final HttpURLConnection activeConn = conn;
+                    InputStream stream = "HEAD".equals(method)
+                        ? new ByteArrayInputStream(new byte[0])
+                        : new FilterInputStream(conn.getInputStream()) {
+                            @Override
+                            public void close() throws IOException {
+                                try {
+                                    super.close();
+                                } finally {
+                                    activeConn.disconnect();
+                                }
+                            }
+                        };
+                    if ("HEAD".equals(method)) {
+                        conn.disconnect();
+                    }
+                    String reason = code == 206 ? "Partial Content" : "OK";
+                    return new WebResourceResponse(mime, null, code, reason, headers, stream);
+                }
+            }
+        } catch (Exception ignored) {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+
+        return new WebResourceResponse("application/json", "UTF-8", 502, "Bad Gateway", cors, new ByteArrayInputStream(new byte[0]));
+    }
+
+    private static HttpURLConnection openUpstreamStream(CachedStream resolved, String method, String rangeHeader) {
+        try {
+            URL url = URI.create(resolved.url).toURL();
+            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("HEAD".equals(method) ? "HEAD" : "GET");
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(15000);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("User-Agent", resolved.userAgent);
+            conn.setRequestProperty("Accept", "*/*");
+            if (rangeHeader != null && !rangeHeader.isEmpty()) {
+                conn.setRequestProperty("Range", rangeHeader);
+            }
+            return conn;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static CachedStream resolveCachedNativeStream(String videoId, boolean forceRefresh) {
+        long now = System.currentTimeMillis();
+        CachedStream cached = !forceRefresh ? STREAM_CACHE.get(videoId) : null;
+        if (cached != null && cached.expiresAt > now) {
+            return cached;
+        }
+        CachedStream resolved = fetchBestAudioStreamNative(videoId);
+        if (resolved != null && !resolved.url.isEmpty()) {
+            if (STREAM_CACHE.size() > 150) {
+                STREAM_CACHE.clear();
+            }
+            STREAM_CACHE.put(videoId, resolved);
+            return resolved;
+        }
+        return null;
+    }
+
+    private static CachedStream fetchBestAudioStreamNative(String videoId) {
         // Attempt 1: YouTube iOS client (direct audio/mp4 AAC on phone residential IP)
         CachedStream hit = queryInnertubeClient(videoId, "IOS", "20.11.6", "5", IOS_UA, null);
         if (hit != null) return hit;
@@ -292,7 +435,7 @@ public class AudioDevicePlugin extends Plugin {
         return queryInnertubeClient(videoId, "ANDROID_VR", "1.65.10", "28", ANDROID_VR_UA, visitor);
     }
 
-    private String getOrFetchVisitorData() {
+    private static String getOrFetchVisitorData() {
         if (cachedVisitorData != null && !cachedVisitorData.isEmpty()) {
             return cachedVisitorData;
         }
@@ -328,7 +471,7 @@ public class AudioDevicePlugin extends Plugin {
         return null;
     }
 
-    private CachedStream queryInnertubeClient(
+    private static CachedStream queryInnertubeClient(
         String videoId,
         String clientName,
         String clientVersion,
@@ -423,6 +566,7 @@ public class AudioDevicePlugin extends Plugin {
                 bestBitrate,
                 bestLength,
                 clientName,
+                userAgent,
                 System.currentTimeMillis() + 20 * 60_000L
             );
         } catch (Exception ignored) {
@@ -430,7 +574,7 @@ public class AudioDevicePlugin extends Plugin {
         }
     }
 
-    private String postJson(
+    private static String postJson(
         String endpoint,
         String bodyStr,
         String userAgent,

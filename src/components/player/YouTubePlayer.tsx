@@ -23,7 +23,6 @@ function notifyAndroidBackgroundService(
   if (!plugin) return;
   try {
     if (action === 'start') {
-      void plugin.requestAudioFocus?.();
       void plugin.startBackgroundService?.(payload || {});
     } else if (action === 'update') {
       void plugin.updateMediaMetadata?.(payload || {});
@@ -519,25 +518,38 @@ export default function YouTubePlayer() {
         if (!store.isAdvancingTrack) store.nextTrack();
       };
       const onError = async () => {
-        if (!isMine() || !deck.getAttribute('src')) return;
-        console.warn('[YouTubePlayer] Direct audio error detected, attempting bypass recovery...');
-        const recovered = await neoAudioGraph.fallbackCurrentToBypass();
-        if (recovered) return;
+        const currentSrc = deck.getAttribute('src') || '';
+        if (!isMine() || !currentSrc) return;
+        console.warn('[YouTubePlayer] Direct audio error detected:', currentSrc);
 
         const store = usePlaybackStore.getState();
         const trk = store.currentTrack;
+        const ytId = trk
+          ? (trk.sourceId && trk.sourceId.length === 11 ? trk.sourceId : '') ||
+            (trk.id?.startsWith('yt_') && trk.id.replace('yt_', '').length === 11 ? trk.id.replace('yt_', '') : '') ||
+            (trk.id?.startsWith('ytm_') && trk.id.replace('ytm_', '').length === 11 ? trk.id.replace('ytm_', '') : '') ||
+            (store.streamCache[trk.id]?.length === 11 ? store.streamCache[trk.id] : '')
+          : '';
+
+        // If Android native stream errored, try /api/stream (JioSaavn 320kbps edge fallback) before falling back to IFrame
+        if (currentSrc.includes('/_native_audio') && trk && ytId) {
+          const proxyUrl = `/api/stream?videoId=${encodeURIComponent(ytId)}&title=${encodeURIComponent(trk.title)}&artist=${encodeURIComponent(getArtistName(trk.artists || trk.artist))}`;
+          const proxyOutcome = await neoAudioGraph.loadAndPlay(proxyUrl, {
+            playbackRate: store.playbackRate,
+            isLocalOrCorsSafe: true,
+          });
+          if (proxyOutcome.ok) return;
+        } else {
+          const recovered = await neoAudioGraph.fallbackCurrentToBypass();
+          if (recovered) return;
+        }
+
         directAudioModeRef.current = false;
         stopProgressLoop();
 
-        if (trk && trk.source !== 'local' && playerRef.current?.loadVideoById) {
-          const ytId =
-            (trk.sourceId && trk.sourceId.length === 11 ? trk.sourceId : '') ||
-            (trk.id?.startsWith('yt_') && trk.id.replace('yt_', '').length === 11 ? trk.id.replace('yt_', '') : '') ||
-            (store.streamCache[trk.id]?.length === 11 ? store.streamCache[trk.id] : '');
-          if (ytId) {
-            playerRef.current.loadVideoById(ytId);
-            return;
-          }
+        if (trk && trk.source !== 'local' && playerRef.current?.loadVideoById && ytId) {
+          playerRef.current.loadVideoById(ytId);
+          return;
         }
         store.setPlaybackStatus('error', 'Audio stream failed to play. Click Next or Retry.');
         store.setIsLoadingStream(false);
@@ -687,12 +699,12 @@ export default function YouTubePlayer() {
           const nativeHit = await resolveNativeAndroidStream(resolvedYoutubeId);
           if (activeTrackIdRef.current !== requestTrackId) return;
           if (nativeHit?.url) {
-            directUrl = nativeHit.url;
+            directUrl = `/_native_audio?videoId=${encodeURIComponent(resolvedYoutubeId)}`;
             directSourceName = 'NeoTunes Native Audio';
             directCodec = 'AAC-LC • Lock-Screen Safe';
             directContainer = 'MP4 Audio Stream';
             directBitrate = nativeHit.bitrate ? Math.round(nativeHit.bitrate / 1000) : 131;
-            directSampleRate = 44100;
+            directSampleRate = neoAudioGraph.getSampleRate() ?? 48000;
             directBitDepth = 16;
             directLossless = false;
           } else {
@@ -719,7 +731,7 @@ export default function YouTubePlayer() {
         const fadeSec = settings.crossfadeEnabled ? store.crossfade || settings.crossfadeDuration : 0;
         const prevMix = estimateTrackMixProfile(currentTrack.id, currentTrack.duration || 200, currentTrack.genre || '');
         const nextPlan = planDjTransition(prevMix, prevMix, settings.automixMode, fadeSec, currentTrack.duration || 200);
-        const isCorsSafe = !(typeof directUrl === 'string' && directUrl.includes('googlevideo.com'));
+        const isCorsSafe = true;
 
         store.setNerdStats({
           sourceName: directSourceName,
@@ -745,8 +757,8 @@ export default function YouTubePlayer() {
 
         if (activeTrackIdRef.current !== requestTrackId) return;
 
-        // If native Android googlevideo URL failed, cascade cleanly to /api/stream proxy
-        if (!playOutcome.ok && !isCorsSafe && resolvedYoutubeId) {
+        // If Android /_native_audio proxy failed during load, cascade cleanly to /api/stream
+        if (!playOutcome.ok && directUrl.includes('/_native_audio') && resolvedYoutubeId) {
           const artistForQuery = getArtistName(currentTrack.artists || currentTrack.artist);
           const fallbackProxyUrl = `/api/stream?videoId=${encodeURIComponent(resolvedYoutubeId)}&title=${encodeURIComponent(currentTrack.title)}&artist=${encodeURIComponent(artistForQuery)}`;
           playOutcome = await neoAudioGraph.loadAndPlay(fallbackProxyUrl, {

@@ -3,13 +3,20 @@ package com.neotunes.app;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
+import android.webkit.WebView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebViewClient;
 
 public class MainActivity extends BridgeActivity {
     private static final String TAG = "NeoTunesMain";
@@ -26,6 +33,32 @@ public class MainActivity extends BridgeActivity {
                 settings.setMediaPlaybackRequiresUserGesture(false);
                 settings.setJavaScriptEnabled(true);
                 settings.setDomStorageEnabled(true);
+
+                // Serve same-origin /_native_audio requests directly via native mobile IP
+                // so HTML5 <audio> & WebAudio 10-band EQ run smoothly even on screen lock.
+                this.bridge.setWebViewClient(new BridgeWebViewClient(this.bridge) {
+                    @Override
+                    public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                        Uri uri = request != null ? request.getUrl() : null;
+                        if (uri != null && "/_native_audio".equals(uri.getPath())) {
+                            return AudioDevicePlugin.interceptNativeAudio(request);
+                        }
+                        return super.shouldInterceptRequest(view, request);
+                    }
+                });
+
+                ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
+                    @Override
+                    public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                        Uri uri = request != null ? request.getUrl() : null;
+                        if (uri != null && "/_native_audio".equals(uri.getPath())) {
+                            return AudioDevicePlugin.interceptNativeAudio(request);
+                        }
+                        return bridge.getLocalServer() != null
+                            ? bridge.getLocalServer().shouldInterceptRequest(request)
+                            : null;
+                    }
+                });
             }
         } catch (Exception e) {
             Log.w(TAG, "Unable to configure WebView playback settings", e);
