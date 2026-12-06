@@ -19,11 +19,48 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 @CapacitorPlugin(name = "AudioDevice")
 public class AudioDevicePlugin extends Plugin {
+
+    private static final String INNERTUBE_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8";
+    private static final String IOS_UA = "com.google.ios.youtube/20.11.6 (iPhone10,4; U; CPU iOS 16_7_7 like Mac OS X)";
+    private static final String ANDROID_VR_UA = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip";
+    private static final ExecutorService STREAM_EXECUTOR = Executors.newCachedThreadPool();
+    private static final ConcurrentHashMap<String, CachedStream> STREAM_CACHE = new ConcurrentHashMap<>();
+    private static volatile String cachedVisitorData = null;
+
+    private static class CachedStream {
+        final String url;
+        final String mimeType;
+        final int bitrate;
+        final long contentLength;
+        final String client;
+        final long expiresAt;
+
+        CachedStream(String url, String mimeType, int bitrate, long contentLength, String client, long expiresAt) {
+            this.url = url;
+            this.mimeType = mimeType;
+            this.bitrate = bitrate;
+            this.contentLength = contentLength;
+            this.client = client;
+            this.expiresAt = expiresAt;
+        }
+    }
 
     private AudioManager audioManager;
     private AudioDeviceCallback audioDeviceCallback;
@@ -168,6 +205,245 @@ public class AudioDevicePlugin extends Plugin {
             } catch (Exception ignored) {}
         }
         call.resolve();
+    }
+
+    @PluginMethod
+    public void resolveAudioStream(PluginCall call) {
+        String videoId = call.getString("videoId", "");
+        if (videoId == null || !videoId.matches("^[a-zA-Z0-9_-]{11}$")) {
+            JSObject empty = new JSObject();
+            empty.put("url", "");
+            call.resolve(empty);
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        CachedStream cached = STREAM_CACHE.get(videoId);
+        if (cached != null && cached.expiresAt > now) {
+            call.resolve(toStreamResult(cached));
+            return;
+        }
+
+        STREAM_EXECUTOR.execute(() -> {
+            CachedStream resolved = fetchBestAudioStreamNative(videoId);
+            if (resolved != null && !resolved.url.isEmpty()) {
+                if (STREAM_CACHE.size() > 150) {
+                    STREAM_CACHE.clear();
+                }
+                STREAM_CACHE.put(videoId, resolved);
+                call.resolve(toStreamResult(resolved));
+            } else {
+                JSObject empty = new JSObject();
+                empty.put("url", "");
+                call.resolve(empty);
+            }
+        });
+    }
+
+    private JSObject toStreamResult(CachedStream s) {
+        JSObject obj = new JSObject();
+        obj.put("url", s.url);
+        obj.put("mimeType", s.mimeType);
+        obj.put("bitrate", s.bitrate);
+        obj.put("contentLength", s.contentLength);
+        obj.put("client", s.client);
+        return obj;
+    }
+
+    private CachedStream fetchBestAudioStreamNative(String videoId) {
+        // Attempt 1: YouTube iOS client (direct audio/mp4 AAC on phone residential IP)
+        CachedStream hit = queryInnertubeClient(videoId, "IOS", "20.11.6", "5", IOS_UA, null);
+        if (hit != null) return hit;
+
+        // Attempt 2: Fetch visitorData and retry ANDROID_VR client
+        String visitor = getOrFetchVisitorData();
+        return queryInnertubeClient(videoId, "ANDROID_VR", "1.65.10", "28", ANDROID_VR_UA, visitor);
+    }
+
+    private String getOrFetchVisitorData() {
+        if (cachedVisitorData != null && !cachedVisitorData.isEmpty()) {
+            return cachedVisitorData;
+        }
+        try {
+            JSONObject client = new JSONObject();
+            client.put("clientName", "WEB");
+            client.put("clientVersion", "2.20260623.01.00");
+            JSONObject context = new JSONObject();
+            context.put("client", client);
+            JSONObject body = new JSONObject();
+            body.put("context", context);
+
+            String resp = postJson(
+                "https://www.youtube.com/youtubei/v1/visitor_id?key=" + INNERTUBE_KEY + "&prettyPrint=false",
+                body.toString(),
+                "Mozilla/5.0",
+                "1",
+                "2.20260623.01.00",
+                null
+            );
+            if (resp != null) {
+                JSONObject json = new JSONObject(resp);
+                JSONObject rc = json.optJSONObject("responseContext");
+                if (rc != null) {
+                    String vd = rc.optString("visitorData", "");
+                    if (!vd.isEmpty()) {
+                        cachedVisitorData = vd;
+                        return vd;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private CachedStream queryInnertubeClient(
+        String videoId,
+        String clientName,
+        String clientVersion,
+        String clientId,
+        String userAgent,
+        String visitorData
+    ) {
+        try {
+            JSONObject client = new JSONObject();
+            client.put("clientName", clientName);
+            client.put("clientVersion", clientVersion);
+            client.put("hl", "en");
+            client.put("gl", "IN");
+            if ("IOS".equals(clientName)) {
+                client.put("deviceMake", "Apple");
+                client.put("deviceModel", "iPhone10,4");
+                client.put("osName", "iOS");
+                client.put("osVersion", "16.7.7.20H330");
+            } else {
+                client.put("deviceMake", "Oculus");
+                client.put("deviceModel", "Quest 3");
+                client.put("osName", "Android");
+                client.put("osVersion", "12L");
+                client.put("androidSdkVersion", 32);
+            }
+            if (visitorData != null && !visitorData.isEmpty()) {
+                client.put("visitorData", visitorData);
+            }
+
+            JSONObject ctxObj = new JSONObject();
+            ctxObj.put("client", client);
+            JSONObject payload = new JSONObject();
+            payload.put("videoId", videoId);
+            payload.put("context", ctxObj);
+            payload.put("contentCheckOk", true);
+            payload.put("racyCheckOk", true);
+
+            String raw = postJson(
+                "https://www.youtube.com/youtubei/v1/player?key=" + INNERTUBE_KEY + "&prettyPrint=false",
+                payload.toString(),
+                userAgent,
+                clientId,
+                clientVersion,
+                visitorData
+            );
+            if (raw == null || raw.isEmpty()) return null;
+
+            JSONObject json = new JSONObject(raw);
+            JSONObject streaming = json.optJSONObject("streamingData");
+            if (streaming == null) return null;
+
+            JSONArray adaptive = streaming.optJSONArray("adaptiveFormats");
+            JSONArray combined = streaming.optJSONArray("formats");
+
+            String bestUrl = null;
+            String bestMime = "audio/mp4";
+            int bestBitrate = -1;
+            long bestLength = 0;
+            boolean bestIsMp4 = false;
+
+            JSONArray[] pools = new JSONArray[]{adaptive, combined};
+            for (JSONArray pool : pools) {
+                if (pool == null) continue;
+                for (int i = 0; i < pool.length(); i++) {
+                    JSONObject f = pool.optJSONObject(i);
+                    if (f == null) continue;
+                    String url = f.optString("url", "");
+                    String mime = f.optString("mimeType", "");
+                    if (url.isEmpty() || !mime.startsWith("audio/")) continue;
+
+                    boolean isMp4 = mime.contains("audio/mp4");
+                    int bitrate = f.optInt("bitrate", 0);
+                    long len = f.optLong("contentLength", 0L);
+
+                    boolean better = bestUrl == null
+                        || (isMp4 && !bestIsMp4)
+                        || (isMp4 == bestIsMp4 && bitrate > bestBitrate);
+                    if (better) {
+                        bestUrl = url;
+                        bestMime = mime.split(";")[0];
+                        bestBitrate = bitrate;
+                        bestLength = len;
+                        bestIsMp4 = isMp4;
+                    }
+                }
+            }
+
+            if (bestUrl == null || bestUrl.isEmpty()) return null;
+            return new CachedStream(
+                bestUrl,
+                bestMime,
+                bestBitrate,
+                bestLength,
+                clientName,
+                System.currentTimeMillis() + 20 * 60_000L
+            );
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private String postJson(
+        String endpoint,
+        String bodyStr,
+        String userAgent,
+        String clientId,
+        String clientVersion,
+        String visitorData
+    ) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(endpoint);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(7000);
+            conn.setReadTimeout(9000);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+            conn.setRequestProperty("User-Agent", userAgent);
+            conn.setRequestProperty("X-YouTube-Client-Name", clientId);
+            conn.setRequestProperty("X-YouTube-Client-Version", clientVersion);
+            if (visitorData != null && !visitorData.isEmpty()) {
+                conn.setRequestProperty("X-Goog-Visitor-Id", visitorData);
+            }
+
+            byte[] out = bodyStr.getBytes(StandardCharsets.UTF_8);
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(out);
+            }
+
+            int code = conn.getResponseCode();
+            InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
+            if (is == null || code < 200 || code >= 300) return null;
+
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    sb.append(line);
+                }
+            }
+            return sb.toString();
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 
     @PluginMethod

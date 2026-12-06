@@ -286,6 +286,28 @@ class NeoAudioGraph {
     this.lastUrl = url;
 
     const isBlobOrLocal = url.startsWith('blob:') || url.startsWith('data:') || url.startsWith('/');
+    if (options.isLocalOrCorsSafe === false && !isBlobOrLocal && this.bypassDeck) {
+      for (const d of this.decks) {
+        if (d && !d.paused) d.pause();
+      }
+      this.activeEngine = 'bypass';
+      this.corsFallbackActive = true;
+      this.bypassDeck.crossOrigin = null;
+      this.bypassDeck.volume = this.lastSettings?.muted ? 0 : (this.lastSettings?.volume ?? 1);
+      this.bypassDeck.playbackRate = options.playbackRate ?? 1;
+      this.bypassDeck.src = url;
+      if (typeof options.startTime === 'number' && options.startTime > 0) {
+        this.bypassDeck.currentTime = options.startTime;
+      }
+      this.bypassDeck.load();
+      try {
+        await this.bypassDeck.play();
+        return { ok: true, engine: 'bypass', deck: this.bypassDeck };
+      } catch (bypassErr: any) {
+        return { ok: false, engine: 'failed', deck: null, error: bypassErr?.message || 'Direct stream playback failed' };
+      }
+    }
+
     const preferWebAudio = options.isLocalOrCorsSafe !== false || isBlobOrLocal || this.graphAttached;
 
     if (preferWebAudio) {
