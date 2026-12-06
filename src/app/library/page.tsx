@@ -1,49 +1,55 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { 
-  Library as LibraryIcon, 
-  LayoutGrid, 
-  List, 
-  Heart, 
-  Download, 
-  Clock, 
-  History as HistoryIcon,
-  Plus, 
-  Search, 
-  ListMusic, 
-  X, 
+import {
+  Heart,
+  Download,
+  Folder,
+  Plus,
+  ListMusic,
+  X,
   Play,
   Disc3,
-  User
+  ChevronRight,
+  Sliders,
+  Plug,
 } from 'lucide-react';
 
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary';
 import { Artwork } from '@/components/ui/Artwork';
-import { NeoCard } from '@/components/ui/NeoCard';
 import { NeoButton } from '@/components/ui/NeoButton';
-import { NeoEmptyState } from '@/components/ui/NeoEmptyState';
-import { NeoSkeleton } from '@/components/ui/NeoSkeleton';
-import { NeoTabs, TabItem } from '@/components/ui/NeoTabs';
+import { NeoTunesMark } from '@/components/navigation/NeoTuneLogo';
 import { useToast } from '@/components/ui/NeoToast';
 import { usePlaybackStore } from '@/store/playback-store';
-import { resolveArtwork } from '@/utils/artwork';
+import { listeningStatsService, type ReplaySummary } from '@/services/neocore/listeningStats';
+import { getArtistName } from '@/types';
 
 export default function LibraryPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { history, playTrack } = usePlaybackStore();
+  const { history, currentTrack, playTrack } = usePlaybackStore();
   const { showToast } = useToast();
 
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [activeTab, setActiveTab] = useState<'all' | 'playlists' | 'liked' | 'downloads' | 'history'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [playlistName, setPlaylistName] = useState('');
   const [playlistDesc, setPlaylistDesc] = useState('');
+  const [replayStats, setReplayStats] = useState<ReplaySummary | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    listeningStatsService
+      .getSummary('all')
+      .then((sum) => {
+        if (alive) setReplayStats(sum);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Fetch Playlists (Server + Local guest storage)
   const { data: playlistsData, isLoading: isLoadingPlaylists } = useQuery({
@@ -66,11 +72,10 @@ export default function LibraryPage() {
         }
       } catch {}
 
-      // Deduplicate by ID
       const ids = new Set(serverPlaylists.map((p: any) => p.id));
       const merged = [
         ...serverPlaylists,
-        ...localPlaylists.filter((p: any) => !ids.has(p.id))
+        ...localPlaylists.filter((p: any) => !ids.has(p.id)),
       ];
 
       return { playlists: merged };
@@ -84,6 +89,13 @@ export default function LibraryPage() {
       try {
         const res = await fetch('/api/liked');
         if (res.ok) return res.json();
+      } catch {}
+      try {
+        const raw = localStorage.getItem('neotunes_liked_tracks_data');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return { tracks: parsed };
+        }
       } catch {}
       return { tracks: [] };
     },
@@ -104,7 +116,6 @@ export default function LibraryPage() {
         }
       } catch {}
 
-      // Guest local storage fallback
       const localId = `local_${Date.now()}`;
       const newPlaylist = {
         id: localId,
@@ -146,199 +157,212 @@ export default function LibraryPage() {
   const playlists = playlistsData?.playlists || [];
   const likedCount = likedData?.tracks?.length || 0;
 
-  const filteredPlaylists = playlists.filter((p: any) => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      (p.name && p.name.toLowerCase().includes(q)) ||
-      (p.description && p.description.toLowerCase().includes(q))
-    );
-  });
+  const totalMinutes = replayStats ? Math.max(0, Math.round(replayStats.totalMs / 60000)) : 0;
+  const totalPlays = replayStats?.totalPlays || history.length;
+  const topReplayTrack = replayStats?.topTracks?.[0] || null;
+  const fallbackTrack = currentTrack || history[0] || null;
+  const topSongTitle = topReplayTrack?.title || fallbackTrack?.title || 'Start Listening';
+  const topSongArtist =
+    topReplayTrack?.artist ||
+    (fallbackTrack ? getArtistName(fallbackTrack.artists || fallbackTrack.artist) : 'NeoTunes Studio');
 
-  const totalLibraryCount = playlists.length + (likedCount > 0 ? 1 : 0);
-
-  const libraryTabs: TabItem<'all' | 'playlists' | 'liked' | 'downloads' | 'history'>[] = [
-    { id: 'all', label: 'All', count: totalLibraryCount },
-    { id: 'playlists', label: 'Playlists', count: playlists.length },
-    { id: 'liked', label: 'Liked', count: likedCount },
-    { id: 'downloads', label: 'Downloads' },
-    { id: 'history', label: 'History', count: history.length },
+  const navRows = [
+    { label: 'Downloads', href: '/downloads', icon: Download },
+    { label: 'Local Music', href: '/downloads', icon: Folder },
+    { label: 'Spotify', href: '/spotify', icon: Disc3 },
+    { label: 'Audio Lab & EQ', href: '/audio', icon: Sliders },
+    { label: 'Addons / Lossless', href: '/addons', icon: Plug },
   ];
+
+  const yrShort = String(new Date().getFullYear()).slice(-2);
+  const moShort = String(new Date().getMonth() + 1).padStart(2, '0');
 
   return (
     <FeatureErrorBoundary featureName="Library">
-      <div className="p-4 sm:p-6 md:p-8 space-y-6 max-w-7xl mx-auto min-h-screen text-[var(--systemPrimary)] font-sans select-none pb-44 md:pb-28">
-        
-        {/* ── 1. HEADER & ACTIONS ── */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--labelDivider)] pb-5">
-          <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--systemPrimary)] tracking-tight flex items-center gap-2.5">
-              <LibraryIcon className="h-6 w-6 text-[var(--keyColor)]" /> Your Library
-            </h1>
-            <p className="text-xs sm:text-sm text-[var(--systemSecondary)] font-medium">
-              Manage your saved tracks, custom playlists, and listening history.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <NeoButton
-              variant="primary"
-              size="sm"
-              onClick={() => setShowCreateModal(true)}
-            >
-              <Plus className="h-4 w-4 fill-current" /> Create Playlist
-            </NeoButton>
-          </div>
+      <div className="px-4 py-3 sm:p-8 lg:px-10 space-y-6 max-w-6xl mx-auto text-[var(--systemPrimary)] font-sans select-none">
+        {/* Large iOS Header */}
+        <div className="flex items-end justify-between gap-3">
+          <h1 className="text-[32px] sm:text-[36px] font-black tracking-tight text-[var(--systemPrimary)] leading-none">
+            Library
+          </h1>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] text-xs font-bold cursor-pointer ios-press shadow-md"
+          >
+            <Plus className="h-4 w-4" /> New Playlist
+          </button>
         </div>
 
-        {/* ── 2. FILTER TABS & VIEW TOGGLE ── */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <NeoTabs
-            tabs={libraryTabs}
-            activeTab={activeTab}
-            onChange={(tab) => {
-              if (tab === 'liked') router.push('/liked');
-              else if (tab === 'downloads') router.push('/downloads');
-              else if (tab === 'history') router.push('/history');
-              else setActiveTab(tab);
+        {/* Horizontal Listening Experience Cards (Exact Showcase Layout, 100% NeoTunes Branded) */}
+        <section className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 pb-1">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.975 }}
+            onClick={() => router.push('/replay')}
+            className="w-[80vw] max-w-[330px] sm:w-[320px] shrink-0 snap-start rounded-2xl p-4 sm:p-5 text-left border border-white/10 shadow-xl flex flex-col justify-between min-h-[154px] cursor-pointer relative overflow-hidden"
+            style={{
+              background:
+                'linear-gradient(145deg, rgba(44, 34, 48, 0.95) 0%, rgba(20, 20, 26, 0.96) 55%, rgba(12, 12, 16, 0.98) 100%)',
             }}
-            variant="segmented"
-          />
-
-          <div className="flex items-center gap-2">
-            {/* Search filter within library */}
-            <div className="relative flex-1 sm:w-60">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--systemSecondary)]" />
-              <input
-                type="text"
-                placeholder="Filter library..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 rounded-full bg-[var(--surface-glass)] border border-[var(--border-subtle)] text-xs text-[var(--systemPrimary)] placeholder:text-[var(--systemTertiary)] outline-none focus:border-[var(--keyColor)]"
-              />
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-white/60">
+                Your Listening Experience
+              </span>
+              <NeoTunesMark size={20} theme="monochrome-white" />
             </div>
 
-            {/* Grid / List Toggle */}
-            <div className="flex items-center p-1 rounded-xl bg-[var(--surface-glass)] border border-[var(--border-subtle)]">
-              <button
-                onClick={() => setViewMode('grid')}
-                className={`p-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
-                  viewMode === 'grid' ? 'bg-white/10 text-[var(--keyColor)]' : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
-                }`}
-                title="Grid view"
-                aria-label="Grid view"
-              >
-                <LayoutGrid className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={`p-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
-                  viewMode === 'list' ? 'bg-white/10 text-[var(--keyColor)]' : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
-                }`}
-                title="List view"
-                aria-label="List view"
-              >
-                <List className="h-4 w-4" />
-              </button>
+            <div className="my-2">
+              <div className="text-3xl font-black text-white tracking-tight tabular-nums leading-none">
+                {totalMinutes.toLocaleString()}
+              </div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-white/75 mt-1">
+                Minutes Listened
+              </div>
             </div>
+
+            <div className="flex items-end justify-between text-[10px] text-white/55">
+              <div>
+                <div className="font-extrabold text-white/90 tracking-wide uppercase">NEOTUNES STUDIO</div>
+                <div>{totalPlays.toLocaleString()} plays • All time</div>
+              </div>
+              <div className="text-right">
+                <div className="uppercase tracking-wider">Member Since</div>
+                <div className="font-extrabold text-white/85 tabular-nums">
+                  {moShort}/{yrShort}
+                </div>
+              </div>
+            </div>
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.975 }}
+            onClick={() => (fallbackTrack ? playTrack(fallbackTrack) : router.push('/replay'))}
+            className="w-[74vw] max-w-[300px] sm:w-[300px] shrink-0 snap-start rounded-2xl p-4 sm:p-5 text-left border border-white/10 shadow-xl flex flex-col justify-between min-h-[154px] cursor-pointer relative overflow-hidden"
+            style={{
+              background:
+                'linear-gradient(145deg, rgba(24, 32, 42, 0.95) 0%, rgba(14, 16, 22, 0.98) 100%)',
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-white/60">
+                Your Listening Experience
+              </span>
+              <NeoTunesMark size={20} theme="monochrome-white" />
+            </div>
+
+            <div className="my-2">
+              <div className="text-2xl font-black text-white tracking-tight truncate">{topSongTitle}</div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-white/75 mt-1">
+                Top Song
+              </div>
+            </div>
+
+            <div className="text-[10px] text-white/55">
+              <div className="font-extrabold text-white/90 tracking-wide uppercase">NEOTUNES STUDIO</div>
+              <div className="truncate">{topSongArtist}</div>
+            </div>
+          </motion.button>
+        </section>
+
+        {/* Clean iOS List Navigation Rows */}
+        <section className="divide-y divide-[var(--labelDivider)] border-y border-[var(--labelDivider)]">
+          {navRows.map((row) => {
+            const Icon = row.icon;
+            return (
+              <motion.button
+                key={row.label}
+                type="button"
+                whileTap={{ scale: 0.99 }}
+                onClick={() => router.push(row.href)}
+                className="w-full py-3.5 px-1 flex items-center justify-between text-left hover:bg-white/[0.03] transition-colors cursor-pointer group"
+              >
+                <span className="flex items-center gap-3.5 text-[15px] font-semibold text-[var(--systemPrimary)]">
+                  <Icon className="h-5 w-5 text-[var(--systemPrimary)] opacity-90" strokeWidth={1.9} />
+                  <span>{row.label}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-[var(--systemTertiary)] group-hover:translate-x-0.5 transition-transform" />
+              </motion.button>
+            );
+          })}
+        </section>
+
+        {/* Playlists Showcase */}
+        <section className="space-y-3 pt-1">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[20px] font-extrabold tracking-tight">Playlists</h2>
+            <span className="text-xs text-[var(--systemSecondary)]">{playlists.length} saved</span>
           </div>
-        </div>
 
-        {/* ── 3. PINNED QUICK ACCESS CARDS (Liked, Downloads, History) ── */}
-        {activeTab === 'all' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            
-            {/* Liked Songs Pinned Card */}
-            <NeoCard
-              interactive
+          <div className="flex gap-3.5 overflow-x-auto snap-x snap-mandatory scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 pb-2">
+            {/* Liked Music Glossy Tile */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
               onClick={() => router.push('/liked')}
-              className="p-5 flex items-center gap-4 bg-gradient-to-br from-[var(--surface-elevated)] to-[var(--surface-glass)] border-[var(--keyColor)]/20 hover:border-[var(--keyColor)]/50"
+              className="w-[40vw] max-w-[164px] sm:w-[172px] shrink-0 snap-start text-left space-y-2 cursor-pointer group"
             >
-              <div className="p-3.5 rounded-2xl bg-[var(--keyColor)]/15 text-[var(--keyColor)] border border-[var(--keyColor)]/30 shadow-sm shrink-0">
-                <Heart className="h-6 w-6 fill-[var(--keyColor)]" />
+              <div
+                className="aspect-square rounded-2xl flex items-center justify-center shadow-xl border border-white/15 group-hover:scale-[1.02] transition-transform"
+                style={{
+                  background: 'linear-gradient(150deg, #93c5fd 0%, #c084fc 48%, #f472b6 100%)',
+                }}
+              >
+                <Heart className="h-14 w-14 text-white fill-white drop-shadow-lg" />
               </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="font-extrabold text-sm sm:text-base text-[var(--systemPrimary)] truncate">
-                  Liked Songs
-                </h3>
-                <p className="text-xs text-[var(--systemSecondary)] mt-0.5 font-medium">
-                  {likedCount} saved tracks
-                </p>
+              <div>
+                <div className="text-sm font-bold text-[var(--systemPrimary)] truncate">Liked Music</div>
+                <div className="text-xs text-[var(--systemSecondary)] truncate">
+                  Auto playlist • {likedCount}
+                </div>
               </div>
-            </NeoCard>
+            </motion.button>
 
-            {/* Downloads Pinned Card */}
-            <NeoCard
-              interactive
-              onClick={() => router.push('/downloads')}
-              className="p-5 flex items-center gap-4 bg-gradient-to-br from-[var(--surface-elevated)] to-[var(--surface-glass)] border-[#00E5FF]/20 hover:border-[#00E5FF]/50"
+            {/* New Playlist Matte Tile */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              onClick={() => setShowCreateModal(true)}
+              className="w-[40vw] max-w-[164px] sm:w-[172px] shrink-0 snap-start text-left space-y-2 cursor-pointer group"
             >
-              <div className="p-3.5 rounded-2xl bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/30 shadow-sm shrink-0">
-                <Download className="h-6 w-6" />
+              <div className="aspect-square rounded-2xl bg-[var(--neo-surface)] hover:bg-[var(--neo-surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center transition-colors">
+                <Plus className="h-11 w-11 text-[var(--systemPrimary)]/85 group-hover:scale-110 transition-transform" />
               </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="font-extrabold text-sm sm:text-base text-[var(--systemPrimary)] truncate">
-                  Downloads
-                </h3>
-                <p className="text-xs text-[var(--systemSecondary)] mt-0.5 font-medium">
-                  Offline cached audio
-                </p>
+              <div>
+                <div className="text-sm font-bold text-[var(--systemPrimary)] truncate">New playlist</div>
+                <div className="text-xs text-[var(--systemSecondary)] truncate">Create custom mix</div>
               </div>
-            </NeoCard>
+            </motion.button>
 
-            {/* History Pinned Card */}
-            <NeoCard
-              interactive
-              onClick={() => router.push('/history')}
-              className="p-5 flex items-center gap-4 bg-gradient-to-br from-[var(--surface-elevated)] to-[var(--surface-glass)] border-[var(--border-subtle)] hover:border-white/25"
+            {/* Import Spotify Matte Tile */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              onClick={() => router.push('/spotify')}
+              className="w-[40vw] max-w-[164px] sm:w-[172px] shrink-0 snap-start text-left space-y-2 cursor-pointer group"
             >
-              <div className="p-3.5 rounded-2xl bg-[var(--systemQuinary)] text-[var(--systemPrimary)] border border-[var(--border-subtle)] shadow-sm shrink-0">
-                <HistoryIcon className="h-6 w-6" />
+              <div className="aspect-square rounded-2xl bg-[var(--neo-surface)] hover:bg-[var(--neo-surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center transition-colors">
+                <Disc3 className="h-11 w-11 text-[var(--systemPrimary)]/85 group-hover:rotate-45 transition-transform duration-300" />
               </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="font-extrabold text-sm sm:text-base text-[var(--systemPrimary)] truncate">
-                  Listening History
-                </h3>
-                <p className="text-xs text-[var(--systemSecondary)] mt-0.5 font-medium">
-                  {history.length} played tracks
-                </p>
+              <div>
+                <div className="text-sm font-bold text-[var(--systemPrimary)] truncate">Import Spotify</div>
+                <div className="text-xs text-[var(--systemSecondary)] truncate">From a playlist</div>
               </div>
-            </NeoCard>
+            </motion.button>
 
-          </div>
-        ) : null}
-
-        {/* ── 4. PLAYLISTS CONTENT ── */}
-        {activeTab === 'all' || activeTab === 'playlists' ? (
-          <div className="space-y-4 pt-2">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--systemSecondary)]">
-              Playlists ({filteredPlaylists.length})
-            </h3>
-
-            {isLoadingPlaylists ? (
-              <NeoSkeleton variant="card" count={4} />
-            ) : filteredPlaylists.length === 0 ? (
-              <NeoEmptyState
-                icon={ListMusic}
-                title="No playlists found"
-                description={
-                  searchQuery
-                    ? `No playlists match "${searchQuery}".`
-                    : "You haven't created any playlists yet. Start building your personalized collections."
-                }
-                actionText="Create Playlist"
-                onAction={() => setShowCreateModal(true)}
-              />
-            ) : viewMode === 'grid' ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                {filteredPlaylists.map((pl: any) => (
-                  <NeoCard
-                    key={pl.id}
-                    interactive
-                    onClick={() => router.push(`/playlists/${pl.id}`)}
-                    className="p-3.5 space-y-3 group"
-                  >
-                    <div className="relative aspect-square rounded-2xl overflow-hidden bg-[var(--surface-elevated)] border border-[var(--border-subtle)]">
+            {/* User Created Playlists */}
+            {!isLoadingPlaylists &&
+              playlists.map((pl: any) => (
+                <motion.button
+                  key={pl.id}
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => router.push(`/playlists/${pl.id}`)}
+                  className="w-[40vw] max-w-[164px] sm:w-[172px] shrink-0 snap-start text-left space-y-2 cursor-pointer group"
+                >
+                  <div className="relative aspect-square rounded-2xl overflow-hidden bg-[var(--neo-surface)] border border-[var(--border-subtle)]">
+                    {pl.cover_url || pl.coverUrl || pl.artworkUrl ? (
                       <Artwork
                         source={pl.cover_url || pl.coverUrl || pl.artworkUrl}
                         size="medium"
@@ -346,72 +370,40 @@ export default function LibraryPage() {
                         type="playlist"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                       />
-                      <div className="absolute right-2.5 bottom-2.5 opacity-0 group-hover:opacity-100 transition-opacity translate-y-2 group-hover:translate-y-0">
-                        <div className="h-10 w-10 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] flex items-center justify-center shadow-xl">
-                          <Play className="h-4 w-4 fill-current ml-0.5" />
-                        </div>
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-white/[0.04]">
+                        <ListMusic className="h-10 w-10 text-[var(--systemTertiary)]" />
                       </div>
-                    </div>
-                    <div className="space-y-0.5">
-                      <h4 className="font-bold text-xs sm:text-sm text-[var(--systemPrimary)] truncate group-hover:text-[var(--keyColor)] transition-colors">
-                        {pl.name}
-                      </h4>
-                      <p className="text-[11px] text-[var(--systemSecondary)] truncate">
-                        {pl.description || `Playlist • ${pl.tracks?.length || 0} tracks`}
-                      </p>
-                    </div>
-                  </NeoCard>
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-1.5">
-                {filteredPlaylists.map((pl: any) => (
-                  <div
-                    key={pl.id}
-                    onClick={() => router.push(`/playlists/${pl.id}`)}
-                    className="flex items-center justify-between p-3 rounded-2xl bg-[var(--surface-glass)] border border-[var(--border-subtle)] hover:border-white/15 hover:bg-[var(--surface-elevated)] cursor-pointer transition-all group"
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                      <Artwork
-                        source={pl.cover_url || pl.coverUrl || pl.artworkUrl}
-                        size="small"
-                        canonicalId={pl.id}
-                        type="playlist"
-                        className="h-12 w-12 rounded-xl object-cover border border-[var(--border-subtle)] shrink-0"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <h4 className="text-xs sm:text-sm font-bold text-[var(--systemPrimary)] group-hover:text-[var(--keyColor)] truncate transition-colors">
-                          {pl.name}
-                        </h4>
-                        <p className="text-[11px] text-[var(--systemSecondary)] truncate mt-0.5">
-                          {pl.description || `Playlist • ${pl.tracks?.length || 0} tracks`}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="p-2.5 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] opacity-0 group-hover:opacity-100 transition-opacity">
+                    )}
+                    <div className="absolute right-2 bottom-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="h-8 w-8 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] flex items-center justify-center shadow-lg">
                         <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
                       </div>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
+                  <div>
+                    <div className="text-sm font-bold text-[var(--systemPrimary)] truncate">{pl.name}</div>
+                    <div className="text-xs text-[var(--systemSecondary)] truncate">
+                      {pl.tracks?.length || 0} tracks
+                    </div>
+                  </div>
+                </motion.button>
+              ))}
           </div>
-        ) : null}
+        </section>
 
-        {/* ── 5. CREATE PLAYLIST MODAL ── */}
+        {/* Create Playlist Modal */}
         {showCreateModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md select-none">
-            <div className="w-full max-w-md p-6 rounded-3xl bg-[var(--surface-glass)] border border-[var(--border-subtle)] shadow-2xl space-y-5">
+          <div className="fixed inset-0 z-[10070] flex items-end sm:items-center justify-center sm:p-4 bg-black/75 backdrop-blur-md select-none">
+            <div className="w-full sm:max-w-md p-6 rounded-t-3xl sm:rounded-3xl neo-glass-modal border border-[var(--border-subtle)] shadow-2xl space-y-5 pb-safe">
               <div className="flex items-center justify-between border-b border-[var(--labelDivider)] pb-3">
                 <h3 className="text-base font-bold text-[var(--systemPrimary)] flex items-center gap-2">
                   <Plus className="h-5 w-5 text-[var(--keyColor)]" /> New Playlist
                 </h3>
                 <button
                   onClick={() => setShowCreateModal(false)}
-                  className="p-1.5 rounded-full hover:bg-white/10 text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]"
+                  aria-label="Close modal"
+                  className="p-1.5 rounded-full hover:bg-white/10 text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -447,12 +439,7 @@ export default function LibraryPage() {
                 </div>
 
                 <div className="flex items-center justify-end gap-2.5 pt-2">
-                  <NeoButton
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowCreateModal(false)}
-                  >
+                  <NeoButton type="button" variant="ghost" size="sm" onClick={() => setShowCreateModal(false)}>
                     Cancel
                   </NeoButton>
                   <NeoButton
@@ -469,7 +456,6 @@ export default function LibraryPage() {
             </div>
           </div>
         )}
-
       </div>
     </FeatureErrorBoundary>
   );

@@ -86,6 +86,174 @@ export async function GET(request: Request) {
           language: preferred.language_code || 'en',
         });
       }
+      case 'catalog_artist': {
+        if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+        if (id.startsWith('itunes_')) {
+          const cleanId = id.replace(/^itunes_/, '');
+          const res = await fetch(`https://itunes.apple.com/lookup?id=${encodeURIComponent(cleanId)}&entity=song&limit=25`, {
+            signal: AbortSignal.timeout(5000),
+          });
+          if (!res.ok) return NextResponse.json({ artist: null, tracks: [] });
+          const data = await res.json();
+          const list = Array.isArray(data?.results) ? data.results : [];
+          const artistEntry = list.find((r: any) => r.wrapperType === 'artist');
+          const trackEntries = list.filter((r: any) => r.wrapperType === 'track');
+          const heroImg = trackEntries[0]?.artworkUrl100?.replace('100x100bb', '600x600bb') || '';
+          return NextResponse.json({
+            artist: artistEntry
+              ? {
+                  id,
+                  name: artistEntry.artistName,
+                  imageUrl: heroImg,
+                  avatarUrl: heroImg,
+                  genres: artistEntry.primaryGenreName ? [artistEntry.primaryGenreName] : [],
+                }
+              : trackEntries[0]
+                ? {
+                    id,
+                    name: trackEntries[0].artistName,
+                    imageUrl: heroImg,
+                    avatarUrl: heroImg,
+                    genres: trackEntries[0].primaryGenreName ? [trackEntries[0].primaryGenreName] : [],
+                  }
+                : null,
+            tracks: trackEntries.map((t: any) => ({
+              id: `itunes_${t.trackId}`,
+              canonicalId: `itunes_${t.trackId}`,
+              source: 'itunes',
+              title: t.trackName,
+              artists: [t.artistName],
+              artist: t.artistName,
+              album: t.collectionName || 'Single',
+              artworkUrl: (t.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
+              coverUrl: (t.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
+              duration: Math.floor((t.trackTimeMillis || 200000) / 1000),
+              durationMs: t.trackTimeMillis || 200000,
+              playable: true,
+            })),
+          });
+        }
+        if (id.startsWith('dz_')) {
+          const cleanId = id.replace(/^dz_/, '');
+          const [artRes, topRes] = await Promise.allSettled([
+            fetch(`https://api.deezer.com/artist/${encodeURIComponent(cleanId)}`, { signal: AbortSignal.timeout(4500) }),
+            fetch(`https://api.deezer.com/artist/${encodeURIComponent(cleanId)}/top?limit=25`, { signal: AbortSignal.timeout(4500) }),
+          ]);
+          const art = artRes.status === 'fulfilled' && artRes.value.ok ? await artRes.value.json() : null;
+          const top = topRes.status === 'fulfilled' && topRes.value.ok ? await topRes.value.json() : { data: [] };
+          const tracks = (top.data || []).map((t: any) => ({
+            id: `dz_${t.id}`,
+            canonicalId: `dz_${t.id}`,
+            source: 'deezer',
+            title: t.title,
+            artists: [t.artist?.name || art?.name || 'Artist'],
+            artist: t.artist?.name || art?.name || 'Artist',
+            album: t.album?.title || 'Single',
+            artworkUrl: t.album?.cover_xl || t.album?.cover_big || '',
+            coverUrl: t.album?.cover_xl || t.album?.cover_big || '',
+            duration: t.duration || 200,
+            durationMs: (t.duration || 200) * 1000,
+            playable: true,
+          }));
+          return NextResponse.json({
+            artist: art?.name
+              ? {
+                  id,
+                  name: art.name,
+                  imageUrl: art.picture_xl || art.picture_big || '',
+                  avatarUrl: art.picture_xl || art.picture_big || '',
+                  followers: art.nb_fan || 0,
+                  genres: ['Music'],
+                }
+              : null,
+            tracks,
+          });
+        }
+        return NextResponse.json({ artist: null, tracks: [] });
+      }
+      case 'catalog_album': {
+        if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+        if (id.startsWith('itunes_alb_')) {
+          const cleanId = id.replace(/^itunes_alb_/, '');
+          const res = await fetch(`https://itunes.apple.com/lookup?id=${encodeURIComponent(cleanId)}&entity=song`, {
+            signal: AbortSignal.timeout(5000),
+          });
+          if (!res.ok) return NextResponse.json({ album: null, tracks: [] });
+          const data = await res.json();
+          const list = Array.isArray(data?.results) ? data.results : [];
+          const col = list.find((r: any) => r.collectionType === 'Album' || r.wrapperType === 'collection');
+          const trackEntries = list.filter((r: any) => r.wrapperType === 'track');
+          const cover = (col?.artworkUrl100 || trackEntries[0]?.artworkUrl100 || '').replace('100x100bb', '600x600bb');
+          return NextResponse.json({
+            album: col
+              ? {
+                  id,
+                  title: col.collectionName,
+                  name: col.collectionName,
+                  artists: [col.artistName],
+                  artistName: col.artistName,
+                  artworkUrl: cover,
+                  coverUrl: cover,
+                  releaseDate: col.releaseDate ? col.releaseDate.slice(0, 4) : '',
+                  totalTracks: trackEntries.length || col.trackCount || 0,
+                }
+              : null,
+            tracks: trackEntries.map((t: any) => ({
+              id: `itunes_${t.trackId}`,
+              canonicalId: `itunes_${t.trackId}`,
+              source: 'itunes',
+              title: t.trackName,
+              artists: [t.artistName],
+              artist: t.artistName,
+              album: col?.collectionName || t.collectionName || 'Album',
+              artworkUrl: cover,
+              coverUrl: cover,
+              duration: Math.floor((t.trackTimeMillis || 200000) / 1000),
+              durationMs: t.trackTimeMillis || 200000,
+              playable: true,
+            })),
+          });
+        }
+        if (/^\d+$/.test(id) || id.startsWith('dz_')) {
+          const cleanId = id.replace(/^dz_/, '');
+          const res = await fetch(`https://api.deezer.com/album/${encodeURIComponent(cleanId)}`, {
+            signal: AbortSignal.timeout(4500),
+          });
+          if (!res.ok) return NextResponse.json({ album: null, tracks: [] });
+          const alb = await res.json();
+          const cover = alb.cover_xl || alb.cover_big || '';
+          return NextResponse.json({
+            album: alb?.title
+              ? {
+                  id,
+                  title: alb.title,
+                  name: alb.title,
+                  artists: [alb.artist?.name || 'Artist'],
+                  artistName: alb.artist?.name || 'Artist',
+                  artworkUrl: cover,
+                  coverUrl: cover,
+                  releaseDate: alb.release_date ? String(alb.release_date).slice(0, 4) : '',
+                  totalTracks: alb.nb_tracks || alb.tracks?.data?.length || 0,
+                }
+              : null,
+            tracks: (alb.tracks?.data || []).map((t: any) => ({
+              id: `dz_${t.id}`,
+              canonicalId: `dz_${t.id}`,
+              source: 'deezer',
+              title: t.title,
+              artists: [t.artist?.name || alb.artist?.name || 'Artist'],
+              artist: t.artist?.name || alb.artist?.name || 'Artist',
+              album: alb.title,
+              artworkUrl: cover,
+              coverUrl: cover,
+              duration: t.duration || 200,
+              durationMs: (t.duration || 200) * 1000,
+              playable: true,
+            })),
+          });
+        }
+        return NextResponse.json({ album: null, tracks: [] });
+      }
       default:
         return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
     }

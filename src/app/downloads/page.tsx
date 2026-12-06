@@ -362,7 +362,7 @@ export default function DownloadsPage() {
           <NeoEmptyState
             icon={Upload}
             title="Your Offline Audio Vault is empty"
-            description="Drop local .flac / .mp3 / .wav files above or click Import Audio Files to play them offline through BitChord Studio EQ and AutoMix."
+            description="Drop local .flac / .mp3 / .wav files above or click Import Audio Files to play them offline through NeoTunes Studio EQ and AutoMix."
             actionText="Explore Streaming Catalog"
             onAction={() => router.push('/browse')}
           />

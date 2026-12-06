@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
+import { motion } from 'framer-motion';
 
 export interface TabItem<T extends string = string> {
   id: T;
@@ -24,6 +25,8 @@ export function NeoTabs<T extends string = string>({
   className = '',
   variant = 'segmented',
 }: NeoTabsProps<T>) {
+  const layoutGroupId = useId();
+
   if (variant === 'underline') {
     return (
       <div className={`flex items-center gap-6 border-b border-[var(--labelDivider)] overflow-x-auto scrollbar-none ${className}`}>
@@ -34,25 +37,27 @@ export function NeoTabs<T extends string = string>({
               key={tab.id}
               type="button"
               onClick={() => onChange(tab.id)}
-              className={`pb-3 text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all relative shrink-0 ${isActive
-                  ? 'text-[var(--keyColor)]'
-                  : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
-                }`}
+              className={`pb-3 text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-colors relative shrink-0 ${
+                isActive ? 'text-[var(--systemPrimary)]' : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+              }`}
             >
               {tab.icon && <span>{tab.icon}</span>}
               <span>{tab.label}</span>
               {typeof tab.count === 'number' && (
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] ${isActive
-                      ? 'bg-[var(--keyColor)]/20 text-[var(--keyColor)]'
-                      : 'bg-[var(--systemQuinary)] text-[var(--systemSecondary)]'
-                    }`}
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                    isActive ? 'bg-[var(--keyColor)]/20 text-[var(--keyColor)]' : 'bg-[var(--systemQuinary)] text-[var(--systemSecondary)]'
+                  }`}
                 >
                   {tab.count}
                 </span>
               )}
               {isActive && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[var(--keyColor)] rounded-full" />
+                <motion.span
+                  layoutId={`tab-underline-${layoutGroupId}`}
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-[var(--keyColor)] rounded-full"
+                />
               )}
             </button>
           );
@@ -63,7 +68,7 @@ export function NeoTabs<T extends string = string>({
 
   return (
     <div
-      className={`flex items-center gap-1 p-1 rounded-2xl border overflow-x-auto scrollbar-none ${className}`}
+      className={`flex items-center gap-1 p-1 rounded-full border overflow-x-auto scrollbar-none ${className}`}
       style={{
         backgroundColor: 'var(--surface-glass)',
         borderColor: 'var(--border-subtle)',
@@ -76,26 +81,33 @@ export function NeoTabs<T extends string = string>({
             key={tab.id}
             type="button"
             onClick={() => onChange(tab.id)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition-all duration-150 shrink-0 select-none ${isActive
-                ? 'shadow-sm'
-                : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] hover:bg-[var(--systemQuinary)]'
-              }`}
-            style={
+            className={`relative px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 cursor-pointer transition-colors duration-150 shrink-0 select-none ${
               isActive
-                ? { backgroundColor: 'var(--keyColorBG)', color: 'var(--keyColorText)' }
-                : undefined
-            }
+                ? 'text-[var(--keyColorText)]'
+                : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+            }`}
           >
-            {tab.icon && <span>{tab.icon}</span>}
-            <span>{tab.label}</span>
-            {typeof tab.count === 'number' && (
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${isActive ? 'bg-black/20 text-current' : 'bg-[var(--systemQuinary)] text-[var(--systemSecondary)]'
-                  }`}
-              >
-                {tab.count}
-              </span>
+            {isActive && (
+              <motion.span
+                layoutId={`tab-pill-${layoutGroupId}`}
+                transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.8 }}
+                className="absolute inset-0 rounded-full shadow-sm"
+                style={{ backgroundColor: 'var(--keyColorBG)' }}
+              />
             )}
+            <span className="relative z-10 flex items-center gap-1.5">
+              {tab.icon && <span>{tab.icon}</span>}
+              <span>{tab.label}</span>
+              {typeof tab.count === 'number' && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
+                    isActive ? 'bg-black/20 text-current' : 'bg-[var(--systemQuinary)] text-[var(--systemSecondary)]'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
+            </span>
           </button>
         );
       })}

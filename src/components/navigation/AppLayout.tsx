@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import { usePathname, useRouter } from 'next/navigation';
 import NeoHeader from './NeoHeader';
 import NeoSidebar from './NeoSidebar';
@@ -36,6 +37,8 @@ import {
   Radio,
   Sliders,
   Disc3,
+  Info,
+  HelpCircle,
 } from 'lucide-react';
 import NeoTuneLogo from './NeoTuneLogo';
 import Link from 'next/link';
@@ -97,8 +100,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         if (isAskNeoOpen) setIsAskNeoOpen(false);
       }
     };
+    const handleGlobalEvents = (e: Event) => {
+      if (e.type === 'neotunes:open-ask-neo') setIsAskNeoOpen(true);
+      if (e.type === 'neotunes:open-mobile-menu') setIsMobileMenuOpen(true);
+    };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('neotunes:open-ask-neo', handleGlobalEvents);
+    window.addEventListener('neotunes:open-mobile-menu', handleGlobalEvents);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('neotunes:open-ask-neo', handleGlobalEvents);
+      window.removeEventListener('neotunes:open-mobile-menu', handleGlobalEvents);
+    };
   }, [isMobileMenuOpen, isCmdKOpen, isAskNeoOpen, fullScreenPlayerOpen, setFullScreenPlayerOpen, router]);
 
   // Auth state listener
@@ -211,6 +224,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     { label: 'Listen Together', href: '/jam', icon: Radio },
                     { label: 'Spotify Import', href: '/spotify', icon: Disc3 },
                     { label: 'Profile', href: '/profile', icon: User },
+                    { label: 'About & Legal', href: '/about', icon: Info },
+                    { label: 'Help & Support', href: '/help', icon: HelpCircle },
                     { label: 'Settings', href: '/settings', icon: Settings },
                   ].map((item) => {
                     const Icon = item.icon;
@@ -255,7 +270,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {/* Main Content Column */}
         <div
           id="scrollable-page"
-          className={`flex-1 flex flex-col h-full overflow-hidden relative z-10 transition-[padding-inline-end] duration-300 ease-[cubic-bezier(0.215,0.61,0.355,1)] ${neoSidePanel ? 'md:pr-[320px]' : ''
+          className={`flex-1 min-w-0 w-full flex flex-col h-full overflow-hidden relative z-10 transition-[padding-inline-end] duration-300 ease-[cubic-bezier(0.215,0.61,0.355,1)] ${neoSidePanel ? 'md:pr-[320px]' : ''
             }`}
         >
           {!isPlayerView && (
@@ -267,10 +282,22 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           )}
 
           <main
-            className={`flex-1 relative ${isPlayerView ? 'h-full min-h-0 overflow-hidden pb-0' : 'overflow-y-auto scrollbar-none pb-44 md:pb-32 overscroll-y-contain'
+            className={`flex-1 relative ${isPlayerView ? 'h-full min-h-0 overflow-hidden pb-0' : 'overflow-y-auto scrollbar-none pb-44 md:pb-28 overscroll-y-contain'
               }`}
           >
-            {children}
+            {isPlayerView || reduceMotion ? (
+              children
+            ) : (
+              <motion.div
+                key={pathname}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className="min-h-full"
+              >
+                {children}
+              </motion.div>
+            )}
           </main>
 
           {!isPlayerView && <MiniPlayer />}

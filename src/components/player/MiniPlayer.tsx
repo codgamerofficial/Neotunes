@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { usePathname } from 'next/navigation';
 import {
   Play,
   Pause,
   SkipForward,
+  FastForward,
   SkipBack,
   Shuffle,
   Repeat,
@@ -369,56 +371,75 @@ export default function MiniPlayer() {
         </div>
       </div>
 
-      {/* Mobile Compact Glass Mini Player */}
+      {/* Mobile Floating iOS Capsule Mini Player */}
       {activeTrack && (
-        <div
-          onClick={() => setFullScreenPlayerOpen(true)}
-          className="md:hidden fixed bottom-[calc(64px+env(safe-area-inset-bottom,0px)+8px)] left-3 right-3 h-14 rounded-2xl glass-pill px-3 flex items-center gap-2.5 z-[9901] cursor-pointer text-[var(--systemPrimary)] active:scale-[0.99] transition-transform"
+        <motion.div
+          initial={{ y: 20, opacity: 0, scale: 0.96 }}
+          animate={{ y: 0, opacity: 1, scale: 1 }}
+          transition={{ type: 'spring', stiffness: 360, damping: 30, mass: 0.85 }}
+          className="md:hidden fixed bottom-[calc(62px+max(env(safe-area-inset-bottom,10px),10px)+10px)] left-3 right-3 z-[9901] pointer-events-none"
         >
-          <Artwork
-            source={resolveArtwork(activeTrack)}
-            size="small"
-            className="w-10 h-10 rounded-lg object-cover shrink-0 shadow-sm"
-            alt={activeTrack.title}
-          />
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-bold truncate">{activeTrack.title}</div>
-            <div className="text-[11px] text-[var(--systemSecondary)] truncate">{artistName}</div>
+          <div
+            onClick={() => setFullScreenPlayerOpen(true)}
+            className="ios-glass-capsule pointer-events-auto relative h-[56px] w-full rounded-full pl-2 pr-3 flex items-center gap-2.5 cursor-pointer text-[var(--systemPrimary)] ios-press overflow-hidden"
+          >
+            <div className="relative w-10 h-10 rounded-full overflow-hidden shrink-0 ring-1 ring-white/15 shadow-md">
+              <Artwork
+                source={resolveArtwork(activeTrack)}
+                size="small"
+                className={`w-full h-full object-cover transition-transform duration-500 ${isPlaying ? 'scale-105' : 'scale-100'}`}
+                alt={activeTrack.title}
+              />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-[13px] font-semibold leading-tight truncate">{activeTrack.title}</span>
+                {nerdStats.isLossless && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[8px] font-bold bg-[rgba(var(--keyColor-rgb),0.18)] text-[var(--keyColor)] shrink-0">
+                    HI-RES
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-[var(--systemSecondary)] truncate leading-tight mt-0.5">
+                {artistName}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              <motion.button
+                whileTap={{ scale: 0.86 }}
+                onClick={handlePlayToggle}
+                className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--systemPrimary)] hover:bg-[var(--systemPrimary)]/10 cursor-pointer shrink-0"
+                aria-label={isPlaying ? 'Pause' : 'Play'}
+              >
+                {isLoadingStream ? (
+                  <span className="block h-4 w-4 rounded-full border-2 border-[var(--keyColor)] border-t-transparent animate-spin" />
+                ) : isPlaying ? (
+                  <Pause className="h-[18px] w-[18px] fill-current" />
+                ) : (
+                  <Play className="h-[18px] w-[18px] fill-current ml-0.5" />
+                )}
+              </motion.button>
+              <motion.button
+                whileTap={{ scale: 0.86 }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  nextTrack();
+                }}
+                className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--systemPrimary)] hover:bg-[var(--systemPrimary)]/10 cursor-pointer shrink-0"
+                aria-label="Next track"
+              >
+                <FastForward className="h-[18px] w-[18px] fill-current" />
+              </motion.button>
+            </div>
+
+            {/* Ultra-sleek progress underline */}
+            <div className="pointer-events-none absolute bottom-0 left-5 right-5 h-[2px] bg-[var(--systemQuaternary)] rounded-full overflow-hidden">
+              <div className="h-full bg-[var(--keyColor)] transition-[width] duration-150" style={{ width: `${pct}%` }} />
+            </div>
           </div>
-          <button
-            onClick={handleLikeClick}
-            className={`p-1.5 cursor-pointer ${isLiked ? 'text-[var(--keyColor)]' : 'text-[var(--systemSecondary)]'}`}
-            aria-label="Like"
-          >
-            <Heart className={`h-4 w-4 ${isLiked ? 'fill-current' : ''}`} />
-          </button>
-          <button
-            onClick={handlePlayToggle}
-            className="p-1.5 text-[var(--systemPrimary)] cursor-pointer"
-            aria-label={isPlaying ? 'Pause' : 'Play'}
-          >
-            {isLoadingStream ? (
-              <span className="block h-4 w-4 rounded-full border-2 border-[var(--keyColor)] border-t-transparent animate-spin" />
-            ) : isPlaying ? (
-              <Pause className="h-5 w-5 fill-current" />
-            ) : (
-              <Play className="h-5 w-5 fill-current" />
-            )}
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              nextTrack();
-            }}
-            className="p-1.5 text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] cursor-pointer"
-            aria-label="Next track"
-          >
-            <SkipForward className="h-4 w-4 fill-current" />
-          </button>
-          <div className="absolute bottom-0 left-3 right-3 h-[2px] bg-[var(--systemQuaternary)] rounded-full overflow-hidden">
-            <div className="h-full bg-[var(--keyColor)] transition-[width] duration-150" style={{ width: `${pct}%` }} />
-          </div>
-        </div>
+        </motion.div>
       )}
 
       <EqualizerModal isOpen={showEqModal} onClose={() => setShowEqModal(false)} />

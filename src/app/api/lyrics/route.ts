@@ -18,48 +18,92 @@ export interface LyricsProviderMeta {
 export const ALL_LYRICS_PROVIDERS: LyricsProviderMeta[] = [
   { id: 'lrc_red', label: 'lrc.red (Apple Syllable)' },
   { id: 'bini_lyrics', label: 'BiniLyrics' },
-  { id: 'better_lyrics', label: 'BetterLyrics' },
-  { id: 'better_lyrics_portato', label: 'BetterLyrics Portato' },
   { id: 'lyrics_plus', label: 'LyricsPlus' },
   { id: 'unison', label: 'Unison' },
-  { id: 'youtube_captions', label: 'YouTube Captions' },
   { id: 'lrclib', label: 'LRCLIB' },
-  { id: 'neotunes_canonical', label: 'NeoTunes Archive' },
+  { id: 'better_lyrics', label: 'BetterLyrics' },
+  { id: 'better_lyrics_portato', label: 'BetterLyrics Portato' },
+  { id: 'youtube_captions', label: 'YouTube Captions' },
 ];
 
-const CANONICAL_SYNCED_LYRICS: Record<string, string> = {
-  lemonade: `[00:00.00] Lemonade - Diljit Dosanjh
-[00:08.00] Diljit Dosanjh - Roar
-[00:15.00] Soniye tu lagdi eh sohni kudiye
-[00:23.00] Tera ni main lover, tera ni main lover
-[00:32.00] Lemonade jattiye ni thand paaye
-[00:40.00] Tere mere pyar di shuruat hove`,
-  'maney na': `[00:00.00] Maney Na - Nish
-[00:06.00] Mon Maane Na, Aamar Mon Maane Na
-[00:14.00] Tui Chara Keu Aamake Bujhe Na
-[00:22.00] Ei Bhabe Dhore Rakh Tui Aamake
-[00:30.00] Chonchol Ei Bhalobashay`,
-  kesariya: `[00:00.00] Kesariya - Arijit Singh
-[00:10.00] Mujhko Kitna Pyaar Hai Tumse
-[00:18.00] Jabse Mile Ho Tum Mujhko
-[00:26.00] Kesariya Tera Ishq Hai Piya
-[00:33.00] Rang Jaun Jo Main Hath Lagaun`,
-};
-
 function cleanTitle(raw: string): string {
-  return raw
-    .replace(/\(.*?\)/g, '')
-    .replace(/\[.*?\]/g, '')
-    .replace(/official|video|audio|lyric|full song/gi, '')
-    .split(/[|\-/]/)[0]
-    ?.trim() || raw.trim();
+  return (
+    raw
+      .replace(/\(.*?\)/g, ' ')
+      .replace(/\[.*?\]/g, ' ')
+      .replace(/\b(official\s+(?:video|audio|music\s+video|lyric\s+video)|full\s+(?:song|video)|video\s+song|song\s+promo|promo|lyrics?|audio)\b/gi, ' ')
+      .split(/[|\/]/)[0]
+      ?.replace(/\s+-\s+.*$/, '')
+      .replace(/\s+/g, ' ')
+      .trim() || raw.trim()
+  );
 }
 
 function cleanArtist(raw: string): string {
-  return raw
-    .split(/[,&]|feat\.|ft\.|-|Topic/i)[0]
-    ?.replace(/official|vevo/gi, '')
+  const first = raw
+    .split(/[,&]|feat\.|ft\.|\bwith\b|\bx\b|-|Topic/i)[0]
+    ?.replace(/\b(official|vevo|music|records|youtube)\b/gi, '')
+    .replace(/\s+/g, ' ')
     .trim() || '';
+  if (/^(unknown artist|various artists|youtube|artist)$/i.test(first)) return '';
+  return first;
+}
+
+function normStr(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s\u0900-\u097f\u0980-\u09ff\u0a00-\u0a7f]/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function scoreLyricCandidate(
+  candTitle: string | undefined,
+  candArtist: string | undefined,
+  candDurSec: number | undefined,
+  targetTitle: string,
+  targetArtist: string,
+  targetDurationMs: number
+): number {
+  const cTitle = normStr(cleanTitle(candTitle || ''));
+  const tTitle = normStr(targetTitle);
+  if (!cTitle || !tTitle) return -1;
+
+  // Check title containment or token match
+  let score = 0;
+  if (cTitle === tTitle) score += 60;
+  else if (cTitle.includes(tTitle) || tTitle.includes(cTitle)) score += 45;
+  else {
+    const tTokens = tTitle.split(' ').filter((w) => w.length >= 2);
+    const cTokens = new Set(cTitle.split(' '));
+    const overlap = tTokens.filter((w) => cTokens.has(w)).length;
+    if (tTokens.length === 0 || overlap / tTokens.length < 0.6) return -1;
+    score += 30 * (overlap / tTokens.length);
+  }
+
+  // Validate artist if both exist (reject blatantly mismatched artists)
+  const cArt = normStr(candArtist || '');
+  const tArt = normStr(targetArtist || '');
+  if (tArt && cArt) {
+    const tArtWords = tArt.split(' ').filter((w) => w.length >= 2);
+    const matchesArtist =
+      cArt.includes(tArt) ||
+      tArt.includes(cArt) ||
+      tArtWords.some((w) => cArt.includes(w));
+    if (!matchesArtist) return -1;
+    score += 30;
+  }
+
+  // Validate duration drift (max 25s tolerance unless target duration unknown)
+  if (targetDurationMs > 0 && candDurSec && candDurSec > 0) {
+    const diffSec = Math.abs(targetDurationMs / 1000 - candDurSec);
+    if (diffSec > 25) return -1;
+    score += Math.max(0, 20 - diffSec);
+  }
+
+  return score;
 }
 
 async function safeFetchText(url: string, timeoutMs = 4500): Promise<string | null> {
@@ -115,25 +159,24 @@ async function queryProvider(
   videoId: string,
   album: string
 ): Promise<RichLyricLine[] | null> {
-  const secs = durationMs > 0 ? Math.floor(durationMs / 1000) : 0;
+  const secs = durationMs > 0 ? Math.round(durationMs / 1000) : 0;
 
   switch (id) {
-    case 'neotunes_canonical': {
-      const low = title.toLowerCase();
-      for (const [key, lrc] of Object.entries(CANONICAL_SYNCED_LYRICS)) {
-        if (low.includes(key)) return parseLrcLyrics(lrc);
-      }
-      return null;
-    }
-
     case 'bini_lyrics': {
       const qs = new URLSearchParams({ track: title, artist });
       if (album) qs.set('album', album);
       if (secs > 0) qs.set('duration', String(secs));
-      const data = await safeFetchJson<{ results?: Array<{ lyricsUrl?: string; isrc?: string }> }>(
-        `https://lyrics-api.binimum.org/?${qs.toString()}`
-      );
-      const hit = data?.results?.[0];
+      const data = await safeFetchJson<{
+        results?: Array<{ lyricsUrl?: string; isrc?: string; track_name?: string; artist_name?: string; duration?: number }>;
+      }>(`https://lyrics-api.binimum.org/?${qs.toString()}`);
+      const ranked = (data?.results || [])
+        .map((r) => ({
+          r,
+          s: scoreLyricCandidate(r.track_name || title, r.artist_name, r.duration, title, artist, durationMs),
+        }))
+        .filter((x) => x.r.lyricsUrl && x.s >= 0)
+        .sort((a, b) => b.s - a.s);
+      const hit = ranked[0]?.r || data?.results?.[0];
       if (!hit?.lyricsUrl) return null;
       const ttml = await safeFetchText(hit.lyricsUrl);
       if (!ttml) return null;
@@ -146,7 +189,14 @@ async function queryProvider(
       const data = await safeFetchJson<{ hits?: Array<{ isrc?: string; title?: string; artist?: string; duration?: number }> }>(
         `https://lrc.red/search.json?${qs.toString()}`
       );
-      const hit = data?.hits?.find((h) => h.isrc && (h.title || '').toLowerCase().includes(title.toLowerCase().slice(0, 6)));
+      const ranked = (data?.hits || [])
+        .map((h) => ({
+          h,
+          s: scoreLyricCandidate(h.title, h.artist, h.duration, title, artist, durationMs),
+        }))
+        .filter((x) => x.h.isrc && x.s >= 0)
+        .sort((a, b) => b.s - a.s);
+      const hit = ranked[0]?.h;
       if (!hit?.isrc) return null;
       const ttml = await safeFetchText(`https://lrc.red/s/${encodeURIComponent(hit.isrc.toUpperCase())}.ttml`);
       if (!ttml) return null;
@@ -170,12 +220,23 @@ async function queryProvider(
     }
 
     case 'lyrics_plus': {
-      const mirrors = ['https://lyricsplus.prjktla.my.id', 'https://lyricsplus.binimum.org'];
+      const mirrors = ['https://lyricsplus.binimum.org', 'https://lyricsplus.prjktla.my.id'];
       const qs = new URLSearchParams({ title, artist });
       if (secs > 0) qs.set('duration', String(secs));
       if (album) qs.set('album', album);
       for (const m of mirrors) {
         const data = await safeFetchJson<any>(`${m}/v2/lyrics/get?${qs.toString()}`);
+        if (data?.metadata) {
+          const s = scoreLyricCandidate(
+            data.metadata.title,
+            data.metadata.artist,
+            data.metadata.duration ? data.metadata.duration / 1000 : undefined,
+            title,
+            artist,
+            durationMs
+          );
+          if (s < 0) continue;
+        }
         const parsed = parseLyricsPlusResponse(data);
         if (parsed.length) return parsed;
       }
@@ -210,7 +271,7 @@ async function queryProvider(
         const capLines: RichLyricLine[] = [];
         for (const ev of json3.events) {
           const txt = (ev.segs || []).map((s) => s.utf8 || '').join('').replace(/\s+/g, ' ').trim();
-          if (!txt || txt === '\n') continue;
+          if (!txt || txt === '\n' || /^\[?(music|applause|laughter)\]?$/i.test(txt)) continue;
           const tStart = ev.tStartMs || 0;
           capLines.push({
             timeMs: tStart,
@@ -228,18 +289,29 @@ async function queryProvider(
 
     case 'lrclib': {
       if (artist && title) {
-        const exact = await safeFetchJson<any>(
-          `https://lrclib.net/api/get?artist_name=${encodeURIComponent(artist)}&track_name=${encodeURIComponent(title)}`
-        );
-        if (exact?.syncedLyrics) return parseLrcLyrics(exact.syncedLyrics);
-        if (exact?.plainLyrics) return parsePlainLyrics(exact.plainLyrics, durationMs);
+        const qs = new URLSearchParams({ artist_name: artist, track_name: title });
+        if (secs > 0) qs.set('duration', String(secs));
+        if (album) qs.set('album_name', album);
+        const exact = await safeFetchJson<any>(`https://lrclib.net/api/get?${qs.toString()}`);
+        if (exact && !exact.instrumental) {
+          if (exact.syncedLyrics) return parseLrcLyrics(exact.syncedLyrics);
+          if (exact.plainLyrics) return parsePlainLyrics(exact.plainLyrics, durationMs);
+        }
       }
       const list = await safeFetchJson<any[]>(
         `https://lrclib.net/api/search?q=${encodeURIComponent(`${artist} ${title}`.trim())}`
       );
-      const hit = Array.isArray(list)
-        ? list.find((r) => (r.syncedLyrics || r.plainLyrics) && String(r.trackName || '').toLowerCase().includes(title.toLowerCase().slice(0, 5)))
-        : null;
+      const ranked = (Array.isArray(list) ? list : [])
+        .filter((r) => !r.instrumental && (r.syncedLyrics || r.plainLyrics))
+        .map((r) => ({
+          r,
+          s:
+            scoreLyricCandidate(r.trackName, r.artistName, r.duration, title, artist, durationMs) +
+            (r.syncedLyrics ? 40 : 0),
+        }))
+        .filter((x) => x.s >= 0)
+        .sort((a, b) => b.s - a.s);
+      const hit = ranked[0]?.r;
       if (!hit) return null;
       if (hit.syncedLyrics) return parseLrcLyrics(hit.syncedLyrics);
       if (hit.plainLyrics) return parsePlainLyrics(hit.plainLyrics, durationMs);
@@ -272,40 +344,71 @@ export async function GET(request: Request) {
     ? [forcedProvider]
     : orderParam
       ? orderParam.split(',').filter(Boolean)
-      : ['lrc_red', 'bini_lyrics', 'better_lyrics', 'better_lyrics_portato', 'lyrics_plus', 'unison', 'lrclib', 'youtube_captions', 'neotunes_canonical'];
+      : ['lrc_red', 'bini_lyrics', 'lyrics_plus', 'lrclib', 'unison', 'youtube_captions'];
+
+  let bestPlain: { pid: string; lines: RichLyricLine[] } | null = null;
+  let bestLine: { pid: string; lines: RichLyricLine[] } | null = null;
 
   for (const pid of requestedOrder) {
     const rawLines = await queryProvider(pid, title, artist, durationMs, videoId, album);
-    if (rawLines && rawLines.length > 0) {
-      const timingKind = detectTimingKind(rawLines);
-      const richLines = timingKind === 'plain' ? rawLines : withInstrumentalGaps(rawLines);
-      const meta = ALL_LYRICS_PROVIDERS.find((p) => p.id === pid) || { id: pid, label: pid };
+    if (!rawLines || rawLines.length === 0) continue;
 
-      // Provide both NeoTunes rich word-synced lines AND legacy `{ time, text }` array for backwards compatibility
-      const legacyLines = richLines
-        .filter((l) => !l.isGap)
-        .map((l) => ({
-          time: l.timeMs / 1000,
-          text: l.text,
-        }));
+    const timingKind = detectTimingKind(rawLines);
 
-      return NextResponse.json({
-        providerId: meta.id,
-        providerLabel: meta.label,
-        timingKind,
-        richLines,
-        lyrics: legacyLines,
-        availableProviders: ALL_LYRICS_PROVIDERS,
-      });
+    // If user explicitly picked a provider, or we found true word/syllable sync, return immediately
+    if (forcedProvider || timingKind === 'syllable') {
+      return buildLyricsResponse(pid, timingKind, rawLines);
     }
+
+    // Prefer synced line timing over unsynced plain lyrics; continue only while looking for syllable sync from high-priority providers
+    if (timingKind === 'line' && !bestLine) {
+      bestLine = { pid, lines: rawLines };
+      // If LRCLIB/Captions returned clean line-sync, return immediately instead of stalling on dead legacy endpoints
+      if (pid === 'lrclib' || pid === 'youtube_captions' || pid === 'unison') {
+        return buildLyricsResponse(pid, 'line', rawLines);
+      }
+    } else if (timingKind === 'plain' && !bestPlain) {
+      bestPlain = { pid, lines: rawLines };
+    }
+  }
+
+  if (bestLine) {
+    return buildLyricsResponse(bestLine.pid, 'line', bestLine.lines);
+  }
+  if (bestPlain) {
+    return buildLyricsResponse(bestPlain.pid, 'plain', bestPlain.lines);
   }
 
   return NextResponse.json({
     providerId: null,
     providerLabel: null,
     timingKind: 'plain',
+    isSynced: false,
     richLines: [],
     lyrics: null,
+    availableProviders: ALL_LYRICS_PROVIDERS,
+  });
+}
+
+function buildLyricsResponse(pid: string, timingKind: 'syllable' | 'line' | 'plain', rawLines: RichLyricLine[]) {
+  const richLines = timingKind === 'plain' ? rawLines : withInstrumentalGaps(rawLines);
+  const meta = ALL_LYRICS_PROVIDERS.find((p) => p.id === pid) || { id: pid, label: pid };
+  const label = timingKind === 'plain' ? `${meta.label} (Unsynced)` : meta.label;
+
+  const legacyLines = richLines
+    .filter((l) => !l.isGap)
+    .map((l) => ({
+      time: l.timeMs / 1000,
+      text: l.text,
+    }));
+
+  return NextResponse.json({
+    providerId: meta.id,
+    providerLabel: label,
+    timingKind,
+    isSynced: timingKind !== 'plain',
+    richLines,
+    lyrics: legacyLines,
     availableProviders: ALL_LYRICS_PROVIDERS,
   });
 }

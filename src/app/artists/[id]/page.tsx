@@ -87,8 +87,32 @@ export default function SingleArtistPage() {
           } catch { }
         }
 
+        // 1b. Resolve iTunes / Deezer Artist IDs directly
+        if (!fetchedArtist && (rawId.startsWith('itunes_') || rawId.startsWith('dz_'))) {
+          try {
+            const res = await fetch(`/api/ytmusic?action=catalog_artist&id=${encodeURIComponent(rawId)}`);
+            if (res.ok) {
+              const data = await res.json();
+              if (data.artist) {
+                fetchedArtist = {
+                  id: rawId,
+                  canonicalId: rawId,
+                  source: rawId.startsWith('dz_') ? 'deezer' : 'itunes',
+                  sourceId: rawId,
+                  name: data.artist.name,
+                  imageUrl: data.artist.imageUrl || '',
+                  avatarUrl: data.artist.avatarUrl || '',
+                  genres: data.artist.genres || [],
+                  followers: data.artist.followers || 0,
+                };
+                fetchedTracks = data.tracks || [];
+              }
+            }
+          } catch {}
+        }
+
         // 2. Fallback to Spotify / Search
-        if (!fetchedArtist && (rawId.startsWith('spotify:') || rawId.length >= 16)) {
+        if (!fetchedArtist && (rawId.startsWith('spotify:') || (!rawId.startsWith('itunes_') && !rawId.startsWith('dz_') && rawId.length >= 16))) {
           fetchedArtist = await spotifyProvider.getArtist(rawId);
           if (fetchedArtist) {
             fetchedTracks = await spotifyProvider.getArtistTopTracks(fetchedArtist.sourceId || rawId);

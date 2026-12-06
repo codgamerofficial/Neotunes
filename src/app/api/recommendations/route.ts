@@ -4,6 +4,7 @@ import { getSpotifyAccessToken } from '@/services/spotify';
 import { sql, ensureDbUser, isDbAvailable, markDbUnavailable } from '@/lib/db';
 
 import { formatDbTrack } from '@/lib/metadata';
+import { isGenericArtistName, isSpamOrPromoTitle } from '@/lib/searchEngine/normalizer';
 
 async function fetchGuestCuratedTracks(seedQuery?: string): Promise<any[]> {
   try {
@@ -12,7 +13,9 @@ async function fetchGuestCuratedTracks(seedQuery?: string): Promise<any[]> {
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data?.data) && data.data.length > 0) {
-        return data.data.map((item: any) => ({
+        return data.data
+          .filter((item: any) => !isSpamOrPromoTitle(item?.title, item?.artist?.name) && !isGenericArtistName(item?.artist?.name))
+          .map((item: any) => ({
           id: `dz_${item.id}`,
           title: item.title,
           artist: { id: String(item.artist?.id || 'dz'), name: item.artist?.name || 'Artist' },

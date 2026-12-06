@@ -7,9 +7,29 @@ import { usePlaybackStore } from '@/store/playback-store';
 import { useToast } from '@/components/ui/NeoToast';
 import type { YtmMusicItem, YtmShelf } from '@/services/ytmusic/innertubeService';
 import type { Track } from '@/types';
+import { cleanTitle, isGenericArtistName, isSpamOrPromoTitle } from '@/lib/searchEngine/normalizer';
+
+function extractArtistFromSubtitle(sub: string): string {
+  const token = (sub || '')
+    .split('•')
+    .map((s) => s.trim())
+    .find(
+      (s) =>
+        s.length > 0 &&
+        !/^(song|video|album|ep|single|playlist)$/i.test(s) &&
+        !/^\d{1,2}:\d{2}/.test(s) &&
+        !/\b(views?|plays?|subscribers?)\b/i.test(s) &&
+        !isGenericArtistName(s)
+    );
+  return token || 'Artist';
+}
 
 function ytmItemToTrack(item: YtmMusicItem): Track {
-  const artistNames = item.artists.length > 0 ? item.artists.map((a) => a.name) : [item.subtitle.split('•')[0]?.trim() || 'Artist'];
+  const artistNames =
+    item.artists.length > 0
+      ? item.artists.map((a) => a.name).filter((n) => !isGenericArtistName(n))
+      : [];
+  const resolvedArtists = artistNames.length > 0 ? artistNames : [extractArtistFromSubtitle(item.subtitle)];
   const highArt = item.thumbnail?.replace(/=w\d+-h\d+/, '=w600-h600') || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`;
   return {
     id: `yt_${item.id}`,
@@ -17,10 +37,10 @@ function ytmItemToTrack(item: YtmMusicItem): Track {
     source: 'youtube',
     sourceId: item.id,
     sourceType: 'youtube',
-    title: item.title,
-    artists: artistNames,
-    artist: artistNames.join(', '),
-    album: item.album?.name || 'YouTube Music',
+    title: cleanTitle(item.title),
+    artists: resolvedArtists,
+    artist: resolvedArtists.join(', '),
+    album: item.album?.name || 'Single',
     artworkUrl: highArt,
     coverUrl: highArt,
     duration: item.durationSec || 210,
@@ -61,7 +81,13 @@ export default function ShelfGrid({ shelf }: { shelf: YtmShelf }) {
   const { playTrack, addToQueue } = usePlaybackStore();
   const { showToast } = useToast();
 
-  if (!shelf || !shelf.items?.length) return null;
+  const cleanItems = (shelf?.items || []).filter((item) => {
+    if (item.kind !== 'song' && item.kind !== 'video') return true;
+    const art = item.artists.map((a) => a.name).join(', ') || item.subtitle;
+    return !isSpamOrPromoTitle(item.title, art);
+  });
+
+  if (!shelf || cleanItems.length === 0) return null;
 
   const scrollByViewport = (dir: -1 | 1) => {
     const el = scrollerRef.current;
@@ -71,7 +97,7 @@ export default function ShelfGrid({ shelf }: { shelf: YtmShelf }) {
 
   const handleOpenItem = (item: YtmMusicItem) => {
     if (item.kind === 'song' || item.kind === 'video') {
-      const siblingSongs = shelf.items.filter((i) => i.kind === 'song' || i.kind === 'video').map(ytmItemToTrack);
+      const siblingSongs = cleanItems.filter((i) => i.kind === 'song' || i.kind === 'video').map(ytmItemToTrack);
       const track = ytmItemToTrack(item);
       playTrack(track, siblingSongs.length > 0 ? siblingSongs : [track]);
       return;
@@ -93,7 +119,7 @@ export default function ShelfGrid({ shelf }: { shelf: YtmShelf }) {
 
   // Track-row shelf layout (Apple Music TrackLockupsShelf style)
   if (shelf.layout === 'tracks') {
-    const songs = shelf.items.slice(0, 12).map(ytmItemToTrack);
+    const songs = cleanItems.slice(0, 12).map(ytmItemToTrack);
     return (
       <section className="space-y-3">
         <div className="flex items-baseline justify-between">
@@ -174,7 +200,7 @@ export default function ShelfGrid({ shelf }: { shelf: YtmShelf }) {
           ref={scrollerRef}
           className="flex gap-4 overflow-x-auto scrollbar-none scroll-smooth snap-x snap-mandatory pb-1"
         >
-          {shelf.items.map((item) => {
+          {cleanItems.map((item) => {
             const isCircle = shelf.layout === 'circle' || item.kind === 'artist';
             const isVideo = shelf.layout === 'video' || item.wide;
             const thumb = item.thumbnail?.replace(/=w\d+-h\d+/, '=w544-h544') || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`;

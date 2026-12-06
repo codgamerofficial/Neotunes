@@ -2,7 +2,8 @@
 
 import React from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { ArrowLeft, Menu, Search, Sparkles, Settings, Command, BarChart3 } from 'lucide-react';
+import { ArrowLeft, Menu, Search, Sparkles, Settings, Command, BarChart3, History, Play } from 'lucide-react';
+import { NeoTunesMark } from './NeoTuneLogo';
 
 export interface NeoHeaderProps {
   onOpenMobileMenu?: () => void;
@@ -20,34 +21,25 @@ export function NeoHeader({
 
   if (pathname === '/player') return null;
 
-  const showBackButton =
-    pathname !== '/' && !['/search', '/browse', '/library', '/profile'].includes(pathname);
+  const isHome = pathname === '/';
+  const isSearch = pathname.startsWith('/search');
+  const isMainTab = isHome || ['/browse', '/radio', '/library'].some((p) => pathname === p);
+  const showBackButton = !isMainTab && !isSearch;
 
-  const getPageTitle = () => {
-    if (pathname === '/') return 'Home';
-    if (pathname.startsWith('/search')) return 'Search';
-    if (pathname.startsWith('/browse')) return 'New & Explore';
-    if (pathname.startsWith('/library')) return 'Library';
-    if (pathname.startsWith('/replay')) return 'Replay';
-    if (pathname.startsWith('/addons')) return 'Addons';
-    if (pathname.startsWith('/audio')) return 'Audio Lab';
-    if (pathname.startsWith('/jam')) return 'Listen Together';
-    if (pathname.startsWith('/spotify')) return 'Spotify Import';
-    if (pathname.startsWith('/profile')) return 'Profile';
-    if (pathname.startsWith('/history')) return 'History';
-    if (pathname.startsWith('/downloads')) return 'Downloads & Local';
-    if (pathname.startsWith('/liked')) return 'Liked Songs';
-    if (pathname.startsWith('/settings')) return 'Settings';
-    return 'NeoTunes';
-  };
+  const currentYearShort = String(new Date().getFullYear()).slice(-2);
 
   return (
-    <header className="h-14 px-4 md:px-8 flex items-center justify-between bg-[var(--systemHeaderMaterialSover)] backdrop-blur-2xl border-b border-[var(--labelDivider)] z-30 shrink-0 sticky top-0">
-      <div className="flex items-center gap-3 min-w-0">
+    <header
+      className={`${
+        isSearch ? 'hidden md:flex' : 'flex'
+      } h-14 px-3.5 sm:px-5 md:px-8 items-center justify-between gap-2 bg-[var(--systemHeaderMaterialSover)] backdrop-blur-2xl md:border-b md:border-[var(--labelDivider)] z-30 shrink-0 sticky top-0`}
+    >
+      {/* Left Region */}
+      <div className="flex items-center gap-2.5 min-w-0">
         {showBackButton ? (
           <button
             onClick={() => router.back()}
-            className="p-2 rounded-full bg-[var(--systemQuinary)] border border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] transition-colors cursor-pointer active:scale-95"
+            className="h-9 w-9 rounded-full ios-glass-capsule text-[var(--systemPrimary)] flex items-center justify-center cursor-pointer ios-press shrink-0"
             aria-label="Go back"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -55,15 +47,29 @@ export function NeoHeader({
         ) : (
           <button
             onClick={onOpenMobileMenu}
-            className="p-2 rounded-full bg-[var(--systemQuinary)] border border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] md:hidden cursor-pointer active:scale-95"
+            className="h-9 w-9 rounded-full ios-glass-capsule text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] md:hidden flex items-center justify-center cursor-pointer ios-press shrink-0"
             aria-label="Open menu"
           >
             <Menu className="h-4 w-4" />
           </button>
         )}
 
-        <span className="text-base font-bold md:hidden truncate">{getPageTitle()}</span>
+        {/* Mobile Home Brand + Replay '26 Pill (matching iOS Showcase) */}
+        {isHome && (
+          <div className="flex md:hidden items-center gap-2 min-w-0">
+            <NeoTunesMark size={24} />
+            <button
+              type="button"
+              onClick={() => router.push('/replay')}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-[10px] font-extrabold tracking-wider text-emerald-300 uppercase ios-press cursor-pointer"
+            >
+              <span>REPLAY&apos;{currentYearShort}</span>
+              <Play className="h-2.5 w-2.5 fill-current" />
+            </button>
+          </div>
+        )}
 
+        {/* Desktop Command Palette Search Trigger */}
         {pathname !== '/search' && (
           <button
             onClick={onOpenCmdK}
@@ -78,37 +84,55 @@ export function NeoHeader({
         )}
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
-        {pathname !== '/search' && (
-          <button
-            onClick={() => router.push('/search')}
-            className="p-2 rounded-full bg-[var(--systemQuinary)] border border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] md:hidden cursor-pointer active:scale-95"
-            aria-label="Search"
-          >
-            <Search className="h-4 w-4" />
-          </button>
-        )}
-
+      {/* Right Region: Floating Frosted iOS Action Capsule */}
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Desktop Controls */}
         <button
           onClick={() => router.push('/replay')}
-          className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--systemQuinary)] hover:bg-[var(--systemQuaternary)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--systemPrimary)] cursor-pointer transition-colors"
+          className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--systemQuinary)] hover:bg-[var(--systemQuaternary)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--systemPrimary)] cursor-pointer transition-colors"
           title="NeoTunes Replay Stats"
         >
           <BarChart3 className="h-3.5 w-3.5 text-[var(--keyColor)]" />
           <span>Replay</span>
         </button>
 
+        {/* Mobile Unified Glass Utility Pill */}
+        <div className="flex md:hidden items-center gap-1 p-1 rounded-full ios-glass-capsule">
+          <button
+            onClick={() => router.push('/history')}
+            aria-label="Listening History"
+            className="h-7 w-7 rounded-full flex items-center justify-center text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] ios-press cursor-pointer"
+          >
+            <History className="h-3.5 w-3.5" />
+          </button>
+          <button
+            onClick={onOpenAskNeo}
+            className="flex items-center gap-1 px-2.5 h-7 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] text-[11px] font-bold ios-press cursor-pointer whitespace-nowrap"
+          >
+            <Sparkles className="h-3 w-3 shrink-0" />
+            <span>Ask Neo</span>
+          </button>
+          <button
+            onClick={() => router.push('/settings')}
+            aria-label="Settings"
+            className="h-7 w-7 rounded-full bg-[var(--systemQuinary)] flex items-center justify-center text-[var(--systemPrimary)] ios-press cursor-pointer"
+          >
+            <Settings className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* Desktop Ask Neo & Settings */}
         <button
           onClick={onOpenAskNeo}
-          className="flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] text-xs font-semibold hover:brightness-110 active:scale-95 transition-all cursor-pointer shadow-sm"
+          className="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] text-xs font-semibold hover:brightness-110 active:scale-95 transition-all cursor-pointer shadow-sm whitespace-nowrap shrink-0"
         >
-          <Sparkles className="h-3.5 w-3.5" />
-          <span className="hidden xs:inline sm:inline">Ask Neo</span>
+          <Sparkles className="h-3.5 w-3.5 shrink-0" />
+          <span>Ask Neo</span>
         </button>
 
         <button
           onClick={() => router.push('/settings')}
-          className="p-2 rounded-full bg-[var(--systemQuinary)] hover:bg-[var(--systemQuaternary)] border border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] cursor-pointer transition-colors active:scale-95"
+          className="hidden md:flex p-2 rounded-full bg-[var(--systemQuinary)] hover:bg-[var(--systemQuaternary)] border border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] cursor-pointer transition-colors active:scale-95"
           title="Settings"
           aria-label="Settings"
         >

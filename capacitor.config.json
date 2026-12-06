@@ -6,7 +6,7 @@
   "server": {
     "url": "https://neotunes.vercel.app",
     "androidScheme": "https",
-    "cleartext": true,
+    "cleartext": false,
     "allowNavigation": [
       "*.neotunes.vercel.app",
       "neotunes.vercel.app",
@@ -16,18 +16,21 @@
       "*.spotify.com",
       "*.supabase.co",
       "*.deezer.com",
-      "*.unsplash.com"
+      "*.unsplash.com",
+      "*.audius.co",
+      "*.archive.org",
+      "*.r2.cloudflarestorage.com"
     ]
   },
   "android": {
-    "allowMixedContent": true,
+    "allowMixedContent": false,
     "captureInput": true,
-    "backgroundColor": "#070A12"
+    "backgroundColor": "#000000"
   },
   "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 2000,
-      "backgroundColor": "#070A12",
+      "launchShowDuration": 1800,
+      "backgroundColor": "#000000",
       "showSpinner": false
     }
   }

@@ -127,15 +127,42 @@ function artistsOf(list: any): YtmArtistRef[] {
     .map((a) => ({ name: String(a.name), id: a.channel_id ?? null }));
 }
 
+function parseArtistsFromSubtitle(sub: string): YtmArtistRef[] {
+  if (!sub) return [];
+  const cleanTokens = sub
+    .split('•')
+    .map((s) => s.trim())
+    .filter(
+      (s) =>
+        s.length > 0 &&
+        !/^(song|video|album|ep|single|playlist)$/i.test(s) &&
+        !/^\d{1,2}:\d{2}(:\d{2})?$/.test(s) &&
+        !/\b(views?|plays?|subscribers?|songs?|tracks?)\b/i.test(s)
+    );
+  if (cleanTokens.length === 0) return [];
+  return cleanTokens[0]!
+    .split(/,|&|\bfeat\.?\b|\bft\.?\b/i)
+    .map((n) => n.trim())
+    .filter((n) => n.length > 0 && n.toLowerCase() !== 'youtube')
+    .map((name) => ({ name, id: null }));
+}
+
 function mapResponsiveItem(node: AnyNode): YtmMusicItem | null {
   const linked = linkOf(node.endpoint)?.browseId;
   const id = node.id ?? (linked?.startsWith('MPLAUC') ? linked.slice(4) : linked);
   if (!id) return null;
+  if (node.item_type === 'non_music_track' || node.item_type === 'podcast' || node.item_type === 'episode') {
+    return null;
+  }
   const kind = kindOf(node.item_type, id);
-  const artists = artistsOf(node.artists ?? node.authors ?? (node.author ? [node.author] : undefined));
+  const rawSub = textOf(node.subtitle);
+  let artists = artistsOf(node.artists ?? node.authors ?? (node.author ? [node.author] : undefined));
+  if (artists.length === 0 && kind !== 'artist' && rawSub) {
+    artists = parseArtistsFromSubtitle(rawSub);
+  }
   const album: YtmAlbumRef | null = node.album ? { name: node.album.name, id: node.album.id ?? null } : null;
   const title = (kind === 'artist' ? node.name : undefined) ?? node.title ?? node.name ?? '';
-  const sub = textOf(node.subtitle) || artists.map((a) => a.name).join(', ');
+  const sub = rawSub || artists.map((a) => a.name).join(', ');
 
   return {
     kind,
@@ -474,24 +501,29 @@ export async function fetchYtmSearch(query: string): Promise<YtmSearchResult> {
       new Promise<T>((_, rej) => setTimeout(() => rej(new Error('YTM search timeout')), ms)),
     ]);
 
-  const [songRes, videoRes, artistRes] = await Promise.allSettled([
+  const [songRes, videoRes, artistRes, albumRes] = await Promise.allSettled([
     withTimeout(yt.music.search(q, { type: 'song' })),
     withTimeout(yt.music.search(q, { type: 'video' })),
     withTimeout(yt.music.search(q, { type: 'artist' })),
+    withTimeout(yt.music.search(q, { type: 'album' })),
   ]);
 
   const songs =
     songRes.status === 'fulfilled'
-      ? collectSearchItems(songRes.value).filter((i) => i.kind === 'song' || i.kind === 'video')
+      ? collectSearchItems(songRes.value).filter((i) => i.kind === 'song')
       : [];
   const videos =
     videoRes.status === 'fulfilled'
-      ? collectSearchItems(videoRes.value).filter((i) => i.kind === 'video' || i.kind === 'song')
+      ? collectSearchItems(videoRes.value).filter((i) => i.kind === 'video')
       : [];
   const artists =
     artistRes.status === 'fulfilled'
       ? collectSearchItems(artistRes.value).filter((i) => i.kind === 'artist')
       : [];
+  const albums =
+    albumRes.status === 'fulfilled'
+      ? collectSearchItems(albumRes.value).filter((i) => i.kind === 'album')
+      : [];
 
-  return { songs: songs.slice(0, 15), videos: videos.slice(0, 8), artists: artists.slice(0, 6), albums: [] };
+  return { songs: songs.slice(0, 20), videos: videos.slice(0, 8), artists: artists.slice(0, 6), albums: albums.slice(0, 8) };
 }

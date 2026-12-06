@@ -1,6 +1,32 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { Track } from '../types';
+import { Track, getArtistName } from '../types';
+import { canonicalSongKey, isSpamOrPromoTitle } from '@/lib/searchEngine/normalizer';
+
+function sanitizeQueueTracks(tracks: Track[], alwaysKeepId?: string): Track[] {
+  const seenIds = new Set<string>();
+  const seenKeys = new Set<string>();
+  const out: Track[] = [];
+  for (const t of tracks) {
+    if (!t || !t.id || !t.title) continue;
+    const isKeep = t.id === alwaysKeepId || t.canonicalId === alwaysKeepId;
+    const artist = getArtistName(t.artists || t.artist);
+    if (!isKeep && isSpamOrPromoTitle(t.title, artist)) continue;
+    const canonId = t.canonicalId || t.id;
+    const songKey = canonicalSongKey(t.title);
+    const ver = /\b(acoustic|live|remix|lofi|lo-fi|unplugged)\b/i.exec(t.title)?.[1]?.toLowerCase() || '';
+    const dedupKey = songKey ? `${songKey}::${ver}` : '';
+
+    if (seenIds.has(canonId)) continue;
+    if (!isKeep && dedupKey && seenKeys.has(dedupKey) && (t.id.startsWith('yt_') || artist === 'YouTube')) {
+      continue;
+    }
+    seenIds.add(canonId);
+    if (dedupKey) seenKeys.add(dedupKey);
+    out.push(t);
+  }
+  return out;
+}
 
 export type PlaybackStatus = 
   | 'idle' 
@@ -60,6 +86,7 @@ interface PlaybackState {
   volume: number;
   isMuted: boolean;
   progress: number;
+  progressUpdatedAt: number;
   buffered: number;
   duration: number;
   shuffle: boolean;
@@ -106,6 +133,7 @@ interface PlaybackState {
   addNext: (track: Track) => void;
   reorderQueue: (fromIndex: number, toIndex: number) => void;
   removeFromQueue: (trackId: string) => void;
+  shuffleQueue: () => void;
   clearQueue: () => void;
   clearHistory: () => void;
   nextTrack: () => void;
@@ -161,6 +189,7 @@ export const usePlaybackStore = create<PlaybackState>()(
       volume: 1,
       isMuted: false,
       progress: 0,
+      progressUpdatedAt: 0,
       buffered: 0,
       duration: 0,
       shuffle: false,
@@ -310,7 +339,12 @@ export const usePlaybackStore = create<PlaybackState>()(
       
       setCurrentTrack: (track) => {
         if (!track) {
-          set({ currentTrack: null, progress: 0, buffered: 0 });
+          set({
+            currentTrack: null,
+            progress: 0,
+            progressUpdatedAt: typeof performance !== 'undefined' ? performance.now() : 0,
+            buffered: 0,
+          });
           return;
         }
 
@@ -330,7 +364,13 @@ export const usePlaybackStore = create<PlaybackState>()(
           album: albumName,
         };
 
-        set({ currentTrack: normalized, progress: 0, buffered: 0, playbackError: null });
+        set({
+          currentTrack: normalized,
+          progress: 0,
+          progressUpdatedAt: typeof performance !== 'undefined' ? performance.now() : 0,
+          buffered: 0,
+          playbackError: null,
+        });
 
         const currentHistory = get().history.filter((t) => (t.canonicalId || t.id) !== canonicalId);
         set({ history: [normalized, ...currentHistory].slice(0, 50) });
@@ -345,7 +385,7 @@ export const usePlaybackStore = create<PlaybackState>()(
         }
       },
 
-      setQueue: (queue) => set({ queue }),
+      setQueue: (queue) => set({ queue: sanitizeQueueTracks(queue) }),
       
       addToQueue: (track) => {
         const queue = get().queue;
@@ -376,6 +416,18 @@ export const usePlaybackStore = create<PlaybackState>()(
       
       removeFromQueue: (trackId) => {
         set({ queue: get().queue.filter((t) => t.id !== trackId) });
+      },
+
+      shuffleQueue: () => {
+        const { queue, currentTrack } = get();
+        if (queue.length <= 1) return;
+        const head = currentTrack ? queue.filter((t) => t.id === currentTrack.id) : [];
+        const rest = queue.filter((t) => t.id !== currentTrack?.id);
+        for (let i = rest.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [rest[i], rest[j]] = [rest[j]!, rest[i]!];
+        }
+        set({ queue: [...head, ...rest] });
       },
       
       clearQueue: () => set({ queue: [] }),
@@ -492,11 +544,16 @@ export const usePlaybackStore = create<PlaybackState>()(
 
       setVolume: (volume) => set({ volume }),
       toggleMute: () => set({ isMuted: !get().isMuted }),
-      setProgress: (progress) => set({ progress }),
+      setProgress: (progress) =>
+        set({
+          progress,
+          progressUpdatedAt: typeof performance !== 'undefined' ? performance.now() : Date.now(),
+        }),
       seekTo: (seconds) => {
         const dur = get().duration || 0;
         const clamped = dur > 0 ? Math.max(0, Math.min(seconds, dur)) : Math.max(0, seconds);
-        set((s) => ({ progress: clamped, seekNonce: s.seekNonce + 1 }));
+        const nowTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        set((s) => ({ progress: clamped, progressUpdatedAt: nowTs, seekNonce: s.seekNonce + 1 }));
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('seek-track', { detail: { time: clamped } }));
         }
@@ -547,7 +604,8 @@ export const usePlaybackStore = create<PlaybackState>()(
         }
 
         if (newQueue && newQueue.length > 0) {
-          set({ queue: newQueue });
+          const cleaned = sanitizeQueueTracks(newQueue, targetTrack.canonicalId || targetTrack.id);
+          set({ queue: cleaned.length > 0 ? cleaned : [targetTrack] });
         } else {
           const existingQueue = state.queue;
           if (!existingQueue.find((t) => t.id === targetTrack.id)) {

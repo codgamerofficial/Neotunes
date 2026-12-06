@@ -3,6 +3,8 @@ import {
   normalizeString,
   cleanTitle,
   cleanSearchNoise,
+  canonicalSongKey,
+  isSpamOrPromoTitle,
   detectLanguage,
   transliterateQuery,
   correctSpelling,
@@ -207,5 +209,20 @@ describe('Global Music Search Engine — Exact Match Priority & Ranking', () => 
     expect(deduplicated.length).toBe(2);
     // Preserves original studio and acoustic version separately
     expect(deduplicated.some(t => t.title.includes('Acoustic'))).toBe(true);
+  });
+
+  it('should filter promo/video spam and collapse noisy YouTube re-uploads via canonicalSongKey', () => {
+    expect(isSpamOrPromoTitle('Nache Nache - Song Promo | The RajaSaab', 'BEAT AURA')).toBe(true);
+    expect(isSpamOrPromoTitle('Nache Nache (From "The RajaSaab")', 'Thaman S')).toBe(false);
+    expect(canonicalSongKey('Nache Nache - Video Song | The RajaSaab | Prabhas')).toBe('nache nache');
+
+    const polluted = [
+      { id: 'ytm_Aye55A_WBgk', title: 'Nache Nache (From "The RajaSaab") (Hindi)', artist: { name: 'Thaman S, Nakash Aziz' } },
+      { id: 'yt_spam1', title: 'Nache Nache - Video Song | The RajaSaab', artist: { name: 'YouTube' } },
+      { id: 'itunes_999', title: 'Nache Nache (From "The RajaSaab")', artist: { name: 'Nakash Aziz, Thaman S' } },
+      { id: 'ytm_3dWT4ThxByQ', title: 'Auva Auva Koi Yahan Nache', artist: { name: 'Usha Uthup, Bappi Lahiri' } },
+    ];
+    const clean = deduplicateTracks(polluted);
+    expect(clean.map((t) => t.id)).toEqual(['ytm_Aye55A_WBgk', 'ytm_3dWT4ThxByQ']);
   });
 });

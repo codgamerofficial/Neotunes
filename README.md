@@ -134,3 +134,15 @@ npx vitest
 * `GET /api/cloud` - Lists user uploaded tracks.
 * `POST /api/cloud` - Logs a new storage upload reference in tracks/sources.
 * `GET /api/cloud/resolve?filePath={path}` - Generates a secure temporary signed URL from Supabase Storage to stream user uploads privately.
+
+---
+
+## 📜 Brand, Legal & Open-Source License
+
+- **Brand:** NeoTunes Studio (`com.neotunes.app`)
+- **License:** Open-source under the [MIT License](LICENSE) — Copyright © 2026 Saswata Dey (`codgamerofficial`).
+- **Privacy Policy:** `/privacy`
+- **Terms of Service & DMCA Policy:** `/terms`
+- **Account & Data Deletion:** `/delete-account`
+- **Open-Source Licenses:** `/licenses`
+- **Google Play Readiness Checklist:** [docs/PLAY_STORE_CHECKLIST.md](docs/PLAY_STORE_CHECKLIST.md)

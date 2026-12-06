@@ -22,7 +22,12 @@ import {
   Maximize2,
   Minimize2,
   Heart,
+  ListPlus,
+  Share2,
+  Trash2,
+  X,
 } from 'lucide-react';
+import { cleanTitle } from '@/lib/searchEngine/normalizer';
 import { useLayoutStore } from '@/store/layout-store';
 import { usePlaybackStore } from '@/store/playback-store';
 import { useSettingsStore } from '@/store/settings-store';
@@ -35,6 +40,7 @@ import MeshBackdrop from './MeshBackdrop';
 import SyllaSyncLyrics from '@/components/player/SyllaSyncLyrics';
 import StudioEqPanel from '@/components/player/StudioEqPanel';
 import SleepTimerModal from '@/components/player/SleepTimerModal';
+import AddToPlaylistModal from '@/components/player/AddToPlaylistModal';
 
 function formatSec(s: number): string {
   if (!Number.isFinite(s) || s < 0) return '0:00';
@@ -68,6 +74,9 @@ export default function FullScreenPlayerModal() {
     setRepeatMode,
     queue,
     playTrack,
+    removeFromQueue,
+    clearQueue,
+    shuffleQueue,
     nerdStats,
     sleepTimerMinutes,
     playbackRate,
@@ -79,6 +88,7 @@ export default function FullScreenPlayerModal() {
   const [rightColumn, setRightColumn] = useState<'lyrics' | 'queue' | 'eq' | null>('lyrics');
   const [mobileView, setMobileView] = useState<'player' | 'lyrics' | 'queue' | 'eq'>('player');
   const [showSleepTimer, setShowSleepTimer] = useState(false);
+  const [showAddToPlaylist, setShowAddToPlaylist] = useState(false);
   const [browserFs, setBrowserFs] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [isLiked, setIsLiked] = useState(false);
@@ -177,29 +187,29 @@ export default function FullScreenPlayerModal() {
       <MeshBackdrop artworkUrl={artUrl} playing={isPlaying} />
 
       {/* Top Chrome Bar */}
-      <div className="flex items-center justify-between gap-3 px-4 sm:px-8 pt-4 sm:pt-5 pb-2 z-10 shrink-0">
+      <div className="flex items-center justify-between gap-2 px-3 sm:px-8 pt-3 sm:pt-5 pb-2 z-10 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="h-9 w-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-white/90 flex items-center justify-center cursor-pointer transition-colors backdrop-blur-xl shrink-0"
+            className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-white/90 flex items-center justify-center cursor-pointer transition-colors backdrop-blur-xl shrink-0"
             aria-label="Minimize player"
             title="Minimize (Esc)"
           >
             <ChevronDown className="h-5 w-5" />
           </button>
 
-          <span className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-medium text-white/85 backdrop-blur-xl truncate">
+          <span className="hidden lg:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-medium text-white/85 backdrop-blur-xl truncate">
             <Activity className="h-3.5 w-3.5 text-[var(--keyColor,#fa586a)] shrink-0" />
             <span className="truncate">
-              {nerdStats.sourceName} • {nerdStats.isLossless ? 'Lossless' : nerdStats.codec}
+              {nerdStats.sourceName.replace(/\s*IFrame\s*/gi, '').trim()} • {nerdStats.isLossless ? 'Lossless FLAC' : nerdStats.codec}
               {nerdStats.bpm ? ` • ${nerdStats.bpm} BPM (${nerdStats.camelotKey})` : ''}
             </span>
           </span>
         </div>
 
         {/* Mobile Segmented View Switcher (< lg) */}
-        <div className="flex lg:hidden items-center gap-1 p-1 rounded-full bg-white/[0.08] border border-white/10 backdrop-blur-xl">
+        <div className="flex lg:hidden items-center gap-0.5 p-1 rounded-full bg-white/[0.08] border border-white/10 backdrop-blur-xl">
           {([
             { id: 'player', label: 'Player' },
             { id: 'lyrics', label: 'Lyrics' },
@@ -209,7 +219,7 @@ export default function FullScreenPlayerModal() {
               key={tab.id}
               type="button"
               onClick={() => setMobileView(tab.id)}
-              className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+              className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
                 mobileView === tab.id ? 'bg-white text-black shadow-sm' : 'text-white/75 hover:text-white'
               }`}
             >
@@ -218,7 +228,7 @@ export default function FullScreenPlayerModal() {
           ))}
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() =>
@@ -234,7 +244,7 @@ export default function FullScreenPlayerModal() {
           <button
             type="button"
             onClick={() => setKaraokeMode(!karaokeMode)}
-            className={`h-9 w-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer backdrop-blur-xl ${
+            className={`h-8 w-8 sm:h-9 sm:w-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer backdrop-blur-xl ${
               karaokeMode
                 ? 'bg-[var(--keyColorBG,#fa233b)] border-transparent text-white shadow-md'
                 : 'bg-white/[0.08] hover:bg-white/[0.16] border-white/10 text-white/80'
@@ -247,7 +257,7 @@ export default function FullScreenPlayerModal() {
           <button
             type="button"
             onClick={() => setShowSleepTimer(true)}
-            className={`h-9 w-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer backdrop-blur-xl ${
+            className={`h-8 w-8 sm:h-9 sm:w-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer backdrop-blur-xl ${
               sleepTimerMinutes
                 ? 'bg-[var(--keyColorBG,#fa233b)] border-transparent text-white shadow-md'
                 : 'bg-white/[0.08] hover:bg-white/[0.16] border-white/10 text-white/80'
@@ -263,7 +273,7 @@ export default function FullScreenPlayerModal() {
               setRightColumn((c) => (c === 'eq' ? 'lyrics' : 'eq'));
               setMobileView((m) => (m === 'eq' ? 'player' : 'eq'));
             }}
-            className={`h-9 w-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer backdrop-blur-xl ${
+            className={`hidden lg:flex h-9 w-9 rounded-full border items-center justify-center transition-colors cursor-pointer backdrop-blur-xl ${
               rightColumn === 'eq' || mobileView === 'eq'
                 ? 'bg-white border-white text-black shadow-md'
                 : 'bg-white/[0.08] hover:bg-white/[0.16] border-white/10 text-white/80'
@@ -272,6 +282,25 @@ export default function FullScreenPlayerModal() {
             aria-label="Studio EQ & Tone Pad"
           >
             <Sliders className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              const text = `${currentTrack.title} — ${artistName} on NeoTunes`;
+              try {
+                if (typeof navigator !== 'undefined' && navigator.share) {
+                  await navigator.share({ title: currentTrack.title, text, url: window.location.href });
+                } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                  await navigator.clipboard.writeText(text);
+                  showToast('Track info copied to clipboard');
+                }
+              } catch {}
+            }}
+            className="flex lg:hidden h-8 w-8 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/10 text-white/80 items-center justify-center cursor-pointer backdrop-blur-xl"
+            title="Share track"
+            aria-label="Share track"
+          >
+            <Share2 className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
@@ -287,7 +316,7 @@ export default function FullScreenPlayerModal() {
 
       {/* Main Split Stage */}
       <div
-        className={`flex-1 min-h-0 px-5 sm:px-10 lg:px-20 pb-6 pt-2 grid gap-8 lg:gap-16 items-center overflow-hidden ${
+        className={`flex-1 min-h-0 px-5 sm:px-10 lg:px-20 pb-[max(env(safe-area-inset-bottom,16px),16px)] sm:pb-6 pt-1 sm:pt-2 grid gap-6 lg:gap-16 items-center overflow-hidden ${
           rightColumn
             ? 'grid-cols-1 lg:grid-cols-[minmax(320px,430px)_minmax(360px,1fr)]'
             : 'grid-cols-1 max-w-md mx-auto w-full'
@@ -295,22 +324,36 @@ export default function FullScreenPlayerModal() {
       >
         {/* Left: Artwork + Metadata + Scrubber + Transport */}
         <div
-          className={`flex-col items-center justify-center w-full max-w-[420px] mx-auto space-y-4 ${
+          className={`flex-col items-center justify-center w-full max-w-[420px] mx-auto space-y-3.5 sm:space-y-4 ${
             mobileView === 'player' ? 'flex' : 'hidden lg:flex'
           }`}
         >
+          {/* Mobile Compact Audio Stream & Lossless Badge */}
+          <button
+            type="button"
+            onClick={() => setMobileView('eq')}
+            className="flex lg:hidden items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-[10px] font-semibold text-white/85 backdrop-blur-xl max-w-full cursor-pointer transition-colors"
+            title="Open Audio DSP & Stream Info"
+          >
+            <Activity className="h-3 w-3 text-[var(--keyColor,#fa586a)] shrink-0" />
+            <span className="truncate">
+              {nerdStats.sourceName.replace(/\s*IFrame\s*/gi, '').trim()} • {nerdStats.isLossless ? 'Lossless' : nerdStats.codec}
+              {nerdStats.bpm ? ` • ${nerdStats.bpm} BPM` : ''}
+            </span>
+          </button>
+
           {/* Floating Album Artwork with Radiosity Glow */}
-          <div className="relative w-[min(290px,36vh)] sm:w-[min(350px,42vh)] aspect-square">
+          <div className="relative w-[min(284px,34dvh)] sm:w-[min(350px,42vh)] aspect-square">
             {artUrl && (
               <img
                 src={artUrl}
                 alt=""
                 aria-hidden="true"
-                className="absolute inset-0 w-full h-full object-cover rounded-3xl blur-[42px] saturate-200 opacity-55 scale-95 pointer-events-none"
+                className="absolute inset-0 w-full h-full object-cover rounded-3xl blur-[44px] saturate-200 opacity-55 scale-95 pointer-events-none"
               />
             )}
             <div
-              className={`relative w-full h-full rounded-[18px] overflow-hidden shadow-[0_26px_64px_rgba(0,0,0,0.6)] ring-1 ring-white/20 transition-transform duration-500 ease-[cubic-bezier(0.34,1.3,0.64,1)] ${
+              className={`relative w-full h-full rounded-[22px] overflow-hidden shadow-[0_28px_68px_rgba(0,0,0,0.65)] ring-1 ring-white/20 transition-transform duration-500 ease-[cubic-bezier(0.34,1.3,0.64,1)] ${
                 isPlaying ? 'scale-100' : 'scale-[0.93]'
               }`}
             >
@@ -318,28 +361,39 @@ export default function FullScreenPlayerModal() {
             </div>
           </div>
 
-          {/* Track Metadata + Like Action */}
-          <div className="w-full flex items-center justify-between gap-3 pt-1">
+          {/* Track Metadata + Playlist & Like Actions */}
+          <div className="w-full flex items-center justify-between gap-2.5 pt-0.5">
             <div className="min-w-0 flex-1">
-              <h2 className="text-xl sm:text-[22px] font-bold tracking-tight leading-snug truncate text-white">
+              <h2 className="text-lg sm:text-[22px] font-bold tracking-tight leading-snug truncate text-white">
                 {currentTrack.title}
               </h2>
-              <p className="text-sm sm:text-[15px] text-white/70 font-medium truncate mt-0.5">
+              <p className="text-xs sm:text-[15px] text-white/70 font-medium truncate mt-0.5">
                 {artistName} — {albumName}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleToggleLike}
-              aria-label={isLiked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
-              className={`h-9 w-9 rounded-full flex items-center justify-center border transition-all cursor-pointer shrink-0 ${
-                isLiked
-                  ? 'bg-[var(--keyColorBG,#fa233b)] border-transparent text-white shadow-md scale-105'
-                  : 'bg-white/10 hover:bg-white/20 border-white/10 text-white/75 hover:text-white'
-              }`}
-            >
-              <Heart className={`h-4 w-4 ${isLiked ? 'fill-current' : ''}`} />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowAddToPlaylist(true)}
+                aria-label="Add to Playlist"
+                title="Add to Playlist"
+                className="h-9 w-9 rounded-full flex items-center justify-center border bg-white/10 hover:bg-white/20 border-white/10 text-white/80 hover:text-white transition-all cursor-pointer shrink-0"
+              >
+                <ListPlus className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleLike}
+                aria-label={isLiked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
+                className={`h-9 w-9 rounded-full flex items-center justify-center border transition-all cursor-pointer shrink-0 ${
+                  isLiked
+                    ? 'bg-[var(--keyColorBG,#fa233b)] border-transparent text-white shadow-md scale-105'
+                    : 'bg-white/10 hover:bg-white/20 border-white/10 text-white/75 hover:text-white'
+                }`}
+              >
+                <Heart className={`h-4 w-4 ${isLiked ? 'fill-current' : ''}`} />
+              </button>
+            </div>
           </div>
 
           {/* Interactive Drag Scrubber + AutoMix cue window */}
@@ -501,6 +555,52 @@ export default function FullScreenPlayerModal() {
               <ListMusic className="h-4 w-4" />
             </button>
           </div>
+
+          {/* Mobile Bottom Utility Dock (< lg) */}
+          <div className="flex lg:hidden w-full items-center justify-around pt-1">
+            <button
+              type="button"
+              onClick={() => setMobileView('lyrics')}
+              className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-white/75 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label="Lyrics"
+            >
+              <MessageSquareQuote className="h-4 w-4" />
+              <span className="text-[10px] font-medium">Lyrics</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setPlaybackRate(
+                  playbackRate === 1 ? 1.25 : playbackRate === 1.25 ? 1.5 : playbackRate === 1.5 ? 0.75 : 1
+                )
+              }
+              className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-white/75 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label="Playback Speed"
+            >
+              <span className="text-xs font-bold tabular-nums leading-4">{playbackRate}×</span>
+              <span className="text-[10px] font-medium">Speed</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileView('eq')}
+              className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-white/75 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label="Audio EQ"
+            >
+              <Sliders className="h-4 w-4" />
+              <span className="text-[10px] font-medium">EQ / DSP</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileView('queue')}
+              className="relative flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-white/75 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label="Up Next Queue"
+            >
+              <ListMusic className="h-4 w-4" />
+              <span className="text-[10px] font-medium">
+                Queue{queue.length > 0 ? ` (${queue.length})` : ''}
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* Right Stage (Desktop) / Active Panel (Mobile): Lyrics, Up Next Queue, Studio EQ */}
@@ -519,36 +619,134 @@ export default function FullScreenPlayerModal() {
               </div>
             )}
             {((rightColumn === 'queue' && mobileView === 'player') || mobileView === 'queue') && (
-              <div className="overflow-y-auto scrollbar-none space-y-2 pr-2">
-                <h3 className="text-base font-bold pb-2.5 border-b border-white/10">Up Next Queue</h3>
-                {queue.length === 0 ? (
-                  <p className="text-xs text-white/55 py-6 text-center">Queue is empty.</p>
-                ) : (
-                  queue.map((t) => {
-                    const active = t.id === currentTrack.id;
-                    return (
+              <div className="flex flex-col h-full min-h-0">
+                {/* Pinned Now Playing Card */}
+                <div className="p-3 rounded-2xl bg-white/[0.09] border border-white/15 backdrop-blur-xl flex items-center gap-3 mb-4 shrink-0">
+                  <div className="relative shrink-0">
+                    <Artwork
+                      source={artUrl}
+                      size="small"
+                      className="w-12 h-12 rounded-xl object-cover shadow-md"
+                      alt={currentTrack.title}
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--keyColor,#fa586a)]">
+                      Now Playing
+                    </span>
+                    <div className="text-sm font-bold text-white truncate">{cleanTitle(currentTrack.title)}</div>
+                    <div className="text-xs text-white/65 truncate">{artistName}</div>
+                  </div>
+                  {isPlaying && (
+                    <div className="flex items-end gap-0.5 h-3.5 px-1 shrink-0">
+                      <span className="w-0.5 bg-[var(--keyColor,#fa586a)] h-full animate-pulse rounded-full" />
+                      <span className="w-0.5 bg-[var(--keyColor,#fa586a)] h-2/3 animate-pulse rounded-full" />
+                      <span className="w-0.5 bg-[var(--keyColor,#fa586a)] h-4/5 animate-pulse rounded-full" />
+                    </div>
+                  )}
+                </div>
+
+                {/* Up Next Header + Actions */}
+                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/10 mb-2 shrink-0">
+                  <h3 className="text-sm font-bold text-white tracking-tight">
+                    Up Next <span className="text-white/50 font-medium">({queue.length})</span>
+                  </h3>
+                  {queue.length > 0 && (
+                    <div className="flex items-center gap-1.5">
                       <button
-                        key={t.id}
                         type="button"
-                        onClick={() => playTrack(t, queue)}
-                        className={`w-full flex items-center gap-3 p-2.5 rounded-2xl text-left transition-colors cursor-pointer ${
-                          active ? 'bg-white/20 font-semibold' : 'hover:bg-white/10'
-                        }`}
+                        onClick={shuffleQueue}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/10 text-[11px] font-semibold text-white/85 cursor-pointer transition-colors"
+                        title="Shuffle upcoming queue"
                       >
-                        <Artwork
-                          source={resolveArtwork(t)}
-                          size="small"
-                          className="w-11 h-11 rounded-lg object-cover shrink-0"
-                          alt={t.title}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-medium truncate">{t.title}</div>
-                          <div className="text-xs text-white/65 truncate">{getArtistName(t.artists || t.artist)}</div>
-                        </div>
+                        <Shuffle className="h-3 w-3" />
+                        <span>Shuffle</span>
                       </button>
-                    );
-                  })
-                )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearQueue();
+                          showToast('Queue cleared');
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-500/15 hover:bg-red-500/25 border border-red-400/25 text-[11px] font-semibold text-red-200 cursor-pointer transition-colors"
+                        title="Clear queue"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        <span>Clear</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex-1 overflow-y-auto scrollbar-none space-y-1 pr-1 pb-8">
+                  {queue.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-12 text-center text-white/55 space-y-1">
+                      <ListMusic className="h-6 w-6 opacity-50 mb-1" />
+                      <p className="text-xs font-semibold">Up Next queue is empty</p>
+                      <p className="text-[11px] text-white/40">Play a song or radio mix to queue tracks</p>
+                    </div>
+                  ) : (
+                    queue.map((t, idx) => {
+                      const active = t.id === currentTrack.id;
+                      const displayTitle = cleanTitle(t.title);
+                      const displayArtist = getArtistName(t.artists || t.artist);
+                      const durSec = t.duration || (t.durationMs ? Math.round(t.durationMs / 1000) : 0);
+                      return (
+                        <div
+                          key={`${t.id}_${idx}`}
+                          className={`group w-full flex items-center gap-2.5 p-2 rounded-2xl transition-colors ${
+                            active ? 'bg-white/[0.16] ring-1 ring-white/15' : 'hover:bg-white/[0.08]'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => playTrack(t, queue)}
+                            className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                          >
+                            <span className="w-5 text-center text-[11px] font-semibold tabular-nums text-white/40 shrink-0">
+                              {active ? '▶' : idx + 1}
+                            </span>
+                            <Artwork
+                              source={resolveArtwork(t)}
+                              size="small"
+                              className="w-10 h-10 rounded-xl object-cover shrink-0"
+                              alt={displayTitle}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className={`text-sm truncate ${active ? 'font-bold text-white' : 'font-medium text-white/90'}`}>
+                                {displayTitle}
+                              </div>
+                              <div className="text-xs text-white/60 truncate">
+                                {displayArtist}
+                              </div>
+                            </div>
+                          </button>
+
+                          {durSec > 0 && (
+                            <span className="text-[11px] text-white/45 tabular-nums shrink-0 pr-1">
+                              {formatSec(durSec)}
+                            </span>
+                          )}
+
+                          {!active && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                removeFromQueue(t.id);
+                              }}
+                              className="p-1.5 rounded-full text-white/40 hover:text-white hover:bg-white/15 transition-colors cursor-pointer shrink-0"
+                              aria-label={`Remove ${displayTitle} from queue`}
+                              title="Remove from queue"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -556,6 +754,11 @@ export default function FullScreenPlayerModal() {
       </div>
 
       <SleepTimerModal isOpen={showSleepTimer} onClose={() => setShowSleepTimer(false)} />
+      <AddToPlaylistModal
+        isOpen={showAddToPlaylist}
+        onClose={() => setShowAddToPlaylist(false)}
+        track={currentTrack}
+      />
     </div>,
     document.body
   );

@@ -109,14 +109,12 @@ export interface UserPreferences {
 export const DEFAULT_LYRICS_PROVIDER_ORDER = [
   'lrc_red',
   'bini_lyrics',
-  'better_lyrics',
-  'better_lyrics_portato',
   'lyrics_plus',
+  'lrclib',
   'unison',
   'youtube_captions',
-  'lrclib',
-  'genius',
-  'neotunes_canonical',
+  'better_lyrics',
+  'better_lyrics_portato',
 ];
 
 const DEFAULT_PREFERENCES = {
@@ -236,11 +234,16 @@ export const useSettingsStore = create<UserPreferences>()(
     }),
     {
       name: 'neotunes_user_preferences',
-      version: 2,
+      version: 3,
       migrate: (persistedState: unknown, version: number) => {
         const state = (persistedState && typeof persistedState === 'object' ? persistedState : {}) as Record<string, unknown>;
         if (version < 2 && state.accentColor === 'lime') {
           state.accentColor = 'crimson';
+        }
+        if (version < 3 && Array.isArray(state.lyricsProviderOrder)) {
+          const validSet = new Set(DEFAULT_LYRICS_PROVIDER_ORDER);
+          const cleaned = (state.lyricsProviderOrder as string[]).filter((id) => validSet.has(id));
+          state.lyricsProviderOrder = cleaned.length > 0 ? cleaned : DEFAULT_LYRICS_PROVIDER_ORDER;
         }
         return state;
       },

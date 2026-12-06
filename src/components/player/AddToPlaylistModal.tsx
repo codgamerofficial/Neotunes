@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Plus, Check, ListMusic, Music, X, Sparkles } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Plus, Check, ListMusic, Music, X } from 'lucide-react';
 import { Track, getArtistName } from '@/types';
 import { resolveArtwork } from '@/utils/artwork';
 import { likedSongsService, UserPlaylist } from '@/services/likedSongsService';
@@ -28,6 +29,11 @@ export default function AddToPlaylistModal({
   const [isCreating, setIsCreating] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [createLoading, setCreateLoading] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!isOpen || !track) return;
@@ -61,7 +67,7 @@ export default function AddToPlaylistModal({
     };
   }, [isOpen, track]);
 
-  if (!isOpen || !track) return null;
+  if (!mounted || !isOpen || !track) return null;
 
   const artworkUrl = resolveArtwork(track);
   const artistName = getArtistName(track.artists || track.artist);
@@ -103,13 +109,13 @@ export default function AddToPlaylistModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+  return createPortal(
+    <div className="fixed inset-0 z-[10075] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
       {/* Backdrop Dismiss */}
       <div className="absolute inset-0" onClick={onClose} />
 
       {/* Modal / Sheet Container */}
-      <div className="relative z-10 w-full sm:max-w-md bg-[#0C0E14] border-t sm:border border-white/10 sm:rounded-3xl rounded-t-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85dvh] text-[var(--systemPrimary)] font-sans">
+      <div className="relative z-10 w-full sm:max-w-md neo-glass-modal border-t sm:border border-[var(--border-subtle)] sm:rounded-3xl rounded-t-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85dvh] text-[var(--systemPrimary)] font-sans">
         
         {/* Header */}
         <div className="p-5 border-b border-white/[0.08] flex items-center justify-between shrink-0">
@@ -141,7 +147,7 @@ export default function AddToPlaylistModal({
           {!isCreating ? (
             <button
               onClick={() => setIsCreating(true)}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[var(--keyColorBG)] text-[var(--keyColorText)] hover:brightness-110 text-black font-extrabold text-xs transition-all cursor-pointer shadow-lg"
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[var(--keyColorBG)] text-[var(--keyColorText)] hover:brightness-110 font-extrabold text-xs transition-all cursor-pointer shadow-lg"
             >
               <Plus className="h-4 w-4" />
               <span>New Playlist</span>
@@ -160,7 +166,7 @@ export default function AddToPlaylistModal({
                 <button
                   type="submit"
                   disabled={!newPlaylistName.trim() || createLoading}
-                  className="px-4 py-2 rounded-xl bg-[var(--keyColorBG)] text-[var(--keyColorText)] disabled:opacity-50 text-black font-extrabold text-xs shrink-0 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[var(--keyColorBG)] text-[var(--keyColorText)] disabled:opacity-50 font-extrabold text-xs shrink-0 cursor-pointer"
                 >
                   {createLoading ? 'Creating...' : 'Create'}
                 </button>
@@ -247,16 +253,17 @@ export default function AddToPlaylistModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-white/[0.06] bg-[#0C0E14] text-center">
+        <div className="p-4 border-t border-[var(--border-subtle)] bg-[var(--surface-glass)] pb-safe text-center shrink-0">
           <button
             onClick={onClose}
-            className="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-white transition-all cursor-pointer"
+            className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-[var(--systemPrimary)] transition-all cursor-pointer"
           >
             Done
           </button>
         </div>
 
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

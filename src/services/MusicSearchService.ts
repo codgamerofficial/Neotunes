@@ -1,6 +1,6 @@
 import { Track, Artist, Album, Playlist, getCanonicalId } from '@/types';
 import { spotifyProvider } from './providers';
-import { normalizeString } from '@/lib/searchEngine';
+import { deduplicateTracks, isSpamOrPromoTitle, normalizeString } from '@/lib/searchEngine';
 
 export interface NormalizedSearchResult {
   topResult: {
@@ -356,8 +356,8 @@ export class MusicSearchService {
             return {
               id: canonicalId,
               canonicalId,
-              source: s.source || 'spotify',
-              sourceId: s.sourceId || s.id,
+              source: s.source || (canonicalId.startsWith('ytm_') || canonicalId.startsWith('yt_') ? 'youtube' : 'itunes'),
+              sourceId: s.sourceId && /^[a-zA-Z0-9_-]{11}$/.test(s.sourceId) ? s.sourceId : undefined,
               title: s.title,
               artists: artistArr,
               artist: artistName,
@@ -369,6 +369,7 @@ export class MusicSearchService {
               durationMs: s.durationMs || (s.duration ? s.duration * 1000 : 180000),
               releaseDate: s.releaseDate,
               popularity: s.popularity || 50,
+              score: s.score,
               playable: true,
               sourceType: s.sourceType || 'stream',
             } as Track;
@@ -471,23 +472,46 @@ export class MusicSearchService {
         }
       }
 
-      // Filter and Rank Songs (Exact Match Boost First)
-      let rankedSongs = songs
+      // Filter out promos/spam and rank Songs (Exact Match Boost First)
+      const cleanPool = songs.filter((song) => {
+        const artistName = Array.isArray(song.artists)
+          ? song.artists.map((a) => (typeof a === 'string' ? a : (a as any)?.name || '')).join(', ')
+          : (song.artist as any)?.name || (typeof song.artist === 'string' ? song.artist : '');
+        return !isSpamOrPromoTitle(song.title, artistName);
+      });
+
+      let rankedSongs = cleanPool
         .map((song) => {
           const artistName = Array.isArray(song.artists)
             ? song.artists.map((a) => (typeof a === 'string' ? a : (a as any)?.name || '')).join(', ')
             : (song.artist as any)?.name || (typeof song.artist === 'string' ? song.artist : '');
           const albumName = typeof song.album === 'string' ? song.album : (song.album as any)?.name || '';
-          const score = calculateClientRelevanceScore(song.title, artistName, albumName, q);
+          const serverScore = typeof (song as any).score === 'number' ? (song as any).score : 0;
+          const clientScore = calculateClientRelevanceScore(song.title, artistName, albumName, q);
+          const score = serverScore > 0 ? Math.max(serverScore, clientScore) : clientScore;
           return { song, score };
         })
         .filter((item) => item.score > 0)
         .sort((a, b) => b.score - a.score || (b.song.popularity || 0) - (a.song.popularity || 0))
         .map((item) => item.song);
 
-      if (rankedSongs.length === 0 && songs.length > 0) {
-        rankedSongs = songs;
+      if (rankedSongs.length === 0 && cleanPool.length > 0) {
+        rankedSongs = cleanPool;
       }
+
+      rankedSongs = deduplicateTracks(
+        rankedSongs.map((s) => ({
+          ...s,
+          artist: {
+            name: Array.isArray(s.artists)
+              ? s.artists.map((a) => (typeof a === 'string' ? a : (a as any)?.name || '')).join(', ')
+              : (s.artist as any)?.name || (typeof s.artist === 'string' ? s.artist : 'Artist'),
+          },
+        })) as any
+      ).map((wrapped: any) => {
+        const orig = rankedSongs.find((r) => r.id === wrapped.id);
+        return orig || wrapped;
+      });
 
       // Filter and Rank Artists strictly
       const rankedArtists = artists

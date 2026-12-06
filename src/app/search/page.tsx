@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
+import { motion } from 'framer-motion';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { usePlaybackStore } from '@/store/playback-store';
 import { useAddonsStore } from '@/store/addons-store';
@@ -40,6 +41,8 @@ import {
   CheckCircle,
   CornerDownLeft,
   Puzzle,
+  SlidersHorizontal,
+  Menu,
 } from 'lucide-react';
 
 const TRENDING_SEARCHES = [
@@ -102,15 +105,17 @@ function SearchContent() {
   const inputRef = useRef<HTMLInputElement>(null);
   const searchBoxRef = useRef<HTMLDivElement>(null);
 
-  const { playTrack } = usePlaybackStore();
+  const { playTrack, history, currentTrack, isPlaying } = usePlaybackStore();
   const addons = useAddonsStore((s) => s.addons);
   const [inputQuery, setInputQuery] = useState(initialQuery);
   const [resolvedQuery, setResolvedQuery] = useState(initialQuery);
+  const [sourceScope, setSourceScope] = useState<'youtube' | 'library' | 'addons'>('youtube');
   const [activeTab, setActiveTab] = useState<'All' | 'Songs' | 'Artists' | 'Albums' | 'Playlists' | 'Addons'>('All');
   const [addonTracks, setAddonTracks] = useState<Array<{ addonName: string; track: Track }>>([]);
   const [selectedLanguage, setSelectedLanguage] = useState('all');
   const [selectedMood, setSelectedMood] = useState('all');
   const [selectedVersion, setSelectedVersion] = useState('all');
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -428,6 +433,10 @@ function SearchContent() {
   const normInput = normalizeString(inputQuery.trim());
   const normResolved = normalizeString(resolvedQuery.trim());
   const isSearchingNewQuery = Boolean(inputQuery.trim()) && (isLoading || normInput !== normResolved);
+  const activeFilterCount =
+    (selectedLanguage !== 'all' ? 1 : 0) +
+    (selectedMood !== 'all' ? 1 : 0) +
+    (selectedVersion !== 'all' ? 1 : 0);
 
   const hasResults = Boolean(
     results.topResult ||
@@ -449,79 +458,145 @@ function SearchContent() {
       : []),
   ];
 
+  const libraryMatches = React.useMemo(() => {
+    const q = inputQuery.trim().toLowerCase();
+    const pool = [...history];
+    if (!q) return pool.slice(0, 12);
+    return pool.filter((t) => {
+      const art = getArtistName(t.artists || t.artist).toLowerCase();
+      return t.title.toLowerCase().includes(q) || art.includes(q);
+    });
+  }, [history, inputQuery]);
+
+  const handleScopeChange = (scope: 'youtube' | 'library' | 'addons') => {
+    setSourceScope(scope);
+    if (scope === 'addons') setActiveTab('Addons');
+    else if (scope === 'youtube' && activeTab === 'Addons') setActiveTab('All');
+  };
+
   return (
     <div
-      className="p-5 sm:p-8 lg:p-10 space-y-8 max-w-6xl mx-auto min-h-screen font-sans select-none pb-56 fade-in"
+      className="px-4 py-3 sm:p-8 lg:px-10 space-y-4 sm:space-y-6 max-w-6xl mx-auto min-h-screen font-sans select-none pb-48 md:pb-32 fade-in"
       style={{ color: 'var(--systemPrimary)' }}
     >
-      {/* ── 1. LARGE LIQUID GLASS SEARCH INPUT BAR ── */}
-      <div ref={searchBoxRef} className="relative z-30 max-w-2xl mx-auto">
-        <div className="relative flex items-center">
-          <SearchIcon className="absolute left-4 h-5 w-5 pointer-events-none" style={{ color: 'var(--keyColor)' }} />
-          <input
-            ref={inputRef}
-            type="search"
-            enterKeyHint="search"
-            role="combobox"
-            aria-expanded={showSuggestions}
-            aria-controls="search-suggestions-dropdown"
-            aria-autocomplete="list"
-            value={inputQuery}
-            onChange={(e) => setInputQuery(e.target.value)}
-            onFocus={() => {
-              if (suggestions.length > 0) setShowSuggestions(true);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                setActiveSuggestionIndex((prev) => Math.min(prev + 1, suggestions.length - 1));
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                setActiveSuggestionIndex((prev) => Math.max(prev - 1, -1));
-              } else if (e.key === 'Enter') {
-                e.preventDefault();
-                if (activeSuggestionIndex >= 0 && suggestions[activeSuggestionIndex]) {
-                  const item = suggestions[activeSuggestionIndex];
-                  const term = item.name || item.title || inputQuery;
-                  handleSelectQuery(term);
-                } else {
-                  handleSelectQuery(inputQuery);
-                }
-              }
-            }}
-            placeholder="Search tracks, artists, moods, albums..."
-            className="w-full pl-12 pr-20 py-3.5 sm:py-4 rounded-full backdrop-blur-2xl border border-[var(--border-subtle)] focus:border-[var(--keyColor)] focus:ring-2 focus:ring-[var(--keyColor)]/25 text-sm sm:text-base font-medium outline-none transition-all shadow-2xl hover-lift placeholder:text-[var(--systemSecondary)]"
-            style={{ backgroundColor: 'var(--surface-glass)', color: 'var(--systemPrimary)' }}
-          />
+      {/* ── 1. FLOATING PILL SEARCH HEADER + SOURCE SWITCHER ── */}
+      <div ref={searchBoxRef} className="relative z-30 max-w-3xl mx-auto space-y-3">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('neotunes:open-mobile-menu'))}
+            aria-label="Open menu"
+            className="md:hidden h-10 w-10 rounded-full ios-glass-capsule flex items-center justify-center text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] shrink-0 cursor-pointer ios-press"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
 
-          <div className="absolute right-3 flex items-center gap-1.5">
-            {isLoading ? (
-              <div className="p-1.5 mr-1" aria-label="Loading search results">
-                <div className="w-4 h-4 rounded-full border-2 border-[var(--keyColor)] border-t-transparent animate-spin" />
-              </div>
-            ) : inputQuery ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setInputQuery('');
-                  setResolvedQuery('');
-                  setShowSuggestions(false);
-                  if (abortControllerRef.current) abortControllerRef.current.abort();
-                  setResults({ topResult: null, songs: [], artists: [], albums: [], playlists: [] });
-                  setAddonTracks([]);
-                  inputRef.current?.focus();
-                }}
-                className="p-1.5 rounded-full hover:bg-[var(--systemQuinary)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] transition-all cursor-pointer"
-                aria-label="Clear search query"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            ) : (
-              <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 text-[10px] font-semibold text-[var(--systemSecondary)] bg-[var(--systemQuinary)] border border-[var(--border-subtle)] rounded-md">
-                /
-              </kbd>
-            )}
+          <div className="relative flex-1 flex items-center min-w-0">
+            <SearchIcon className="absolute left-3.5 h-4 w-4 pointer-events-none text-[var(--systemSecondary)]" />
+            <input
+              ref={inputRef}
+              type="search"
+              enterKeyHint="search"
+              role="combobox"
+              aria-expanded={showSuggestions}
+              aria-controls="search-suggestions-dropdown"
+              aria-autocomplete="list"
+              value={inputQuery}
+              onChange={(e) => setInputQuery(e.target.value)}
+              onFocus={() => {
+                if (suggestions.length > 0) setShowSuggestions(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setActiveSuggestionIndex((prev) => Math.min(prev + 1, suggestions.length - 1));
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setActiveSuggestionIndex((prev) => Math.max(prev - 1, -1));
+                } else if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (activeSuggestionIndex >= 0 && suggestions[activeSuggestionIndex]) {
+                    const item = suggestions[activeSuggestionIndex];
+                    const term = item.name || item.title || inputQuery;
+                    handleSelectQuery(term);
+                  } else {
+                    handleSelectQuery(inputQuery);
+                  }
+                }
+              }}
+              placeholder="Artists, Songs, Lyrics and More"
+              className="w-full pl-10 pr-10 py-2.5 sm:py-3.5 rounded-full ios-glass-capsule focus:ring-2 focus:ring-[var(--keyColor)]/30 text-[13px] sm:text-sm font-medium outline-none transition-all placeholder:text-[var(--systemSecondary)]"
+              style={{ color: 'var(--systemPrimary)' }}
+            />
+
+            <div className="absolute right-2.5 flex items-center gap-1">
+              {isLoading ? (
+                <div className="p-1" aria-label="Loading search results">
+                  <div className="w-4 h-4 rounded-full border-2 border-[var(--keyColor)] border-t-transparent animate-spin" />
+                </div>
+              ) : inputQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInputQuery('');
+                    setResolvedQuery('');
+                    setShowSuggestions(false);
+                    if (abortControllerRef.current) abortControllerRef.current.abort();
+                    setResults({ topResult: null, songs: [], artists: [], albums: [], playlists: [] });
+                    setAddonTracks([]);
+                    inputRef.current?.focus();
+                  }}
+                  className="p-1.5 rounded-full hover:bg-[var(--systemQuinary)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] transition-all cursor-pointer"
+                  aria-label="Clear search query"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              ) : (
+                <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 text-[10px] font-semibold text-[var(--systemSecondary)] bg-[var(--systemQuinary)] border border-[var(--border-subtle)] rounded-md">
+                  /
+                </kbd>
+              )}
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('neotunes:open-ask-neo'))}
+            aria-label="Ask Neo AI"
+            className="md:hidden h-10 w-10 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] flex items-center justify-center shrink-0 cursor-pointer ios-press shadow-md"
+          >
+            <Sparkles className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Full-Width iOS Animated Segmented Source Pill Switcher */}
+        <div className="w-full p-1 rounded-full bg-[var(--surface-glass)] border border-[var(--border-subtle)] grid grid-cols-3 gap-1">
+          {([
+            { id: 'youtube', label: 'YouTube' },
+            { id: 'library', label: 'Library' },
+            { id: 'addons', label: 'Addons' },
+          ] as const).map((item) => {
+            const active = sourceScope === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleScopeChange(item.id)}
+                className={`relative py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  active ? 'text-[var(--systemPrimary)]' : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="searchSourceSlider"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.8 }}
+                    className="absolute inset-0 rounded-full bg-white/[0.15] border border-white/[0.12] shadow-sm pointer-events-none"
+                  />
+                )}
+                <span className="relative z-10">{item.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* ── AUTOCOMPLETE DROPDOWN POPOVER ── */}
@@ -593,7 +668,7 @@ function SearchContent() {
       </div>
 
       {/* ── 2. "DID YOU MEAN" BANNER ── */}
-      {!isSearchingNewQuery && resolvedQuery && results.didYouMean && results.correctedQuery && normInput === normResolved && (
+      {sourceScope !== 'library' && !isSearchingNewQuery && resolvedQuery && results.didYouMean && results.correctedQuery && normInput === normResolved && (
         <div className="flex items-center justify-center">
           <div
             className="inline-flex flex-wrap items-center gap-2 px-4 py-2 rounded-full border text-xs shadow-lg"
@@ -620,17 +695,33 @@ function SearchContent() {
         </div>
       )}
 
-      {/* ── 3. FILTER TABS & SECONDARY PILLS (Zero Left-Clip Scroll Rails) ── */}
-      {!isSearchingNewQuery && resolvedQuery.length > 0 && hasResults && (
-        <div className="space-y-3">
-          <div className="relative max-w-full">
-            <div className="overflow-x-auto scrollbar-none flex justify-start py-1 px-1 touch-pan-x flex-nowrap">
-              <NeoTabs tabs={searchTabs} activeTab={activeTab} onChange={setActiveTab} variant="segmented" />
+      {/* ── 3. FILTER TABS & SECONDARY PILLS (Compact Mobile Fold + Zero Left-Clip Scroll Rails) ── */}
+      {sourceScope !== 'library' && !isSearchingNewQuery && resolvedQuery.length > 0 && hasResults && (
+        <div className="space-y-2.5 sm:space-y-3">
+          <div className="flex items-center gap-2 max-w-full">
+            <div className="relative flex-1 min-w-0">
+              <div className="overflow-x-auto scrollbar-none flex justify-start py-1 px-0.5 touch-pan-x flex-nowrap">
+                <NeoTabs tabs={searchTabs} activeTab={activeTab} onChange={setActiveTab} variant="segmented" />
+              </div>
+              <div className="sm:hidden pointer-events-none absolute right-0 top-0 bottom-0 w-7 bg-gradient-to-l from-[var(--pageBG)] to-transparent z-10" />
             </div>
-            <div className="sm:hidden pointer-events-none absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-[var(--pageBG)] to-transparent z-10" />
+            <button
+              type="button"
+              onClick={() => setShowMobileFilters((v) => !v)}
+              aria-expanded={showMobileFilters || activeFilterCount > 0}
+              aria-label="Toggle language and mood filters"
+              className={`md:hidden shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                showMobileFilters || activeFilterCount > 0
+                  ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] border-transparent shadow-sm'
+                  : 'bg-[var(--surface-glass)] text-[var(--systemSecondary)] border-[var(--border-subtle)]'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>{activeFilterCount > 0 ? `Filters (${activeFilterCount})` : 'Filters'}</span>
+            </button>
           </div>
 
-          <div className="space-y-2 pt-1">
+          <div className={`${showMobileFilters || activeFilterCount > 0 ? 'block' : 'hidden md:block'} space-y-2 pt-0.5`}>
             {/* Language filter rail */}
             <div className="relative max-w-full">
               <div
@@ -727,7 +818,7 @@ function SearchContent() {
       )}
 
       {/* ── 4. COMPACT LOADING SKELETON STATE ── */}
-      {isSearchingNewQuery && (
+      {sourceScope !== 'library' && isSearchingNewQuery && (
         <div className="space-y-6 pt-2 animate-in fade-in duration-150">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-5 space-y-3">
@@ -765,49 +856,112 @@ function SearchContent() {
         </div>
       )}
 
-      {/* ── 5. IDLE DISCOVERY HOME (Before Typing) ── */}
-      {!inputQuery.trim() && !isSearchingNewQuery && (
-        <div className="space-y-8 pt-2">
-          {recentSearches.length > 0 && (
-            <div className="space-y-3">
+      {/* ── LIBRARY SOURCE VIEW WHEN LIBRARY TAB SELECTED ── */}
+      {sourceScope === 'library' && (
+        <div className="space-y-4 pt-1 max-w-3xl mx-auto">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-extrabold tracking-tight text-[var(--systemPrimary)]">
+              In Your Library &amp; Recent Listening
+            </h3>
+            <span className="text-xs text-[var(--systemSecondary)]">{libraryMatches.length} tracks</span>
+          </div>
+          {libraryMatches.length === 0 ? (
+            <NeoEmptyState
+              icon={SearchIcon}
+              title="No matching library tracks"
+              description="Play songs or save favorites to quickly search your personal listening collection here."
+            />
+          ) : (
+            <div className="space-y-1">
+              {libraryMatches.map((song, idx) => (
+                <NeoTrackRow
+                  key={`lib_${song.id}_${idx}`}
+                  track={song}
+                  index={idx}
+                  showIndex={false}
+                  playlistContext={libraryMatches}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── 5. IDLE DISCOVERY & RECENT LIST (Clean List Rows Like iOS Showcase) ── */}
+      {sourceScope !== 'library' && !inputQuery.trim() && !isSearchingNewQuery && (
+        <div className="space-y-7 pt-1 max-w-3xl mx-auto">
+          {(recentSearches.length > 0 || history.length > 0) && (
+            <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[var(--systemSecondary)] flex items-center gap-2">
-                  <History className="h-4 w-4" style={{ color: 'var(--keyColor)' }} /> Recent Searches
+                <h3 className="text-lg font-extrabold tracking-tight text-[var(--systemPrimary)]">
+                  Recent searches
                 </h3>
-                <button
-                  type="button"
-                  onClick={clearAllRecent}
-                  className="text-xs font-semibold text-[var(--systemSecondary)] hover:text-red-400 transition-colors cursor-pointer rounded"
-                  aria-label="Clear all recent searches"
-                >
-                  Clear all
-                </button>
+                {recentSearches.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearAllRecent}
+                    className="text-xs font-semibold text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] transition-colors cursor-pointer"
+                    aria-label="Clear all recent searches"
+                  >
+                    Clear
+                  </button>
+                )}
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                {recentSearches.map((term) => (
-                  <div
-                    key={term}
-                    className="group px-3.5 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-2 transition-all shadow-sm"
-                    style={{ backgroundColor: 'var(--surface-glass)', borderColor: 'var(--border-subtle)' }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => handleSelectQuery(term)}
-                      className="cursor-pointer hover:text-[var(--keyColor)] transition-colors rounded"
+              <div className="space-y-1">
+                {recentSearches.map((term) => {
+                  const matchedTrack = history.find(
+                    (t) =>
+                      t.title.toLowerCase().includes(term.toLowerCase()) ||
+                      getArtistName(t.artists || t.artist).toLowerCase().includes(term.toLowerCase())
+                  );
+                  const isTrackPlaying = matchedTrack && currentTrack?.id === matchedTrack.id && isPlaying;
+                  return (
+                    <motion.div
+                      key={term}
+                      whileTap={{ scale: 0.985 }}
+                      onClick={() => (matchedTrack ? playTrack(matchedTrack, history) : handleSelectQuery(term))}
+                      className="group flex items-center gap-3 py-2 px-1.5 rounded-xl hover:bg-white/[0.04] transition-colors cursor-pointer"
                     >
-                      {term}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => removeRecentSearch(term, e)}
-                      className="text-[var(--systemSecondary)] hover:text-red-400 p-0.5 rounded-full cursor-pointer transition-colors"
-                      aria-label={`Remove ${term} from recent searches`}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                ))}
+                      <div className="relative w-11 h-11 rounded-lg overflow-hidden shrink-0 bg-[var(--neo-surface)] border border-white/10 flex items-center justify-center">
+                        {matchedTrack ? (
+                          <Artwork
+                            track={matchedTrack}
+                            source={resolveArtwork(matchedTrack)}
+                            size="small"
+                            alt={matchedTrack.title}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <History className="h-4 w-4 text-[var(--systemSecondary)]" />
+                        )}
+                        {isTrackPlaying && (
+                          <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-semibold text-[var(--systemPrimary)] truncate">
+                          {matchedTrack ? matchedTrack.title : term}
+                        </div>
+                        <div className="text-xs text-[var(--systemSecondary)] truncate">
+                          {matchedTrack ? getArtistName(matchedTrack.artists || matchedTrack.artist) : 'Recent search'}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => removeRecentSearch(term, e)}
+                        className="p-2 text-[var(--systemTertiary)] hover:text-[var(--systemPrimary)] rounded-full cursor-pointer transition-colors shrink-0"
+                        aria-label={`Remove ${term} from recent searches`}
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </motion.div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -883,7 +1037,7 @@ function SearchContent() {
       )}
 
       {/* ── 6. ZERO RESULTS RECOVERY ── */}
-      {!isSearchingNewQuery && resolvedQuery.trim().length > 0 && !hasResults && (
+      {sourceScope !== 'library' && !isSearchingNewQuery && resolvedQuery.trim().length > 0 && !hasResults && (
         <div className="space-y-8">
           <NeoEmptyState
             icon={SearchIcon}
@@ -915,7 +1069,7 @@ function SearchContent() {
       )}
 
       {/* ── 7. SEARCH RESULTS PRESENTATION ── */}
-      {!isSearchingNewQuery && resolvedQuery.trim().length > 0 && hasResults && (
+      {sourceScope !== 'library' && !isSearchingNewQuery && resolvedQuery.trim().length > 0 && hasResults && (
         <div className="space-y-8">
           {activeTab === 'All' && results.topResult && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -923,12 +1077,12 @@ function SearchContent() {
                 if (results.topResult?.type === 'artist') {
                   const artist = results.topResult.data as Artist;
                   return (
-                    <div className="lg:col-span-5 space-y-3">
+                    <div className="lg:col-span-5 space-y-2.5 sm:space-y-3">
                       <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--systemSecondary)]">Top Artist</h3>
                       <NeoCard
                         interactive
                         onClick={() => router.push(`/artists/${encodeURIComponent(artist.id || artist.name)}`)}
-                        className="p-6 space-y-4 group relative overflow-hidden hover-lift artwork-press transition-all duration-300"
+                        className="p-4 sm:p-6 flex sm:block items-center gap-4 sm:space-y-4 group relative overflow-hidden hover-lift artwork-press transition-all duration-300"
                       >
                         <Artwork
                           source={artist.imageUrl || artist.avatarUrl || (artist as { coverUrl?: string }).coverUrl}
@@ -936,11 +1090,11 @@ function SearchContent() {
                           aspectRatio="circle"
                           alt={artist.name}
                           type="artist"
-                          className="w-28 h-28 sm:w-32 sm:h-32 mx-auto rounded-full object-cover border border-[var(--border-subtle)] shadow-xl group-hover:scale-105 transition-transform"
+                          className="w-16 h-16 sm:w-32 sm:h-32 sm:mx-auto rounded-full object-cover border border-[var(--border-subtle)] shadow-xl shrink-0 group-hover:scale-105 transition-transform"
                         />
-                        <div className="text-center space-y-1">
+                        <div className="min-w-0 flex-1 text-left sm:text-center space-y-0.5 sm:space-y-1">
                           <span
-                            className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border inline-block mb-1"
+                            className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border inline-block mb-0.5 sm:mb-1"
                             style={{
                               backgroundColor: 'color-mix(in srgb, var(--keyColor) 14%, transparent)',
                               color: 'var(--keyColor)',
@@ -949,10 +1103,10 @@ function SearchContent() {
                           >
                             ARTIST
                           </span>
-                          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight group-hover:text-[var(--keyColor)] transition-colors truncate">
+                          <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight group-hover:text-[var(--keyColor)] transition-colors truncate">
                             {artist.name}
                           </h2>
-                          <p className="text-xs text-[var(--systemSecondary)] font-semibold">
+                          <p className="text-xs text-[var(--systemSecondary)] font-semibold truncate">
                             {artist.genres && artist.genres.length > 0 ? artist.genres.slice(0, 2).join(' • ') : 'Verified Artist'}
                           </p>
                         </div>
@@ -967,49 +1121,51 @@ function SearchContent() {
                 if (!topTrack) return null;
 
                 return (
-                  <div className="lg:col-span-5 space-y-3">
+                  <div className="lg:col-span-5 space-y-2.5 sm:space-y-3">
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--systemSecondary)]">Top Result</h3>
                     <NeoCard
                       interactive
                       onClick={() => playTrack(topTrack)}
-                      className="p-5 sm:p-6 space-y-4 group relative overflow-hidden shadow-2xl hover-lift artwork-press transition-all duration-300 hover:shadow-[0_0_60px_rgba(var(--keyColor-rgb),0.2)]"
+                      className="p-4 sm:p-6 space-y-3 sm:space-y-4 group relative overflow-hidden shadow-2xl hover-lift artwork-press transition-all duration-300 hover:shadow-[0_0_60px_rgba(var(--keyColor-rgb),0.2)]"
                     >
-                      <Artwork
-                        source={resolveArtwork(topTrack)}
-                        size="large"
-                        canonicalId={topTrack.id}
-                        type="track"
-                        className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl object-cover border border-[var(--border-subtle)] shadow-xl group-hover:scale-105 transition-transform"
-                      />
+                      <div className="flex sm:block items-center gap-3.5 sm:space-y-4">
+                        <Artwork
+                          source={resolveArtwork(topTrack)}
+                          size="large"
+                          canonicalId={topTrack.id}
+                          type="track"
+                          className="w-20 h-20 sm:w-32 sm:h-32 rounded-2xl object-cover border border-[var(--border-subtle)] shadow-xl shrink-0 group-hover:scale-105 transition-transform"
+                        />
 
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border inline-block"
-                            style={{
-                              backgroundColor: 'color-mix(in srgb, var(--keyColor) 14%, transparent)',
-                              color: 'var(--keyColor)',
-                              borderColor: 'color-mix(in srgb, var(--keyColor) 35%, transparent)',
-                            }}
-                          >
-                            EXACT MATCH
-                          </span>
-                          {topTrack.title.toLowerCase().includes('acoustic') && (
-                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 inline-block">
-                              ACOUSTIC
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border inline-block"
+                              style={{
+                                backgroundColor: 'color-mix(in srgb, var(--keyColor) 14%, transparent)',
+                                color: 'var(--keyColor)',
+                                borderColor: 'color-mix(in srgb, var(--keyColor) 35%, transparent)',
+                              }}
+                            >
+                              EXACT MATCH
                             </span>
-                          )}
-                        </div>
+                            {topTrack.title.toLowerCase().includes('acoustic') && (
+                              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 inline-block">
+                                ACOUSTIC
+                              </span>
+                            )}
+                          </div>
 
-                        <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight group-hover:text-[var(--keyColor)] transition-colors truncate">
-                          {topTrack.title}
-                        </h2>
-                        <p className="text-xs sm:text-sm text-[var(--systemSecondary)] font-semibold">
-                          {getArtistName(topTrack.artists || topTrack.artist)}
-                        </p>
+                          <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight group-hover:text-[var(--keyColor)] transition-colors truncate">
+                            {topTrack.title}
+                          </h2>
+                          <p className="text-xs sm:text-sm text-[var(--systemSecondary)] font-semibold truncate">
+                            {getArtistName(topTrack.artists || topTrack.artist)}
+                          </p>
+                        </div>
                       </div>
 
-                      <div className="pt-2 flex items-center gap-3">
+                      <div className="pt-1 sm:pt-2 flex items-center gap-3">
                         <NeoButton
                           variant="primary"
                           size="sm"

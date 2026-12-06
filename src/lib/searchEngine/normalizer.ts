@@ -65,6 +65,53 @@ export function normalizeString(str: string): string {
     .trim();
 }
 
+export function isGenericArtistName(name?: string | null): boolean {
+  if (!name) return true;
+  const trimmed = name.trim().toLowerCase();
+  return (
+    trimmed.length === 0 ||
+    trimmed === 'youtube' ||
+    trimmed === 'unknown' ||
+    trimmed === 'unknown artist' ||
+    trimmed === 'unknown creator' ||
+    trimmed === 'various artists' ||
+    trimmed === 'artist'
+  );
+}
+
+const SPAM_OR_PROMO_RE =
+  /\b(song\s*promo|promo\s*video|official\s*promo|teaser|trailer|first\s*look|motion\s*poster|making\s*of|behind\s*the\s*scenes|\bbts\b|whatsapp\s*status|status\s*video|ringtone|caller\s*tune|dance\s*cover|choreography|reaction|review|unboxing|interview|dialogue\s*promo|shorts?|8d\s*audio|slowed\s*\+?\s*reverb|bass\s*boosted\s*dj)\b/i;
+
+export function isSpamOrPromoTitle(title?: string | null, artistName?: string | null): boolean {
+  const t = decodeHTMLEntities(title || '').trim();
+  if (!t) return true;
+  if (SPAM_OR_PROMO_RE.test(t)) return true;
+  // Unofficial YouTube scraped videos with raw pipe/hash spam tags and no real artist
+  if (isGenericArtistName(artistName) && /(\|\s*#|video\s*song|song\s*promo|\blyrics\b.*\|)/i.test(t)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Strips version, soundtrack, language & video noise to produce a canonical core song key
+ * used for strict cross-provider & queue deduplication.
+ */
+export function canonicalSongKey(title: string): string {
+  const cleaned = decodeHTMLEntities(title || '')
+    .split('|')[0]
+    .split('//')[0]
+    .trim()
+    .replace(/\((?:from|feat\.?|ft\.?|with|hindi|tamil|telugu|malayalam|kannada|punjabi|bengali|english|official\s*(?:video|audio|music\s*video|lyric\s*video)?|video\s*song|full\s*(?:song|video)|song\s*promo|promo|teaser|lyrics?|lyrical|audio|hd|4k|8k|remastered(?:\s*\d+)?)\b[^)]*\)/gi, ' ')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/\s+[-–—:]\s*(?:video\s*song|song\s*promo|full\s*(?:song|video)|official\s*(?:video|audio|music\s*video|lyric\s*video)|audio|lyrical|lyrics?|promo|teaser|from\s+["']?.*)["']?$/i, '')
+    .replace(/\b(?:official\s*(?:video|audio|music\s*video|lyric\s*video)|video\s*song|song\s*promo|full\s*(?:song|video)|lyrical\s*video)\b/gi, ' ')
+    .replace(/\s*\(\s*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return normalizeString(cleaned || title);
+}
+
 /**
  * Cleans track titles by stripping common release noise, bracketed audio descriptors,
  * without removing critical version modifiers like (Acoustic), (Live), (Remix).
@@ -74,11 +121,13 @@ export function cleanTitle(title: string): string {
   const decoded = decodeHTMLEntities(title);
 
   return decoded
-    .replace(/\b(official\s+(?:audio|video|music\s+video|lyric\s+video)|full\s+(?:song|video)|visualizer|hd|4k|mp3|out\s+now)\b/gi, '')
-    .replace(/\s*\[.*?\]/g, '') // remove brackets like [Official Video]
-    .replace(/\s*\(\s*\)/g, '') // remove empty parentheses left over like ()
     .split('|')[0]
     .split('//')[0]
+    .trim()
+    .replace(/\b(official\s+(?:audio|video|music\s+video|lyric\s+video)|full\s+(?:song|video)|video\s+song|song\s+promo|lyrical\s+video|visualizer|hd|4k|mp3|out\s+now)\b/gi, '')
+    .replace(/\s*\[.*?\]/g, '') // remove brackets like [Official Video]
+    .replace(/\s*\(\s*\)/g, '') // remove empty parentheses left over like ()
+    .replace(/\s+[-–—]\s*$/, '')
     .replace(/\s+/g, ' ')
     .trim();
 }

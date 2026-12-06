@@ -52,14 +52,12 @@ const ACCENT_OPTIONS: { id: AccentColor; name: string; hex: string }[] = [
 const LYRIC_PROVIDER_LABELS: Record<string, { label: string; desc: string }> = {
   lrc_red: { label: 'LRC.red Syllable Sync', desc: 'Word-by-word karaoke & TTML timings' },
   bini_lyrics: { label: 'BiniLyrics Engine', desc: 'High-accuracy syllable & multilingual timing' },
-  better_lyrics: { label: 'BetterLyrics', desc: 'Apple Music-grade TTML phrasing & backing vocals' },
-  better_lyrics_portato: { label: 'BetterLyrics Portato', desc: 'Extended syllable decay & vocal runs' },
   lyrics_plus: { label: 'LyricsPlus', desc: 'Rich synced global catalog' },
+  lrclib: { label: 'LRCLIB Open Database', desc: 'Verified synced LRC timestamps & plain text' },
   unison: { label: 'Unison Synced', desc: 'Line-by-line & chorus timing markers' },
-  youtube_captions: { label: 'YouTube Auto-Captions', desc: 'Built-in InnerTube video subtitle fallback' },
-  lrclib: { label: 'LRCLIB Open Database', desc: 'Community LRC timestamps & plain text' },
-  genius: { label: 'Genius Annotations', desc: 'Canonical song text fallback' },
-  neotunes_canonical: { label: 'NeoTunes Built-In', desc: 'Verified curated offline fallback' },
+  youtube_captions: { label: 'YouTube Auto-Captions', desc: 'Built-in InnerTube timed subtitle fallback' },
+  better_lyrics: { label: 'BetterLyrics', desc: 'Studio-grade TTML phrasing (when key active)' },
+  better_lyrics_portato: { label: 'BetterLyrics Portato', desc: 'Extended syllable decay & vocal runs' },
 };
 
 const TRANSLATION_LANGUAGES = [
@@ -285,7 +283,7 @@ export default function SettingsPage() {
               <div>
                 <div className="text-xs sm:text-sm font-bold">Theme Mode</div>
                 <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
-                  Switch between Apple Music Dark Glass, Light Glass, or OS System preference
+                  Switch between NeoTunes OLED Dark Glass, Light Glass, or OS System preference
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -666,7 +664,7 @@ export default function SettingsPage() {
               <label className="flex items-center justify-between gap-3 cursor-pointer">
                 <div>
                   <div className="text-xs font-bold">Depth-Blur Inactive Lines</div>
-                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Apple Music Liquid Glass blur on unfocused lines</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Liquid Glass depth blur on unfocused lines</div>
                 </div>
                 <input
                   type="checkbox"
@@ -961,6 +959,39 @@ export default function SettingsPage() {
                 <RotateCcw className="h-3.5 w-3.5" /> Reset
               </NeoButton>
             </div>
+          </NeoCard>
+        </div>
+
+        {/* ── 8. BRAND, LEGAL & PLAY STORE COMPLIANCE ── */}
+        <div className="space-y-3">
+          <h2 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-2" style={{ color: 'var(--textSecondary)' }}>
+            <FileText className="h-4 w-4" style={{ color: 'var(--keyColor)' }} /> Brand, Legal &amp; Open Source
+          </h2>
+
+          <NeoCard className="p-4 sm:p-5 space-y-1 divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+            {[
+              { label: 'About NeoTunes Studio', sub: 'Brand identity, v1.0.0 & com.neotunes.app', href: '/about' },
+              { label: 'Privacy Policy', sub: 'Data safety, permissions & ad-free guarantee', href: '/privacy' },
+              { label: 'Terms & Conditions / DMCA', sub: 'Usage terms, third-party trademarks & copyright', href: '/terms' },
+              { label: 'MIT License & Attributions', sub: 'Open-source license & library credits', href: '/licenses' },
+              { label: 'Delete Account & Data', sub: 'Purge local Vault/Replay or signed-in records', href: '/delete-account' },
+              { label: 'Help & Support', sub: 'FAQs & support@neotunes.app', href: '/help' },
+            ].map((item) => (
+              <button
+                key={item.href}
+                type="button"
+                onClick={() => router.push(item.href)}
+                className="w-full py-3 first:pt-1 last:pb-1 flex items-center justify-between text-left hover:opacity-85 transition-opacity cursor-pointer"
+              >
+                <div>
+                  <div className="text-xs sm:text-sm font-bold">{item.label}</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                    {item.sub}
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 opacity-50 shrink-0" />
+              </button>
+            ))}
           </NeoCard>
         </div>
 

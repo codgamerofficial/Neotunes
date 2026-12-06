@@ -82,7 +82,49 @@ export default function SinglePlaylistPage() {
           } catch {}
         }
 
-        if (!fetchedPlaylist && (rawId.startsWith('spotify:') || rawId.length >= 10)) {
+        // 2b. Resolve YouTube Music playlists (VL..., PL..., RDCLAK...)
+        if (!fetchedPlaylist && (rawId.startsWith('VL') || rawId.startsWith('PL') || rawId.startsWith('RDCLAK') || rawId.startsWith('OLAK'))) {
+          try {
+            const ytmRes = await fetch(`/api/ytmusic?action=playlist&id=${encodeURIComponent(rawId)}`);
+            if (ytmRes.ok) {
+              const ytmData = await ytmRes.json();
+              const pl = ytmData.playlist;
+              if (pl) {
+                const plTracks: Track[] = (pl.tracks || []).map((t: any) => ({
+                  id: `yt_${t.videoId}`,
+                  canonicalId: `youtube:video:${t.videoId}`,
+                  source: 'youtube',
+                  sourceId: t.videoId,
+                  sourceType: 'youtube',
+                  title: t.title,
+                  artists: (t.artists || []).map((a: any) => a.name),
+                  artist: (t.artists || []).map((a: any) => a.name).join(', ') || 'Artist',
+                  album: t.album?.name || pl.title || 'Single',
+                  artworkUrl: t.thumbnail || pl.thumbnail || '',
+                  coverUrl: t.thumbnail || pl.thumbnail || '',
+                  duration: t.durationSec || 200,
+                  durationMs: (t.durationSec || 200) * 1000,
+                  playable: true,
+                }));
+                fetchedPlaylist = {
+                  id: pl.id || rawId,
+                  canonicalId: pl.id || rawId,
+                  source: 'youtube',
+                  sourceId: pl.id || rawId,
+                  name: pl.title || 'Playlist',
+                  description: pl.description || pl.subtitle || 'Curated playlist on NeoTunes.',
+                  owner: 'YouTube Music',
+                  artworkUrl: pl.thumbnail || plTracks[0]?.artworkUrl || '',
+                  coverUrl: pl.thumbnail || plTracks[0]?.coverUrl || '',
+                  totalTracks: plTracks.length,
+                  tracks: plTracks,
+                };
+              }
+            }
+          } catch {}
+        }
+
+        if (!fetchedPlaylist && (rawId.startsWith('spotify:') || (!rawId.startsWith('VL') && !rawId.startsWith('PL') && rawId.length >= 10))) {
           fetchedPlaylist = await spotifyProvider.getPlaylist(rawId);
         }
 

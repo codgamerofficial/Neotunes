@@ -30,12 +30,12 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "NeoTunes Studio — Aesthetic Hi-Res Music Platform",
-  description: "Apple Music Liquid Glass aesthetics powered by InnerTube, AutoMix DJ Engine, 10-band SVF DSP, multi-provider word-synced lyrics, Replay, and Listen Together.",
+  title: "NeoTunes Studio — Hi-Res Open Music Platform",
+  description: "Ad-free open-source Hi-Res music streaming & studio audio player with Liquid Glass aesthetics, AutoMix DJ Engine, 10-band DSP, lossless addons, word-synced lyrics, Replay, and Listen Together.",
   manifest: "/manifest.json",
   icons: {
-    icon: "/favicon.svg",
-    apple: "/app-icon.svg",
+    icon: "/icon-192.png",
+    apple: "/icon-512.png",
     shortcut: "/favicon.svg",
   },
   appleWebApp: {

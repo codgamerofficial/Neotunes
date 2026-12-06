@@ -1,5 +1,11 @@
 import { ConfidenceMetrics, DEFAULT_SEARCH_WEIGHTS, MatchDetails, SearchQuery, SearchWeights } from './types';
-import { cleanTitle, normalizeString } from './normalizer';
+import {
+  canonicalSongKey,
+  cleanTitle,
+  isGenericArtistName,
+  isSpamOrPromoTitle,
+  normalizeString,
+} from './normalizer';
 import { getSimilarity } from './typoTolerance';
 import { parseSearchQuery } from './intentParser';
 
@@ -30,12 +36,13 @@ export function calculateConfidenceScore(
   const normTitle = normalizeString(track.title);
   const cleanedTitle = cleanTitle(track.title);
   const normCleanTitle = normalizeString(cleanedTitle);
+  const normCanonTitle = canonicalSongKey(track.title);
   const normArtist = normalizeString(track.artist.name);
   const normAlbum = normalizeString(track.album?.name || '');
   const normCombined = `${normTitle} ${normArtist}`.trim();
   const normCombinedRev = `${normArtist} ${normTitle}`.trim();
 
-  // 1. Exact Match Score
+  // 1. Exact Match Score (also recognizes soundtrack/language editions like "Song (From Movie) (Hindi)")
   let exactScore = 0;
   if (
     normTitle === normQuery ||
@@ -45,6 +52,8 @@ export function calculateConfidenceScore(
     normCombinedRev === normQuery
   ) {
     exactScore = 100;
+  } else if (normCanonTitle && normCanonTitle === normQuery) {
+    exactScore = 98;
   } else if (
     searchTerms.some(term => {
       const normTerm = normalizeString(term);
@@ -52,6 +61,7 @@ export function calculateConfidenceScore(
         normTerm &&
         (normTitle === normTerm ||
           normCleanTitle === normTerm ||
+          normCanonTitle === normTerm ||
           normArtist === normTerm ||
           normCombined === normTerm ||
           normCombinedRev === normTerm)
@@ -189,16 +199,26 @@ export function calculateConfidenceScore(
   const rawPop = track.popularity || 0;
   const popularityScore = Math.min(100, Math.max(0, rawPop));
 
-  // 7. Official Catalog Score
+  // 7. Official Catalog Score (penalize unattributed YouTube scrapes & promo/spam clips)
   let officialScore = 50;
+  const hasRealArtist = !isGenericArtistName(track.artist?.name);
+  const isSpam = isSpamOrPromoTitle(track.title, track.artist?.name);
   const isOfficial =
-    track.id.startsWith('ytm_') ||
-    (!track.id.startsWith('yt_') &&
-      !track.id.startsWith('pod-') &&
-      !track.id.startsWith('mood-'));
+    hasRealArtist &&
+    !isSpam &&
+    (track.id.startsWith('ytm_') ||
+      track.id.startsWith('itunes_') ||
+      track.id.startsWith('dz_') ||
+      (!track.id.startsWith('yt_') &&
+        !track.id.startsWith('pod-') &&
+        !track.id.startsWith('mood-')));
 
-  if (isOfficial) {
-    officialScore = track.id.startsWith('ytm_') ? 92 : 90;
+  if (isSpam) {
+    officialScore = 5;
+  } else if (isOfficial) {
+    officialScore = track.id.startsWith('ytm_') ? 94 : 90;
+  } else if (!hasRealArtist) {
+    officialScore = 15;
   } else {
     if (titleLower.includes('official audio') || titleLower.includes('official music video')) {
       officialScore = 75;
@@ -236,12 +256,13 @@ export function calculateConfidenceScore(
   // Weighted aggregation
   let totalScore = 0;
   const missingTokenPenalty = queryWords.length >= 2 && missingTokensCount > 0 ? missingTokensCount * 28 : 0;
+  const qualityPenalty = (isSpam ? 45 : 0) + (!hasRealArtist ? 25 : 0);
 
-  if (exactScore >= 95) {
-    // Exact match guarantees top tier ranking (never overridden by generic popularity)
-    totalScore = 100 + (popularityScore * 0.05) + versionScore;
-  } else if (combinedScore >= 90) {
-    totalScore = 90 + (popularityScore * 0.04) + versionScore;
+  if (exactScore >= 95 && hasRealArtist && !isSpam) {
+    // Exact match guarantees top tier ranking while respecting real popularity / trending rank among same-title songs
+    totalScore = exactScore + (popularityScore * 0.25) + versionScore;
+  } else if (combinedScore >= 90 && hasRealArtist && !isSpam) {
+    totalScore = combinedScore + (popularityScore * 0.2) + versionScore;
   } else {
     totalScore =
       (fuzzyScore * 0.45) +
@@ -251,7 +272,8 @@ export function calculateConfidenceScore(
       (freshnessScore * 0.1) +
       versionScore +
       personalizationScore -
-      missingTokenPenalty;
+      missingTokenPenalty -
+      qualityPenalty;
   }
 
   const overallConfidence = Math.min(100, Math.max(0, Math.round(totalScore)));
@@ -320,23 +342,51 @@ export function getMatchDetails(
 }
 
 /**
- * Deduplicates tracks by canonical key while maintaining distinct recordings (e.g. Acoustic vs Original).
+ * Deduplicates tracks by canonical key while maintaining distinct recordings (e.g. Acoustic vs Original)
+ * and collapsing duplicate YouTube re-uploads / multi-credited variants of the exact same song.
  */
-export function deduplicateTracks<T extends { title: string; artist: { name: string } }>(tracks: T[]): T[] {
-  const seen = new Set<string>();
-  return tracks.filter(track => {
+export function deduplicateTracks<T extends { id?: string; title: string; artist: { name: string } }>(tracks: T[]): T[] {
+  const seenKeys = new Set<string>();
+  const keptByCanon = new Map<string, string[]>(); // canonicalTitle+version -> artist token sets
+
+  return tracks.filter((track) => {
     const titleLower = track.title.toLowerCase();
     // Preserve distinction between Acoustic/Live/Remix versions
     let versionSuffix = '';
     if (titleLower.includes('acoustic')) versionSuffix = '::acoustic';
     else if (titleLower.includes('live')) versionSuffix = '::live';
     else if (titleLower.includes('remix')) versionSuffix = '::remix';
+    else if (titleLower.includes('lofi') || titleLower.includes('lo-fi')) versionSuffix = '::lofi';
 
-    const key = `${normalizeString(cleanTitle(track.title))}::${normalizeString(track.artist.name)}${versionSuffix}`;
-    if (seen.has(key)) {
-      return false;
+    const canonTitle = canonicalSongKey(track.title);
+    const canonGroup = `${canonTitle}${versionSuffix}`;
+    const artistName = track.artist?.name || '';
+    const normArtist = normalizeString(artistName);
+    const exactKey = `${canonGroup}::${normArtist}`;
+
+    if (seenKeys.has(exactKey)) return false;
+
+    const existingArtists = keptByCanon.get(canonGroup);
+    if (existingArtists && existingArtists.length > 0) {
+      // Unattributed or noisy yt_ upload of an already-present official track -> drop
+      if (isGenericArtistName(artistName) || (track.id || '').startsWith('yt_')) {
+        return false;
+      }
+      // Check primary artist token overlap across reordered credits (e.g. "Thaman S, Nakash Aziz" vs "Nakash Aziz, S.S. Thaman")
+      const curTokens = new Set(normArtist.split(' ').filter((w) => w.length >= 3));
+      const overlaps = existingArtists.some((prevArt) => {
+        const prevTokens = prevArt.split(' ').filter((w) => w.length >= 3);
+        return prevTokens.some((tok) => curTokens.has(tok));
+      });
+      if (overlaps) return false;
     }
-    seen.add(key);
+
+    seenKeys.add(exactKey);
+    if (!existingArtists) {
+      keptByCanon.set(canonGroup, [normArtist]);
+    } else {
+      existingArtists.push(normArtist);
+    }
     return true;
   });
 }

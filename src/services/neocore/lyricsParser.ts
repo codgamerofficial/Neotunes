@@ -176,11 +176,12 @@ export function parseTtmlLyrics(ttml: string): RichLyricLine[] {
   return lines.sort((a, b) => a.timeMs - b.timeMs);
 }
 
-/** Parses Enhanced LRC (`<mm:ss.xx>word`) and Standard LRC (`[mm:ss.xx]line`). */
+/** Parses Enhanced LRC (`<mm:ss.xx>word`) and Standard LRC (`[mm:ss.xx]line`) including `[offset:ms]`. */
 export function parseLrcLyrics(raw: string): RichLyricLine[] {
   const lines: RichLyricLine[] = [];
   const lineTag = /\[(\d+):(\d+)(?:[:.](\d+))?\]/g;
   const wordTag = /<(\d+):(\d+)(?:[:.](\d+))?>/g;
+  let offsetMs = 0;
 
   const toMs = (min: string, sec: string, frac?: string) => {
     const m = parseInt(min, 10);
@@ -192,13 +193,20 @@ export function parseLrcLyrics(raw: string): RichLyricLine[] {
 
   for (const rawLine of raw.split('\n')) {
     const trimmed = rawLine.trim();
-    if (!trimmed || /^\[(ar|ti|al|by|offset|length|re|ve):/i.test(trimmed)) continue;
+    if (!trimmed) continue;
+    const offsetMatch = /^\[offset:\s*([+-]?\d+)\s*\]$/i.exec(trimmed);
+    if (offsetMatch) {
+      const parsedOffset = parseInt(offsetMatch[1]!, 10);
+      if (Number.isFinite(parsedOffset)) offsetMs = parsedOffset;
+      continue;
+    }
+    if (/^\[(ar|ti|al|by|length|re|ve):/i.test(trimmed)) continue;
 
     const lineTimestamps: number[] = [];
     let lm: RegExpExecArray | null;
     lineTag.lastIndex = 0;
     while ((lm = lineTag.exec(trimmed)) !== null) {
-      lineTimestamps.push(toMs(lm[1]!, lm[2]!, lm[3]));
+      lineTimestamps.push(Math.max(0, toMs(lm[1]!, lm[2]!, lm[3]) - offsetMs));
     }
     if (lineTimestamps.length === 0) continue;
 
@@ -212,13 +220,15 @@ export function parseLrcLyrics(raw: string): RichLyricLine[] {
       const words: LyricWord[] = [];
       for (let i = 0; i < wordMatches.length; i++) {
         const cur = wordMatches[i]!;
-        const startMs = toMs(cur[1]!, cur[2]!, cur[3]);
+        const startMs = Math.max(0, toMs(cur[1]!, cur[2]!, cur[3]) - offsetMs);
         const nextMatch = wordMatches[i + 1];
         const segStart = (cur.index ?? 0) + cur[0].length;
         const segEnd = nextMatch ? nextMatch.index! : body.length;
         const segText = decodeHtmlEntities(body.slice(segStart, segEnd)).trim();
         if (!segText) continue;
-        const endMs = nextMatch ? toMs(nextMatch[1]!, nextMatch[2]!, nextMatch[3]) : startMs + 420;
+        const endMs = nextMatch
+          ? Math.max(0, toMs(nextMatch[1]!, nextMatch[2]!, nextMatch[3]) - offsetMs)
+          : startMs + 420;
         words.push({ text: segText, startMs, endMs: Math.max(endMs, startMs + 60) });
       }
       if (words.length > 0) {

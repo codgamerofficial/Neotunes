@@ -101,4 +101,17 @@ describe('NeoTunes SyllaSync Lyrics & Clock', () => {
     const f2 = clock.frame(1050, 1045, 1045, 0);
     expect(f2).toBeGreaterThanOrEqual(f1);
   });
+
+  it('applies LRC [offset:] shifts and detects unsynced TTML timing as plain', () => {
+    const lrcWithOffset = '[offset:1000]\n[00:10.00]Line One\n[00:15.00]Line Two';
+    const shifted = parseLrcLyrics(lrcWithOffset);
+    expect(shifted[0]?.timeMs).toBe(9000);
+    expect(shifted[1]?.timeMs).toBe(14000);
+    expect(detectTimingKind(shifted)).toBe('line');
+
+    const unsyncedTtml = `<tt lrc:timing="None"><body><div><p>Hridoy onek kotha bole</p><p>Maney na</p></div></body></tt>`;
+    const plainLines = parseTtmlLyrics(unsyncedTtml);
+    expect(plainLines).toHaveLength(2);
+    expect(detectTimingKind(plainLines)).toBe('plain');
+  });
 });

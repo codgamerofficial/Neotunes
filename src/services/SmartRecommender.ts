@@ -3,6 +3,7 @@
 import { Track, getArtistName } from '@/types';
 import { MusicSearchService } from './MusicSearchService';
 import { TasteProfileManager, UserTasteProfile } from './TasteProfileManager';
+import { canonicalSongKey, isGenericArtistName, isSpamOrPromoTitle } from '@/lib/searchEngine';
 
 export interface AutoplayContext {
   currentTrack: Track | null;
@@ -115,10 +116,14 @@ export class SmartRecommender {
     for (const track of candidatePool) {
       if (!track || !track.title) continue;
       const trackArtist = getArtistName(track.artists || track.artist);
+      if (isSpamOrPromoTitle(track.title, trackArtist) || isGenericArtistName(trackArtist)) {
+        continue;
+      }
       const signature = SmartRecommender.getTrackSignature(track.title, trackArtist);
+      const titleKey = canonicalSongKey(track.title);
 
-      // Filter out duplicates
-      if (seenSignatures.has(signature)) continue;
+      // Filter out duplicates (canonical title + artist, plus exact canonical title to avoid alternate YT uploads)
+      if (seenSignatures.has(signature) || (titleKey && seenSignatures.has(`title:${titleKey}`))) continue;
       if (track.id && seenSignatures.has(track.id)) continue;
       if (track.canonicalId && seenSignatures.has(track.canonicalId)) continue;
 
@@ -135,6 +140,7 @@ export class SmartRecommender {
       if (track.canonicalId && notInterestedIds.has(track.canonicalId)) continue;
 
       seenSignatures.add(signature);
+      if (titleKey) seenSignatures.add(`title:${titleKey}`);
       if (track.id) seenSignatures.add(track.id);
       if (track.canonicalId) seenSignatures.add(track.canonicalId);
 
@@ -436,8 +442,9 @@ export class SmartRecommender {
   }
 
   private static getTrackSignature(title: string, artist: string): string {
-    const cleanTitle = (title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const cleanArtist = (artist || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    return `${cleanTitle}___${cleanArtist}`;
+    const cleanTitleKey = canonicalSongKey(title || '').replace(/[^a-z0-9\u0900-\u0fff]/g, '');
+    const primaryArt = (artist || '').split(/[,&]|feat\.|ft\./i)[0] || '';
+    const cleanArtist = primaryArt.toLowerCase().replace(/[^a-z0-9\u0900-\u0fff]/g, '');
+    return `${cleanTitleKey}___${cleanArtist}`;
   }
 }

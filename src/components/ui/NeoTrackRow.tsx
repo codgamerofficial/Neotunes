@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Play, Pause, Heart, MoreHorizontal, Plus, Volume2 } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import { Play, Pause, Heart, MoreHorizontal, Plus, Volume2, ListPlus, CornerUpRight, User } from 'lucide-react';
 import { Track, getArtistName } from '@/types';
 import { Artwork } from '@/components/ui/Artwork';
 import { usePlaybackStore } from '@/store/playback-store';
 import { likedSongsService } from '@/services/likedSongsService';
+import { useToast } from '@/components/ui/NeoToast';
 
 export interface NeoTrackRowProps {
   track: Track;
@@ -34,8 +36,23 @@ export function NeoTrackRow({
   playlistContext,
   className = '',
 }: NeoTrackRowProps) {
-  const { currentTrack, isPlaying, playTrack, setPlaying, addToQueue } = usePlaybackStore();
+  const router = useRouter();
+  const { showToast } = useToast();
+  const { currentTrack, isPlaying, playTrack, setPlaying, addToQueue, addNext } = usePlaybackStore();
   const [isLiked, setIsLiked] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (ev: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(ev.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!track?.id) return;
@@ -69,27 +86,39 @@ export function NeoTrackRow({
     e.stopPropagation();
     const next = await likedSongsService.toggleLike(track);
     setIsLiked(next);
+    showToast(next ? `Saved "${track.title}" to Liked Songs` : `Removed from Liked Songs`);
   };
 
   const handleAddQueue = (e: React.MouseEvent) => {
     e.stopPropagation();
     addToQueue(track);
+    showToast(`Added "${track.title}" to queue`);
   };
 
   const handleMore = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (onMoreClick) {
       onMoreClick(track, e);
+    } else {
+      setMenuOpen((v) => !v);
     }
   };
 
-  const formatDuration = (seconds?: number) => {
-    if (!seconds || isNaN(seconds) || seconds <= 0) return '3:20';
+  const rawSeconds =
+    track.duration && !isNaN(track.duration) && track.duration > 0
+      ? track.duration
+      : track.durationMs && track.durationMs > 0
+        ? Math.round(track.durationMs / 1000)
+        : 0;
+
+  const formatDuration = (seconds: number) => {
+    if (!seconds || isNaN(seconds) || seconds <= 0) return '';
     const m = Math.floor(seconds / 60);
     const s = Math.floor(seconds % 60);
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
+  const formattedDuration = formatDuration(rawSeconds);
   const artistName = getArtistName(track.artists || track.artist);
 
   return (
@@ -175,21 +204,69 @@ export function NeoTrackRow({
           </button>
         )}
 
-        {showDuration && (
+        {showDuration && formattedDuration && (
           <span className="text-xs text-[var(--systemSecondary)] font-mono min-w-[36px] text-right">
-            {formatDuration(track.duration)}
+            {formattedDuration}
           </span>
         )}
 
         {showMore && (
-          <button
-            type="button"
-            onClick={handleMore}
-            className="p-2 rounded-full hover:bg-[var(--systemQuinary)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] transition-colors touch-target flex items-center justify-center cursor-pointer"
-            title="More options"
-          >
-            <MoreHorizontal className="h-4 w-4" />
-          </button>
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={handleMore}
+              className="p-2 rounded-full hover:bg-[var(--systemQuinary)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] transition-colors touch-target flex items-center justify-center cursor-pointer"
+              title="More options"
+              aria-label={`More actions for ${track.title}`}
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+
+            {menuOpen && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute right-0 top-full mt-1.5 w-48 rounded-2xl border border-[var(--border-subtle)] bg-[#141418]/95 backdrop-blur-2xl shadow-2xl p-1.5 z-50 space-y-0.5 text-left"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    addNext(track);
+                    showToast(`Playing "${track.title}" next`);
+                    setMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-white/90 hover:bg-white/10 cursor-pointer"
+                >
+                  <CornerUpRight className="h-3.5 w-3.5 text-[var(--keyColor)]" />
+                  <span>Play Next</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    handleAddQueue(e);
+                    setMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-white/90 hover:bg-white/10 cursor-pointer"
+                >
+                  <ListPlus className="h-3.5 w-3.5 text-white/75" />
+                  <span>Add to Queue</span>
+                </button>
+                {artistName && artistName !== 'Artist' && artistName !== 'Unknown Artist' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const primaryArtist = artistName.split(/[,&]|feat\./i)[0]?.trim() || artistName;
+                      setMenuOpen(false);
+                      router.push(`/artists/${encodeURIComponent(primaryArtist)}`);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-white/90 hover:bg-white/10 cursor-pointer"
+                  >
+                    <User className="h-3.5 w-3.5 text-white/75" />
+                    <span className="truncate">View Artist</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         )}
       </div>
     </div>

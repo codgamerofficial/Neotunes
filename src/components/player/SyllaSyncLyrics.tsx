@@ -1,13 +1,32 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Globe, Sparkles, Download, Music2, Check, ChevronDown } from 'lucide-react';
+import { Globe, Sparkles, Download, Music2, Check, ChevronDown, Languages, Minus, Plus } from 'lucide-react';
 import { usePlaybackStore } from '@/store/playback-store';
 import { useSettingsStore } from '@/store/settings-store';
 import { LyricClock } from '@/services/neocore/lyricClock';
-import type { LyricsTimingKind, RichLyricLine } from '@/services/neocore/lyricsParser';
+import type { LyricsTimingKind, LyricWord, RichLyricLine } from '@/services/neocore/lyricsParser';
 import { getArtistName, type Track } from '@/types';
 import { resolveArtwork } from '@/utils/artwork';
+
+const NON_LATIN_SCRIPT_RE = /[^\u0000-\u024F\s\d!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~’‘“”—–♪•]/;
+
+function buildProjectedWords(text: string, baseLine: RichLyricLine): LyricWord[] {
+  const tokens = text.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return [];
+  const start = baseLine.words?.[0]?.startMs ?? baseLine.timeMs;
+  const rawEnd = baseLine.words?.[baseLine.words.length - 1]?.endMs ?? baseLine.endMs ?? baseLine.timeMs + 3200;
+  const totalSpan = Math.max(400, rawEnd - start);
+  const totalChars = tokens.reduce((acc, w) => acc + Math.max(1, w.length), 0);
+  let cursor = start;
+  return tokens.map((tok, i) => {
+    const share = (Math.max(1, tok.length) / totalChars) * totalSpan;
+    const wStart = Math.round(cursor);
+    const wEnd = i === tokens.length - 1 ? Math.round(start + totalSpan) : Math.round(cursor + share);
+    cursor += share;
+    return { text: tok, startMs: wStart, endMs: Math.max(wStart + 50, wEnd) };
+  });
+}
 
 interface SyllaSyncLyricsProps {
   track: Track | null;
@@ -38,13 +57,14 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
 
   const [lines, setLines] = useState<RichLyricLine[]>([]);
   const [translatedLines, setTranslatedLines] = useState<string[] | null>(null);
-  const [translationMode, setTranslationMode] = useState<'translate' | 'romanize'>('translate');
+  const [romanMode, setRomanMode] = useState(false);
   const [translating, setTranslating] = useState(false);
   const [providerLabel, setProviderLabel] = useState<string | null>(null);
   const [providerId, setProviderId] = useState<string | null>(null);
   const [availableProviders, setAvailableProviders] = useState<{ id: string; label: string }[]>([]);
   const [timingKind, setTimingKind] = useState<LyricsTimingKind>('plain');
   const [selectedProvider, setSelectedProvider] = useState<string>('');
+  const [syncOffsetMs, setSyncOffsetMs] = useState(0);
   const [loading, setLoading] = useState(false);
   const [showProvidersMenu, setShowProvidersMenu] = useState(false);
 
@@ -52,14 +72,58 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
   const [nowMs, setNowMs] = useState(0);
 
   const clockRef = useRef<LyricClock>(new LyricClock(0));
+  const lastSampleRef = useRef<{ ms: number; at: number; key: string }>({ ms: -1, at: 0, key: '' });
+  const discCounterRef = useRef<number>(0);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const lineRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const userScrollingUntilRef = useRef<number>(0);
+
+  const hasNonLatinScript = useMemo(
+    () => lines.some((l) => !l.isGap && NON_LATIN_SCRIPT_RE.test(l.text)),
+    [lines]
+  );
+
+  // Persist fine sync offset per track
+  useEffect(() => {
+    if (!track?.id) {
+      setSyncOffsetMs(0);
+      return;
+    }
+    try {
+      const raw = localStorage.getItem('neotunes_lyric_offsets');
+      const map = raw ? JSON.parse(raw) : {};
+      setSyncOffsetMs(Number(map[track.id]) || 0);
+    } catch {
+      setSyncOffsetMs(0);
+    }
+  }, [track?.id]);
+
+  const adjustSyncOffset = (deltaMs: number) => {
+    const next = deltaMs === 0 ? 0 : Math.max(-6000, Math.min(6000, syncOffsetMs + deltaMs));
+    setSyncOffsetMs(next);
+    if (!track?.id) return;
+    try {
+      const raw = localStorage.getItem('neotunes_lyric_offsets');
+      const map = raw ? JSON.parse(raw) : {};
+      if (next === 0) delete map[track.id];
+      else map[track.id] = next;
+      localStorage.setItem('neotunes_lyric_offsets', JSON.stringify(map));
+    } catch {}
+  };
 
   const activeOrder = useMemo(
     () => lyricsProviderOrder.filter((id) => !lyricsDisabledProviders.includes(id)).join(','),
     [lyricsProviderOrder, lyricsDisabledProviders]
   );
+
+  const trackArtist = track ? getArtistName(track.artists || track.artist) : '';
+  const trackAlbum = track
+    ? typeof track.album === 'object'
+      ? (track.album as any)?.name || ''
+      : track.album || ''
+    : '';
+  const trackDurationMs = track ? track.durationMs || (track.duration ? track.duration * 1000 : 0) : 0;
+  const trackVideoId = track?.sourceId?.length === 11 ? track.sourceId : '';
 
   // Fetch multi-provider lyrics whenever track or manually chosen provider changes
   useEffect(() => {
@@ -72,17 +136,12 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
     let cancelled = false;
     setLoading(true);
 
-    const artist = getArtistName(track.artists || track.artist);
-    const album = typeof track.album === 'object' ? (track.album as any)?.name || '' : track.album || '';
-    const durMs = track.durationMs || (track.duration ? track.duration * 1000 : 0);
-    const videoId = track.sourceId?.length === 11 ? track.sourceId : '';
-
     const qs = new URLSearchParams({
       title: track.title,
-      artist,
-      durationMs: String(durMs),
-      videoId,
-      album,
+      artist: trackArtist,
+      durationMs: String(trackDurationMs),
+      videoId: trackVideoId,
+      album: trackAlbum,
       order: activeOrder,
     });
     if (selectedProvider) qs.set('provider', selectedProvider);
@@ -107,16 +166,21 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
     return () => {
       cancelled = true;
     };
-  }, [track?.id, track?.title, selectedProvider, activeOrder]);
+  }, [track?.id, track?.title, trackArtist, trackDurationMs, trackVideoId, trackAlbum, selectedProvider, activeOrder]);
 
   // Reset provider override on track switch
   useEffect(() => {
     setSelectedProvider('');
   }, [track?.id]);
 
-  // On-demand translation when target language changes
+  // On-demand translation OR Romanized (English spelling) fetch when target language or Roman mode changes
   useEffect(() => {
-    if (!lines.length || lyricsTranslationLang === 'none') {
+    if (!lines.length || (!romanMode && lyricsTranslationLang === 'none')) {
+      setTranslatedLines(null);
+      return;
+    }
+    const effectiveMode: 'translate' | 'romanize' = romanMode ? 'romanize' : 'translate';
+    if (effectiveMode === 'romanize' && !hasNonLatinScript) {
       setTranslatedLines(null);
       return;
     }
@@ -127,8 +191,8 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         lines: lines.map((l) => l.text),
-        targetLang: lyricsTranslationLang,
-        mode: translationMode,
+        targetLang: romanMode ? 'en' : lyricsTranslationLang,
+        mode: effectiveMode,
       }),
     })
       .then((r) => (r.ok ? r.json() : null))
@@ -145,28 +209,63 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
     return () => {
       cancelled = true;
     };
-  }, [lines, lyricsTranslationLang, translationMode]);
+  }, [lines, lyricsTranslationLang, romanMode, hasNonLatinScript]);
 
-  // Steered 60fps LyricClock animation loop
+  // Steered 60fps LyricClock animation loop (sample-accurate timestamps so rate never collapses)
   useEffect(() => {
-    if (lines.length === 0 || timingKind === 'plain') return;
+    if (lines.length === 0 || timingKind === 'plain') {
+      setActiveIndex(0);
+      return;
+    }
+    const trackKey = `${track?.id || ''}:${providerId || ''}`;
+    if (lastSampleRef.current.key !== trackKey) {
+      discCounterRef.current += 1;
+      const startReported = (usePlaybackStore.getState().progress || 0) * 1000;
+      clockRef.current = new LyricClock(startReported);
+      lastSampleRef.current = { ms: startReported, at: performance.now(), key: trackKey };
+    }
+
     let raf = 0;
+    let lastSeek = seekNonce;
 
     const tick = () => {
       const store = usePlaybackStore.getState();
       const nowPerf = performance.now();
       const reportedMs = (store.progress || 0) * 1000;
 
-      let effectiveMs = reportedMs;
+      if (seekNonce !== lastSeek) {
+        lastSeek = seekNonce;
+        discCounterRef.current += 1;
+        lastSampleRef.current = { ms: reportedMs, at: nowPerf, key: trackKey };
+      } else if (
+        reportedMs !== lastSampleRef.current.ms ||
+        (store.progressUpdatedAt > lastSampleRef.current.at && store.progressUpdatedAt <= nowPerf)
+      ) {
+        const sampleTime =
+          store.progressUpdatedAt > 0 && store.progressUpdatedAt <= nowPerf
+            ? store.progressUpdatedAt
+            : nowPerf;
+        lastSampleRef.current = { ms: reportedMs, at: sampleTime, key: trackKey };
+      }
+
+      let rawClockMs = reportedMs;
       if (!store.isPlaying) {
         clockRef.current.hold(reportedMs, nowPerf);
       } else {
-        effectiveMs = clockRef.current.frame(nowPerf, reportedMs, nowPerf, seekNonce);
+        rawClockMs = clockRef.current.frame(
+          nowPerf,
+          reportedMs,
+          lastSampleRef.current.at,
+          discCounterRef.current
+        );
       }
+
+      const effectiveMs = Math.max(0, rawClockMs + syncOffsetMs);
       setNowMs(effectiveMs);
+
       let idx = 0;
       for (let i = 0; i < lines.length; i++) {
-        if (lines[i]!.timeMs <= effectiveMs + 90) idx = i;
+        if (lines[i]!.timeMs <= effectiveMs + 75) idx = i;
         else break;
       }
       setActiveIndex((prev) => (prev === idx ? prev : idx));
@@ -175,7 +274,7 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [lines, timingKind, seekNonce]);
+  }, [lines, timingKind, seekNonce, syncOffsetMs, track?.id, providerId]);
 
   // Smooth auto-scroll keeping active line around 25-30% from top
   useEffect(() => {
@@ -282,22 +381,36 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 shrink-0 relative z-20">
         <div className="relative">
           <button
+            type="button"
             onClick={() => setShowProvidersMenu((v) => !v)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-[11px] font-semibold text-white/90 cursor-pointer backdrop-blur-xl transition-colors"
           >
-            <span>{providerLabel || (loading ? 'Searching lyrics…' : 'Lyrics')}</span>
+            <span className="truncate max-w-[140px]">
+              {providerLabel || (loading ? 'Searching lyrics…' : 'Lyrics')}
+            </span>
             {timingKind === 'syllable' && (
               <span className="px-1.5 py-0.5 rounded-full bg-[var(--keyColorBG,#fa233b)] text-[9px] font-bold tracking-wider text-white">
                 WORD SYNC
+              </span>
+            )}
+            {timingKind === 'line' && (
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/35 text-[9px] font-bold tracking-wider text-emerald-200">
+                SYNCED
+              </span>
+            )}
+            {timingKind === 'plain' && lines.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-white/15 text-[9px] font-semibold tracking-wide text-white/75">
+                STATIC
               </span>
             )}
             <ChevronDown className="h-3 w-3 opacity-70" />
           </button>
 
           {showProvidersMenu && availableProviders.length > 0 && (
-            <div className="absolute left-0 top-full mt-1.5 w-56 rounded-2xl bg-[#1e1e24]/95 backdrop-blur-2xl border border-white/15 shadow-2xl p-1.5 z-40">
+            <div className="absolute left-0 top-full mt-1.5 w-60 rounded-2xl bg-[#1e1e24]/95 backdrop-blur-2xl border border-white/15 shadow-2xl p-1.5 z-40">
               {availableProviders.map((p) => (
                 <button
+                  type="button"
                   key={p.id}
                   onClick={() => {
                     setSelectedProvider(p.id);
@@ -313,12 +426,66 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {timingKind !== 'plain' && lines.length > 0 && (
+            <div className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-white/[0.08] border border-white/10 text-[10px] backdrop-blur-xl">
+              <button
+                type="button"
+                onClick={() => adjustSyncOffset(-250)}
+                className="p-1 rounded-full hover:bg-white/15 text-white/75 hover:text-white cursor-pointer"
+                title="Delay lyrics (-0.25s)"
+                aria-label="Delay lyrics by 0.25 seconds"
+              >
+                <Minus className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => adjustSyncOffset(0)}
+                className={`px-1 font-semibold tabular-nums cursor-pointer ${
+                  syncOffsetMs !== 0 ? 'text-[var(--keyColor,#fa586a)]' : 'text-white/75'
+                }`}
+                title="Reset sync offset"
+              >
+                {syncOffsetMs === 0
+                  ? 'Sync'
+                  : `${syncOffsetMs > 0 ? '+' : ''}${(syncOffsetMs / 1000).toFixed(2)}s`}
+              </button>
+              <button
+                type="button"
+                onClick={() => adjustSyncOffset(250)}
+                className="p-1 rounded-full hover:bg-white/15 text-white/75 hover:text-white cursor-pointer"
+                title="Advance lyrics (+0.25s)"
+                aria-label="Advance lyrics by 0.25 seconds"
+              >
+                <Plus className="h-3 w-3" />
+              </button>
+            </div>
+          )}
+
+          {hasNonLatinScript && lines.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setRomanMode((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-[11px] font-semibold cursor-pointer backdrop-blur-xl transition-colors ${
+                romanMode
+                  ? 'bg-white text-black border-white'
+                  : 'bg-white/[0.08] hover:bg-white/[0.14] border-white/10 text-white/90'
+              }`}
+              title="Toggle Romanized (English spelling) lyrics"
+            >
+              <Languages className="h-3 w-3" />
+              <span>{translating && romanMode ? '…' : 'Roman (A-Z)'}</span>
+            </button>
+          )}
+
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/[0.08] border border-white/10 text-[11px] backdrop-blur-xl">
             <Globe className="h-3 w-3 text-white/75" />
             <select
               value={lyricsTranslationLang}
-              onChange={(e) => setLyricsTranslationLang(e.target.value)}
+              onChange={(e) => {
+                setRomanMode(false);
+                setLyricsTranslationLang(e.target.value);
+              }}
               className="bg-transparent text-white text-[11px] font-medium focus:outline-none cursor-pointer"
               aria-label="Translate lyrics"
             >
@@ -330,18 +497,9 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
             </select>
           </div>
 
-          {lyricsTranslationLang !== 'none' && (
-            <button
-              onClick={() => setTranslationMode((m) => (m === 'translate' ? 'romanize' : 'translate'))}
-              className="px-2.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-[11px] font-semibold text-white/90 cursor-pointer backdrop-blur-xl"
-              title="Switch Translate / Romanize"
-            >
-              {translating ? '…' : translationMode === 'translate' ? 'Trans' : 'Roman'}
-            </button>
-          )}
-
           {lines.length > 0 && (
             <button
+              type="button"
               onClick={handleDownloadShareCard}
               className="p-2 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-white/80 hover:text-white cursor-pointer backdrop-blur-xl"
               title="Download Lyrics Card PNG"
@@ -362,10 +520,10 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
         onTouchStart={() => {
           userScrollingUntilRef.current = Date.now() + 3500;
         }}
-        className="relative flex-1 overflow-y-auto scrollbar-none pt-12 pb-28 space-y-6 pr-3"
+        className="relative flex-1 overflow-y-auto scrollbar-none pt-8 pb-24 space-y-5 pr-2"
         style={{
-          WebkitMaskImage: 'linear-gradient(180deg, transparent 0%, #000 13%, #000 84%, transparent 100%)',
-          maskImage: 'linear-gradient(180deg, transparent 0%, #000 13%, #000 84%, transparent 100%)',
+          WebkitMaskImage: 'linear-gradient(180deg, transparent 0%, #000 10%, #000 88%, transparent 100%)',
+          maskImage: 'linear-gradient(180deg, transparent 0%, #000 10%, #000 88%, transparent 100%)',
         }}
       >
         {loading && lines.length === 0 && (
@@ -420,8 +578,25 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
             );
           }
 
+          const translatedLine = translatedLines?.[idx]?.trim() || '';
+          const showRomanPrimary =
+            Boolean(romanMode && translatedLine && translatedLine.toLowerCase() !== line.text.trim().toLowerCase());
+          const primaryText = showRomanPrimary ? translatedLine : line.text;
+          const secondaryText = showRomanPrimary
+            ? line.text
+            : translatedLine && translatedLine.toLowerCase() !== line.text.trim().toLowerCase()
+              ? translatedLine
+              : null;
+          const renderWords =
+            timingKind === 'plain'
+              ? []
+              : showRomanPrimary
+                ? buildProjectedWords(primaryText, line)
+                : line.words;
+
           return (
             <button
+              type="button"
               key={`${idx}-${line.timeMs}`}
               ref={(el) => {
                 lineRefs.current[idx] = el;
@@ -446,9 +621,9 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
                   compact ? 'text-xl sm:text-2xl' : 'text-[26px] sm:text-[32px] lg:text-[36px]'
                 }`}
               >
-                {line.words && line.words.length > 0 ? (
+                {renderWords && renderWords.length > 0 ? (
                   <span className="inline-flex flex-wrap gap-x-2.5 gap-y-1">
-                    {line.words.map((w, wi) => {
+                    {renderWords.map((w, wi) => {
                       const progress =
                         isPast
                           ? 100
@@ -486,7 +661,7 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
                   </span>
                 ) : (
                   <span className={isCurrent ? 'text-white drop-shadow-[0_2px_18px_rgba(255,255,255,0.35)]' : 'text-white'}>
-                    {line.text}
+                    {primaryText}
                   </span>
                 )}
               </div>
@@ -497,12 +672,11 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
                 </div>
               )}
 
-              {translatedLines?.[idx] &&
-                translatedLines[idx].trim().toLowerCase() !== line.text.trim().toLowerCase() && (
-                  <div className="mt-1.5 text-sm sm:text-base font-medium text-white/75">
-                    {translatedLines[idx]}
-                  </div>
-                )}
+              {secondaryText && (
+                <div className="mt-1.5 text-sm sm:text-base font-medium text-white/70">
+                  {secondaryText}
+                </div>
+              )}
             </button>
           );
         })}

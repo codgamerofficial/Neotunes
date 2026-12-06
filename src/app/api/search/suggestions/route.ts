@@ -101,37 +101,45 @@ export async function GET(request: Request) {
     spotifySuccess = false;
   }
 
-  // 2. If Spotify failed (or returned 0 results), fallback to iTunes Search API for instantaneous suggestions
+  // 2. If Spotify failed (or returned 0 results), fallback to iTunes IN+US Search API for fast suggestions
   if (!spotifySuccess || (songs.length === 0 && artists.length === 0)) {
     try {
-      const itunesRes = await fetch(
-        `https://itunes.apple.com/search?term=${encodeURIComponent(spellChecked)}&media=music&entity=song,musicArtist&limit=6`
-      );
-      if (itunesRes.ok) {
-        const itunesData = await itunesRes.json();
-        const results = itunesData.results || [];
+      const [inRes, usRes] = await Promise.allSettled([
+        fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(spellChecked)}&country=IN&media=music&entity=song,musicArtist&limit=6`, { signal: AbortSignal.timeout(3000) }),
+        fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(spellChecked)}&country=US&media=music&entity=song,musicArtist&limit=4`, { signal: AbortSignal.timeout(3000) }),
+      ]);
+      const inData = inRes.status === 'fulfilled' && inRes.value.ok ? await inRes.value.json() : { results: [] };
+      const usData = usRes.status === 'fulfilled' && usRes.value.ok ? await usRes.value.json() : { results: [] };
+      const results = [...(inData.results || []), ...(usData.results || [])];
+      const seenSongs = new Set<string>();
+      const seenArtists = new Set<string>();
 
-        results.forEach((item: any) => {
-          if (item.wrapperType === 'track') {
-            const cover = (item.artworkUrl100 || item.artworkUrl60 || '').replace('100x100bb', '300x300bb');
-            songs.push({
-              id: `itunes_${item.trackId}`,
-              title: item.trackName,
-              artist: item.artistName,
-              coverUrl: cover,
-              type: 'song',
-            });
-            if (item.primaryGenreName) genresSet.add(item.primaryGenreName);
-          } else if (item.wrapperType === 'artist') {
-            artists.push({
-              id: `itunes_${item.artistId}`,
-              name: item.artistName,
-              coverUrl: '',
-              type: 'artist',
-            });
-          }
-        });
-      }
+      results.forEach((item: any) => {
+        if (item.wrapperType === 'track') {
+          const k = `${String(item.trackName || '').toLowerCase()}::${String(item.artistName || '').toLowerCase()}`;
+          if (seenSongs.has(k)) return;
+          seenSongs.add(k);
+          const cover = (item.artworkUrl100 || item.artworkUrl60 || '').replace('100x100bb', '300x300bb');
+          songs.push({
+            id: `itunes_${item.trackId}`,
+            title: item.trackName,
+            artist: item.artistName,
+            coverUrl: cover,
+            type: 'song',
+          });
+          if (item.primaryGenreName) genresSet.add(item.primaryGenreName);
+        } else if (item.wrapperType === 'artist') {
+          const ak = String(item.artistName || '').toLowerCase();
+          if (seenArtists.has(ak)) return;
+          seenArtists.add(ak);
+          artists.push({
+            id: `itunes_${item.artistId}`,
+            name: item.artistName,
+            coverUrl: '',
+            type: 'artist',
+          });
+        }
+      });
     } catch (itunesErr) {
       console.warn('iTunes suggestions fallback error:', itunesErr);
     }

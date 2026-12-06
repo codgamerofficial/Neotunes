@@ -26,18 +26,18 @@
     --ring: 353 94% 66%;
     --radius: 0.875rem;
 
-    --pageBG: #1f1f1f;
-    --pageBG-rgb: 31, 31, 31;
+    --pageBG: #000000;
+    --pageBG-rgb: 0, 0, 0;
     --systemPrimary: #ffffffeb;
-    --systemSecondary: #ffffffa3;
-    --systemTertiary: #ffffff66;
-    --systemQuaternary: #ffffff1a;
-    --systemQuinary: #ffffff0d;
+    --systemSecondary: #ffffff99;
+    --systemTertiary: #ffffff59;
+    --systemQuaternary: #ffffff18;
+    --systemQuinary: #ffffff0c;
 
     --textPrimary: var(--systemPrimary);
     --textSecondary: var(--systemSecondary);
-    --surface-glass: rgba(34, 34, 38, 0.68);
-    --surface-elevated: rgba(46, 46, 52, 0.88);
+    --surface-glass: rgba(20, 20, 24, 0.78);
+    --surface-elevated: rgba(30, 30, 36, 0.90);
     --border-subtle: rgba(255, 255, 255, 0.10);
     --keyOnColor: var(--keyColorText);
 
@@ -47,27 +47,27 @@
     --keyColorText: #ffffff;
     --selectionColor: #c11b2e;
 
-    --labelDivider: rgba(255, 255, 255, 0.1);
-    --glassMaterialBackground: rgba(38, 38, 40, 0.72);
-    --glassMaterialShadowColor: rgba(0, 0, 0, 0.35);
+    --labelDivider: rgba(255, 255, 255, 0.08);
+    --glassMaterialBackground: rgba(24, 24, 28, 0.78);
+    --glassMaterialShadowColor: rgba(0, 0, 0, 0.62);
     --glassMaterialInnerStroke: #ffffff;
-    --glassMaterialInnerStrokeAlpha: 0.22;
-    --systemStandardThinMaterialSover: rgba(40, 40, 40, 0.56);
-    --systemStandardThickMaterialSover: rgba(40, 40, 40, 0.78);
-    --systemHeaderMaterialSover: rgba(30, 30, 30, 0.82);
-    --navSidebarSelectedState: rgba(255, 255, 255, 0.08);
+    --glassMaterialInnerStrokeAlpha: 0.18;
+    --systemStandardThinMaterialSover: rgba(22, 22, 26, 0.65);
+    --systemStandardThickMaterialSover: rgba(26, 26, 30, 0.86);
+    --systemHeaderMaterialSover: rgba(0, 0, 0, 0.72);
+    --navSidebarSelectedState: rgba(255, 255, 255, 0.10);
     --tracklistHoverColor: rgba(255, 255, 255, 0.07);
-    --opaqueShelfBG: #2b2b2b;
-    --radiosityShadowColor: rgba(0, 0, 0, 0.45);
-    --shimmerHighlight: rgba(255, 255, 255, 0.08);
+    --opaqueShelfBG: #18181c;
+    --radiosityShadowColor: rgba(0, 0, 0, 0.55);
+    --shimmerHighlight: rgba(255, 255, 255, 0.07);
 
     /* Legacy NeoTunes aliases mapped cleanly to dynamic tokens */
     --neo-bg: var(--pageBG);
-    --neo-sub: #161618;
-    --neo-surface: #252528;
-    --neo-surface-elevated: #2c2c30;
-    --neo-surface-highest: #36363b;
-    --neo-surface-hover: #3a3a40;
+    --neo-sub: #0a0a0c;
+    --neo-surface: #141418;
+    --neo-surface-elevated: #1c1c22;
+    --neo-surface-highest: #26262e;
+    --neo-surface-hover: #2c2c34;
     --neo-border: rgba(255, 255, 255, 0.09);
     --neo-border-strong: rgba(255, 255, 255, 0.16);
     --neo-border-active: rgba(var(--keyColor-rgb), 0.5);
@@ -251,64 +251,92 @@
   }
 }
 
-.glass-material {
-  background-color: var(--glassMaterialBackground);
-  -webkit-backdrop-filter: saturate(220%) blur(18px);
-  backdrop-filter: saturate(220%) blur(18px);
-}
+@layer components {
+  .glass-material {
+    background-color: var(--glassMaterialBackground);
+    -webkit-backdrop-filter: saturate(220%) blur(18px);
+    backdrop-filter: saturate(220%) blur(18px);
+  }
 
-.glass-pill {
-  position: relative;
-  isolation: isolate;
-}
+  .glass-pill {
+    position: relative;
+    isolation: isolate;
+  }
 
-.glass-pill::before,
-.glass-pill::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-}
+  .glass-pill::before,
+  .glass-pill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+  }
 
-.glass-pill::before {
-  z-index: -1;
-  background-color: var(--glassMaterialBackground);
-  -webkit-backdrop-filter: saturate(220%) blur(20px);
-  backdrop-filter: saturate(220%) blur(20px);
-  box-shadow: 0 12px 40px var(--glassMaterialShadowColor);
-}
+  .glass-pill::before {
+    z-index: -1;
+    background-color: var(--glassMaterialBackground);
+    -webkit-backdrop-filter: saturate(220%) blur(20px);
+    backdrop-filter: saturate(220%) blur(20px);
+    box-shadow: 0 12px 40px var(--glassMaterialShadowColor);
+  }
 
-.glass-pill::after {
-  box-shadow:
-    inset 0.5px 0.5px 0 var(--glassMaterialInnerStroke),
-    inset 0.5px -0.5px 0 var(--glassMaterialInnerStroke),
-    inset -0.5px 0.5px 0 var(--glassMaterialInnerStroke),
-    inset -0.5px -0.5px 0 var(--glassMaterialInnerStroke);
-  opacity: var(--glassMaterialInnerStrokeAlpha);
-}
+  .glass-pill::after {
+    box-shadow:
+      inset 0.5px 0.5px 0 var(--glassMaterialInnerStroke),
+      inset 0.5px -0.5px 0 var(--glassMaterialInnerStroke),
+      inset -0.5px 0.5px 0 var(--glassMaterialInnerStroke),
+      inset -0.5px -0.5px 0 var(--glassMaterialInnerStroke);
+    opacity: var(--glassMaterialInnerStrokeAlpha);
+  }
 
-/* Legacy Glassmorphism + Tonal utilities */
-.neo-glass {
-  background: var(--glassMaterialBackground);
-  -webkit-backdrop-filter: saturate(200%) blur(22px);
-  backdrop-filter: saturate(200%) blur(22px);
-  border: 1px solid var(--border-subtle);
-}
+  /* Legacy Glassmorphism + Tonal utilities */
+  .neo-glass {
+    background: var(--glassMaterialBackground);
+    -webkit-backdrop-filter: saturate(200%) blur(22px);
+    backdrop-filter: saturate(200%) blur(22px);
+    border: 1px solid var(--border-subtle);
+  }
 
-.neo-glass-elevated {
-  background: var(--systemStandardThickMaterialSover);
-  -webkit-backdrop-filter: saturate(220%) blur(26px);
-  backdrop-filter: saturate(220%) blur(26px);
-  border: 1px solid var(--neo-border-strong);
-  box-shadow: 0 16px 40px var(--glassMaterialShadowColor);
-}
+  .neo-glass-elevated {
+    background: var(--systemStandardThickMaterialSover);
+    -webkit-backdrop-filter: saturate(220%) blur(26px);
+    backdrop-filter: saturate(220%) blur(26px);
+    border: 1px solid var(--neo-border-strong);
+    box-shadow: 0 16px 40px var(--glassMaterialShadowColor);
+  }
 
-.neo-glass-modal {
-  background: var(--systemStandardThickMaterialSover);
-  -webkit-backdrop-filter: saturate(220%) blur(32px);
-  backdrop-filter: saturate(220%) blur(32px);
-  border: 1px solid var(--border-subtle);
+  .neo-glass-modal {
+    background: var(--systemStandardThickMaterialSover);
+    -webkit-backdrop-filter: saturate(220%) blur(32px);
+    backdrop-filter: saturate(220%) blur(32px);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .ios-glass-capsule {
+    background: var(--glassMaterialBackground);
+    -webkit-backdrop-filter: saturate(220%) blur(28px);
+    backdrop-filter: saturate(220%) blur(28px);
+    box-shadow:
+      0 14px 38px var(--glassMaterialShadowColor),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  html[data-theme="light"] .ios-glass-capsule {
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(0, 0, 0, 0.08);
+  }
+
+  .ios-press {
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, background-color 0.2s ease;
+  }
+
+  .ios-press:active {
+    transform: scale(0.965);
+  }
 }
 
 .neo-card-tonal {
