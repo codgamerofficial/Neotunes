@@ -64,7 +64,7 @@ export class MediaSessionController {
     } catch (e) {}
   }
 
-  public updatePositionState(duration: number, currentTime: number): void {
+  public updatePositionState(duration: number, currentTime: number, playbackRate = 1): void {
     if (typeof window === 'undefined' || !('mediaSession' in navigator)) return;
     if (!('setPositionState' in navigator.mediaSession)) return;
 
@@ -76,10 +76,10 @@ export class MediaSessionController {
     try {
       navigator.mediaSession.setPositionState({
         duration: Math.max(0, duration),
-        playbackRate: 1,
+        playbackRate: playbackRate > 0 ? playbackRate : 1,
         position: Math.min(Math.max(0, currentTime), Math.max(0, duration)),
       });
-    } catch (err) {
+    } catch {
       // Ignore rapid position update errors
     }
   }

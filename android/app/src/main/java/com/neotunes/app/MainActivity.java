@@ -20,4 +20,16 @@ public class MainActivity extends BridgeActivity {
             e.printStackTrace();
         }
     }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        // Keep WebView media & JS timers running across screen lock while foreground audio service is active
+        try {
+            if (MediaPlaybackService.isActive() && this.bridge != null && this.bridge.getWebView() != null) {
+                this.bridge.getWebView().onResume();
+                this.bridge.getWebView().resumeTimers();
+            }
+        } catch (Exception ignored) {}
+    }
 }

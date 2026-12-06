@@ -200,6 +200,14 @@ class NeoAudioGraph {
 
       this.deckGains[0]!.gain.value = 1;
       this.deckGains[1]!.gain.value = 0;
+      this.ctx.onstatechange = () => {
+        if (this.activeEngine === 'webaudio' && this.ctx?.state === 'suspended') {
+          const active = this.decks[this.activeDeckIdx];
+          if (active && !active.paused) {
+            void this.ctx.resume().catch(() => {});
+          }
+        }
+      };
       this.graphAttached = true;
       if (this.lastSettings) {
         this.applySettings(this.lastSettings);
@@ -288,8 +296,22 @@ class NeoAudioGraph {
     }
 
     const prevIdx = this.activeDeckIdx;
-    const nextIdx: 0 | 1 = prevIdx === 0 ? 1 : 0;
+    const fadeSec = Math.max(0, Math.min(12, options.crossfadeSec ?? 0));
+    const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
     const prevDeck = this.decks[prevIdx];
+    const shouldCrossfade =
+      !isHidden &&
+      this.activeEngine === 'webaudio' &&
+      fadeSec > 0.3 &&
+      prevDeck &&
+      !prevDeck.paused &&
+      Boolean(prevDeck.src) &&
+      this.graphAttached &&
+      this.ctx;
+
+    // Crucial mobile background guarantee: when the screen is off or crossfade is disabled,
+    // reuse the ALREADY-UNLOCKED active deck so Android Chrome / iOS Safari never blocks .play()!
+    const nextIdx: 0 | 1 = shouldCrossfade ? (prevIdx === 0 ? 1 : 0) : prevIdx;
     const nextDeck = this.decks[nextIdx];
     if (!nextDeck) {
       return { ok: false, engine: 'failed', deck: null, error: 'Audio deck unavailable' };
@@ -301,16 +323,6 @@ class NeoAudioGraph {
       this.bypassDeck.removeAttribute('src');
       this.bypassDeck.load();
     }
-
-    const fadeSec = Math.max(0, Math.min(12, options.crossfadeSec ?? 0));
-    const shouldCrossfade =
-      this.activeEngine === 'webaudio' &&
-      fadeSec > 0.3 &&
-      prevDeck &&
-      !prevDeck.paused &&
-      Boolean(prevDeck.src) &&
-      this.graphAttached &&
-      this.ctx;
 
     // CRITICAL: When an audio element is attached to createMediaElementSource(), crossOrigin MUST be 'anonymous'
     // for cross-origin URLs, otherwise Chromium zeroes out PCM samples (100% silent playback)!
@@ -347,11 +359,12 @@ class NeoAudioGraph {
         }
       }, fadeSec * 1000 + 80);
     } else {
-      if (prevDeck && !prevDeck.paused) prevDeck.pause();
+      if (prevDeck && prevDeck !== nextDeck && !prevDeck.paused) prevDeck.pause();
       if (this.ctx && this.deckGains[nextIdx] && this.deckGains[prevIdx]) {
         const now = this.ctx.currentTime;
+        const otherIdx: 0 | 1 = nextIdx === 0 ? 1 : 0;
         this.deckGains[nextIdx]!.gain.setValueAtTime(1, now);
-        this.deckGains[prevIdx]!.gain.setValueAtTime(0, now);
+        this.deckGains[otherIdx]!.gain.setValueAtTime(0, now);
       }
     }
 

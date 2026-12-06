@@ -11,6 +11,27 @@ import { resolveTrackFromAddons } from '@/services/neocore/addonClient';
 import { estimateTrackMixProfile, planDjTransition } from '@/services/neocore/automixAnalyzer';
 import { listeningStatsService } from '@/services/neocore/listeningStats';
 import { getArtistName, type Track } from '@/types';
+import { getTrackArtwork } from '@/utils/artwork';
+
+function notifyAndroidBackgroundService(
+  action: 'start' | 'update' | 'stop',
+  payload?: { title?: string; artist?: string; album?: string; artworkUrl?: string; isPlaying?: boolean }
+) {
+  if (typeof window === 'undefined') return;
+  const cap = (window as any).Capacitor;
+  const plugin = cap?.Plugins?.AudioDevice;
+  if (!plugin) return;
+  try {
+    if (action === 'start') {
+      void plugin.requestAudioFocus?.();
+      void plugin.startBackgroundService?.(payload || {});
+    } else if (action === 'update') {
+      void plugin.updateMediaMetadata?.(payload || {});
+    } else if (action === 'stop') {
+      void plugin.stopBackgroundService?.();
+    }
+  } catch {}
+}
 
 declare global {
   interface Window {
@@ -54,6 +75,108 @@ export default function YouTubePlayer() {
   const resolvingIdRef = useRef<string | null>(null);
   const directAudioModeRef = useRef<boolean>(false);
   const crossfadeTriggeredForTrackRef = useRef<string | null>(null);
+  const userPausedRef = useRef<boolean>(false);
+
+  // Unlock AudioContext on first user gesture so background transitions stay permitted
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const unlock = () => {
+      neoAudioGraph.unlockContext();
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true, once: true });
+    window.addEventListener('keydown', unlock, { passive: true, once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  // Register full OS Lockscreen & MediaNotification controls (Play/Pause/Next/Prev/Seek)
+  useEffect(() => {
+    mediaSession.setupActionHandlers({
+      onPlay: () => {
+        userPausedRef.current = false;
+        const store = usePlaybackStore.getState();
+        store.setPlaying(true);
+        if (directAudioModeRef.current) {
+          void neoAudioGraph.resumeIfNeeded();
+          void neoAudioGraph.getActiveDeck()?.play().catch(() => {});
+        } else {
+          playerRef.current?.playVideo?.();
+        }
+        mediaSession.updatePlaybackState('playing');
+      },
+      onPause: () => {
+        userPausedRef.current = true;
+        usePlaybackStore.getState().setPlaying(false);
+        if (directAudioModeRef.current) {
+          neoAudioGraph.getActiveDeck()?.pause();
+        } else {
+          playerRef.current?.pauseVideo?.();
+        }
+        mediaSession.updatePlaybackState('paused');
+      },
+      onStop: () => {
+        userPausedRef.current = true;
+        const store = usePlaybackStore.getState();
+        store.setPlaying(false);
+        store.seekTo(0);
+        if (directAudioModeRef.current) {
+          neoAudioGraph.getActiveDeck()?.pause();
+        } else {
+          playerRef.current?.pauseVideo?.();
+        }
+        mediaSession.updatePlaybackState('none');
+        notifyAndroidBackgroundService('stop');
+      },
+      onPrev: () => {
+        userPausedRef.current = false;
+        usePlaybackStore.getState().prevTrack();
+      },
+      onNext: () => {
+        userPausedRef.current = false;
+        usePlaybackStore.getState().nextTrack();
+      },
+      onSeekTo: (details) => {
+        if (typeof details?.seekTime === 'number') {
+          usePlaybackStore.getState().seekTo(details.seekTime);
+        }
+      },
+    });
+  }, []);
+
+  // Keep WebAudio + MediaSession alive across screen lock / tab switch
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleVisibility = () => {
+      const store = usePlaybackStore.getState();
+      if (!store.currentTrack || !store.isPlaying || userPausedRef.current) return;
+
+      void neoAudioGraph.resumeIfNeeded();
+      mediaSession.updateMetadata(store.currentTrack);
+      mediaSession.updatePlaybackState('playing');
+
+      if (directAudioModeRef.current) {
+        const deck = neoAudioGraph.getActiveDeck();
+        if (deck && deck.paused && deck.src) {
+          setTimeout(() => {
+            const latest = usePlaybackStore.getState();
+            if (latest.isPlaying && !userPausedRef.current && deck.paused) {
+              void neoAudioGraph.resumeIfNeeded();
+              void deck.play().catch(() => {});
+            }
+          }, 120);
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', handleVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', handleVisibility);
+    };
+  }, []);
 
   const [apiReady, setApiReady] = useState(false);
   const [isPlayerReady, setIsPlayerReady] = useState(false);
@@ -103,7 +226,7 @@ export default function YouTubePlayer() {
           if (deck.buffered && deck.buffered.length > 0) {
             store.setBuffered(deck.buffered.end(deck.buffered.length - 1));
           }
-          mediaSession.updatePositionState(dur || 1, cur);
+          mediaSession.updatePositionState(dur || 1, cur, store.playbackRate || 1);
 
           // AutoMix / Crossfade pre-trigger before track ends
           if (
@@ -136,7 +259,7 @@ export default function YouTubePlayer() {
         store.setProgress(cur);
         if (dur > 0) store.setDuration(dur);
         if (loadedFrac > 0 && dur > 0) store.setBuffered(loadedFrac * dur);
-        mediaSession.updatePositionState(dur || 1, cur);
+        mediaSession.updatePositionState(dur || 1, cur, store.playbackRate || 1);
 
         if (store.isLoadingStream || ['buffering', 'connecting', 'preparing'].includes(store.playbackStatus)) {
           store.setPlaybackStatus('playing');
@@ -247,7 +370,23 @@ export default function YouTubePlayer() {
               });
               startProgressLoop();
             } else if (state === window.YT.PlayerState.PAUSED) {
-              if (store.isPlaying) store.setPlaybackStatus('paused');
+              if (
+                typeof document !== 'undefined' &&
+                document.visibilityState === 'hidden' &&
+                store.isPlaying &&
+                !userPausedRef.current
+              ) {
+                setTimeout(() => {
+                  const latest = usePlaybackStore.getState();
+                  if (latest.isPlaying && !userPausedRef.current && !directAudioModeRef.current) {
+                    try {
+                      event.target?.playVideo?.();
+                    } catch {}
+                  }
+                }, 150);
+              } else if (store.isPlaying) {
+                store.setPlaybackStatus('paused');
+              }
               stopProgressLoop();
             } else if (state === window.YT.PlayerState.CUED) {
               store.setIsLoadingStream(false);
@@ -314,14 +453,43 @@ export default function YouTubePlayer() {
         const store = usePlaybackStore.getState();
         store.setPlaybackStatus('playing');
         store.setIsLoadingStream(false);
+        if (store.currentTrack) {
+          mediaSession.updateMetadata(store.currentTrack);
+          mediaSession.updatePlaybackState('playing');
+          notifyAndroidBackgroundService('start', {
+            title: store.currentTrack.title,
+            artist: getArtistName(store.currentTrack.artists || store.currentTrack.artist),
+            album: typeof store.currentTrack.album === 'object' ? (store.currentTrack.album as any)?.name || 'Single' : store.currentTrack.album || 'Single',
+            artworkUrl: getTrackArtwork(store.currentTrack),
+            isPlaying: true,
+          });
+        }
         startProgressLoop();
       };
       const onPause = () => {
         if (!isMine()) return;
         const store = usePlaybackStore.getState();
+        if (
+          typeof document !== 'undefined' &&
+          document.visibilityState === 'hidden' &&
+          store.isPlaying &&
+          !userPausedRef.current &&
+          !deck.ended
+        ) {
+          setTimeout(() => {
+            const latest = usePlaybackStore.getState();
+            if (latest.isPlaying && !userPausedRef.current && deck.paused && deck.src) {
+              void neoAudioGraph.resumeIfNeeded();
+              void deck.play().catch(() => {});
+            }
+          }, 180);
+          return;
+        }
         if (store.playbackStatus !== 'ended' && store.playbackStatus !== 'idle') {
           store.setPlaybackStatus('paused');
         }
+        mediaSession.updatePlaybackState('paused');
+        notifyAndroidBackgroundService('update', { isPlaying: false });
         stopProgressLoop();
       };
       const onEnded = () => {
@@ -382,7 +550,9 @@ export default function YouTubePlayer() {
     const requestTrackId = currentTrack.id;
     activeTrackIdRef.current = requestTrackId;
     crossfadeTriggeredForTrackRef.current = null;
+    userPausedRef.current = false;
     listeningStatsService.onTrackChanged(currentTrack);
+    mediaSession.updateMetadata(currentTrack);
 
     const loadTrack = async () => {
       const store = usePlaybackStore.getState();
@@ -390,6 +560,7 @@ export default function YouTubePlayer() {
       const addons = useAddonsStore.getState().addons;
 
       let directUrl: string | null = null;
+      let resolvedYoutubeId: string | undefined;
       let directSourceName = 'Direct Stream';
       let directCodec = 'AAC / MP3';
       let directContainer = 'Audio';
@@ -427,7 +598,7 @@ export default function YouTubePlayer() {
         }
       }
 
-      // 2. Try enabled NeoTunes HTTP Addons before YouTube (matches NeoTunes SourceRegistry priority!)
+      // 2. Try enabled NeoTunes HTTP Addons before YouTube
       if (!directUrl && addons.some((a) => a.enabled)) {
         const tier = settings.audioQuality === 'very_high' ? 'LOSSLESS' : settings.audioQuality === 'high' ? 'HIGH' : 'LOW';
         const addonHit = await resolveTrackFromAddons(
@@ -453,7 +624,59 @@ export default function YouTubePlayer() {
         }
       }
 
-      // 3. Play via NeoTunes WebAudio Dual-Deck Graph if direct audio URL resolved
+      // 3. Extract same-origin HTTP Range Audio stream (/api/stream?videoId=) so HTML5 <audio> plays seamlessly in background when screen turns off
+      if (!directUrl) {
+        if (currentTrack.sourceId && currentTrack.sourceId.length === 11) {
+          resolvedYoutubeId = currentTrack.sourceId;
+        } else if (currentTrack.id?.startsWith('yt_') && currentTrack.id.replace('yt_', '').length === 11) {
+          resolvedYoutubeId = currentTrack.id.replace('yt_', '');
+        } else if (currentTrack.id?.startsWith('ytm_') && currentTrack.id.replace('ytm_', '').length === 11) {
+          resolvedYoutubeId = currentTrack.id.replace('ytm_', '');
+        } else if (store.streamCache[currentTrack.id]?.length === 11) {
+          resolvedYoutubeId = store.streamCache[currentTrack.id];
+        }
+
+        if (!resolvedYoutubeId && currentTrack.source !== 'local') {
+          if (resolvingIdRef.current !== currentTrack.id) {
+            resolvingIdRef.current = currentTrack.id;
+            store.setIsLoadingStream(true);
+            store.setPlaybackStatus('connecting');
+            try {
+              const artistName = getArtistName(currentTrack.artists || currentTrack.artist);
+              const q = `${currentTrack.title} ${artistName}`.trim();
+              const res = await fetch(
+                `/api/youtube/search?q=${encodeURIComponent(q)}&title=${encodeURIComponent(currentTrack.title)}&artist=${encodeURIComponent(artistName)}&trackId=${encodeURIComponent(currentTrack.id)}`
+              );
+              if (activeTrackIdRef.current !== requestTrackId) return;
+              const data = await res.json();
+              const vid =
+                (data.videoId?.length === 11 ? data.videoId : '') ||
+                (data.sourceId?.length === 11 ? data.sourceId : '') ||
+                (data.track?.sourceId?.length === 11 ? data.track.sourceId : '');
+              if (vid) {
+                resolvedYoutubeId = vid;
+                store.cacheStreamSource(currentTrack.id, vid);
+              }
+            } catch {}
+            resolvingIdRef.current = null;
+          }
+        }
+
+        if (activeTrackIdRef.current !== requestTrackId) return;
+
+        if (resolvedYoutubeId) {
+          directUrl = `/api/stream?videoId=${encodeURIComponent(resolvedYoutubeId)}`;
+          directSourceName = 'NeoTunes Direct Audio';
+          directCodec = 'AAC-LC • Background Safe';
+          directContainer = 'MP4 Audio Stream';
+          directBitrate = 160;
+          directSampleRate = neoAudioGraph.getSampleRate() ?? 48000;
+          directBitDepth = 16;
+          directLossless = false;
+        }
+      }
+
+      // 4. Play via NeoTunes WebAudio Dual-Deck Graph (native HTML5 <audio> — keeps playing on screen off!)
       if (directUrl) {
         directAudioModeRef.current = true;
         try {
@@ -495,29 +718,30 @@ export default function YouTubePlayer() {
           return;
         }
 
-        // If direct/addon stream failed to decode or play, fall back cleanly to YouTube IFrame unless purely local file
         if (currentTrack.source === 'local') {
           usePlaybackStore.getState().setPlaybackStatus('error', playOutcome.error || 'Local audio file could not be played.');
           usePlaybackStore.getState().setIsLoadingStream(false);
           return;
         }
-        console.warn('[YouTubePlayer] Direct/addon audio failed, falling back to YouTube IFrame:', playOutcome.error);
+        console.warn('[YouTubePlayer] Direct audio stream failed, falling back to YouTube IFrame:', playOutcome.error);
         directAudioModeRef.current = false;
       }
 
-      // 4. Otherwise fall back to YouTube IFrame engine
+      // 5. Fallback to YouTube IFrame engine if direct stream unavailable
       directAudioModeRef.current = false;
       neoAudioGraph.getDecks().forEach((d) => d?.pause());
 
       if (!isPlayerReady || !playerRef.current?.loadVideoById) return;
 
-      let targetId: string | undefined;
-      if (currentTrack.sourceId && currentTrack.sourceId.length === 11) {
-        targetId = currentTrack.sourceId;
-      } else if (currentTrack.id?.startsWith('yt_') && currentTrack.id.replace('yt_', '').length === 11) {
-        targetId = currentTrack.id.replace('yt_', '');
-      } else if (store.streamCache[currentTrack.id]?.length === 11) {
-        targetId = store.streamCache[currentTrack.id];
+      let targetId: string | undefined = resolvedYoutubeId;
+      if (!targetId) {
+        if (currentTrack.sourceId && currentTrack.sourceId.length === 11) {
+          targetId = currentTrack.sourceId;
+        } else if (currentTrack.id?.startsWith('yt_') && currentTrack.id.replace('yt_', '').length === 11) {
+          targetId = currentTrack.id.replace('yt_', '');
+        } else if (store.streamCache[currentTrack.id]?.length === 11) {
+          targetId = store.streamCache[currentTrack.id];
+        }
       }
 
       if (!targetId) {
@@ -591,6 +815,23 @@ export default function YouTubePlayer() {
   // Unified Play/Pause toggle for BOTH WebAudio direct deck AND YouTube IFrame
   useEffect(() => {
     if (!currentTrack) return;
+    if (!isPlaying) {
+      userPausedRef.current = true;
+      mediaSession.updatePlaybackState('paused');
+      notifyAndroidBackgroundService('update', { isPlaying: false });
+    } else {
+      userPausedRef.current = false;
+      mediaSession.updateMetadata(currentTrack);
+      mediaSession.updatePlaybackState('playing');
+      notifyAndroidBackgroundService('start', {
+        title: currentTrack.title,
+        artist: getArtistName(currentTrack.artists || currentTrack.artist),
+        album: typeof currentTrack.album === 'object' ? (currentTrack.album as any)?.name || 'Single' : currentTrack.album || 'Single',
+        artworkUrl: getTrackArtwork(currentTrack),
+        isPlaying: true,
+      });
+    }
+
     if (directAudioModeRef.current) {
       const deck = neoAudioGraph.getActiveDeck();
       if (!deck) return;

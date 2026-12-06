@@ -10,6 +10,7 @@ import android.media.AudioManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -116,6 +117,55 @@ public class AudioDevicePlugin extends Plugin {
     public void abandonAudioFocus(PluginCall call) {
         if (audioManager != null && audioFocusChangeListener != null) {
             audioManager.abandonAudioFocus(audioFocusChangeListener);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void startBackgroundService(PluginCall call) {
+        Context context = getContext();
+        if (context == null) {
+            call.resolve();
+            return;
+        }
+        Intent svc = new Intent(context, MediaPlaybackService.class);
+        svc.setAction(MediaPlaybackService.ACTION_START);
+        svc.putExtra("title", call.getString("title", "NeoTunes"));
+        svc.putExtra("artist", call.getString("artist", "Playing Audio"));
+        svc.putExtra("isPlaying", call.getBoolean("isPlaying", true));
+        try {
+            ContextCompat.startForegroundService(context, svc);
+        } catch (Exception ignored) {}
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void updateMediaMetadata(PluginCall call) {
+        Context context = getContext();
+        if (context == null || !MediaPlaybackService.isActive()) {
+            call.resolve();
+            return;
+        }
+        Intent svc = new Intent(context, MediaPlaybackService.class);
+        svc.setAction(MediaPlaybackService.ACTION_UPDATE);
+        svc.putExtra("title", call.getString("title", ""));
+        svc.putExtra("artist", call.getString("artist", ""));
+        svc.putExtra("isPlaying", call.getBoolean("isPlaying", true));
+        try {
+            ContextCompat.startForegroundService(context, svc);
+        } catch (Exception ignored) {}
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stopBackgroundService(PluginCall call) {
+        Context context = getContext();
+        if (context != null) {
+            try {
+                Intent svc = new Intent(context, MediaPlaybackService.class);
+                svc.setAction(MediaPlaybackService.ACTION_STOP);
+                context.startService(svc);
+            } catch (Exception ignored) {}
         }
         call.resolve();
     }
