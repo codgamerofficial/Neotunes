@@ -4,8 +4,10 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.media.AudioAttributes;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
+import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Handler;
@@ -24,10 +26,9 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -65,6 +66,8 @@ public class AudioDevicePlugin extends Plugin {
     private AudioManager audioManager;
     private AudioDeviceCallback audioDeviceCallback;
     private BroadcastReceiver noisyReceiver;
+    private AudioManager.OnAudioFocusChangeListener audioFocusChangeListener;
+    private AudioFocusRequest audioFocusRequest;
 
     @Override
     public void load() {
@@ -72,7 +75,7 @@ public class AudioDevicePlugin extends Plugin {
         Context context = getContext();
         audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && audioManager != null) {
+        if (audioManager != null) {
             audioDeviceCallback = new AudioDeviceCallback() {
                 @Override
                 public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
@@ -128,11 +131,9 @@ public class AudioDevicePlugin extends Plugin {
 
         IntentFilter filter = new IntentFilter();
         filter.addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
-        filter.addAction(AudioManager.ACTION_HEADSET_PLUG);
-        context.registerReceiver(noisyReceiver, filter);
+        filter.addAction(Intent.ACTION_HEADSET_PLUG);
+        ContextCompat.registerReceiver(context, noisyReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
     }
-
-    private AudioManager.OnAudioFocusChangeListener audioFocusChangeListener;
 
     @PluginMethod
     public void requestAudioFocus(PluginCall call) {
@@ -140,22 +141,53 @@ public class AudioDevicePlugin extends Plugin {
             call.resolve();
             return;
         }
-        int res = audioManager.requestAudioFocus(
-            audioFocusChangeListener,
-            AudioManager.STREAM_MUSIC,
-            AudioManager.AUDIOFOCUS_GAIN
-        );
+        int res;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build();
+            audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(attrs)
+                .setAcceptsDelayedFocusGain(true)
+                .setOnAudioFocusChangeListener(audioFocusChangeListener)
+                .build();
+            res = audioManager.requestAudioFocus(audioFocusRequest);
+        } else {
+            res = requestAudioFocusLegacy();
+        }
         JSObject ret = new JSObject();
         ret.put("granted", res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
         call.resolve(ret);
     }
 
+    @SuppressWarnings("deprecation")
+    private int requestAudioFocusLegacy() {
+        return audioManager.requestAudioFocus(
+            audioFocusChangeListener,
+            AudioManager.STREAM_MUSIC,
+            AudioManager.AUDIOFOCUS_GAIN
+        );
+    }
+
     @PluginMethod
     public void abandonAudioFocus(PluginCall call) {
-        if (audioManager != null && audioFocusChangeListener != null) {
-            audioManager.abandonAudioFocus(audioFocusChangeListener);
+        if (audioManager != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (audioFocusRequest != null) {
+                    audioManager.abandonAudioFocusRequest(audioFocusRequest);
+                    audioFocusRequest = null;
+                }
+            } else if (audioFocusChangeListener != null) {
+                abandonAudioFocusLegacy();
+            }
         }
         call.resolve();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void abandonAudioFocusLegacy() {
+        audioManager.abandonAudioFocus(audioFocusChangeListener);
     }
 
     @PluginMethod
@@ -408,7 +440,7 @@ public class AudioDevicePlugin extends Plugin {
     ) {
         HttpURLConnection conn = null;
         try {
-            URL url = new URL(endpoint);
+            URL url = URI.create(endpoint).toURL();
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(7000);
@@ -462,7 +494,7 @@ public class AudioDevicePlugin extends Plugin {
     public void getAvailableAudioOutputs(PluginCall call) {
         JSArray devicesList = new JSArray();
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && audioManager != null) {
+        if (audioManager != null) {
             AudioDeviceInfo[] devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
             for (AudioDeviceInfo dev : devices) {
                 JSObject devObj = parseDeviceInfo(dev);
@@ -480,7 +512,7 @@ public class AudioDevicePlugin extends Plugin {
     }
 
     private JSObject getActiveOutputDevice() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && audioManager != null) {
+        if (audioManager != null) {
             AudioDeviceInfo[] devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
             
             // 1. Check for Active External Bluetooth (A2DP, BLE, SCO, Soundbar)
@@ -582,7 +614,7 @@ public class AudioDevicePlugin extends Plugin {
                 context.unregisterReceiver(noisyReceiver);
             } catch (Exception ignored) {}
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && audioManager != null && audioDeviceCallback != null) {
+        if (audioManager != null && audioDeviceCallback != null) {
             try {
                 audioManager.unregisterAudioDeviceCallback(audioDeviceCallback);
             } catch (Exception ignored) {}

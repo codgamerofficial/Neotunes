@@ -1,17 +1,21 @@
 package com.neotunes.app;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.webkit.WebSettings;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private static final String TAG = "NeoTunesMain";
     private static final int REQ_POST_NOTIFICATIONS = 4109;
 
+    @SuppressLint("SetJavaScriptEnabled")
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(AudioDevicePlugin.class);
@@ -24,7 +28,7 @@ public class MainActivity extends BridgeActivity {
                 settings.setDomStorageEnabled(true);
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            Log.w(TAG, "Unable to configure WebView playback settings", e);
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             try {

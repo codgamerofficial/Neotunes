@@ -56,7 +56,7 @@ public class MediaPlaybackService extends Service {
             if (ACTION_STOP.equals(action)) {
                 releaseWakeLock();
                 active = false;
-                stopForeground(true);
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
                 stopSelf();
                 return START_NOT_STICKY;
             }
@@ -107,9 +107,7 @@ public class MediaPlaybackService extends Service {
     private Notification buildNotification() {
         Intent launchIntent = new Intent(this, MainActivity.class);
         launchIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-            ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-            : PendingIntent.FLAG_UPDATE_CURRENT;
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         PendingIntent contentIntent = PendingIntent.getActivity(this, 0, launchIntent, piFlags);
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
