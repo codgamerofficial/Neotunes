@@ -176,7 +176,7 @@ export default function HomePage() {
       </div>
 
       {/* Quick Filter Pills (Mobile + Desktop) */}
-      <div className="flex items-center gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 pb-1">
+      <div className="flex items-center gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 pr-6 sm:mx-0 sm:px-0 pb-1">
         {QUICK_FILTERS.map((f) => {
           const active = activeFilter === f;
           return (

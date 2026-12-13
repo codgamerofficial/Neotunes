@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Settings as SettingsIcon,
@@ -18,14 +18,17 @@ import {
   Sparkles,
   FileText,
   Radio,
-  Disc3,
   Puzzle,
   BarChart3,
   ArrowUp,
   ArrowDown,
   Activity,
+  Disc3,
+  Upload,
+  Keyboard,
 } from 'lucide-react';
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary';
+import { usePlaybackStore } from '@/store/playback-store';
 import {
   useSettingsStore,
   type AudioQuality,
@@ -33,6 +36,7 @@ import {
   type AccentColor,
   type ThemeMode,
   type AutomixMode,
+  type LyricsVisualStyle,
 } from '@/store/settings-store';
 import { useAddonsStore } from '@/store/addons-store';
 import { NeoCard } from '@/components/ui/NeoCard';
@@ -76,6 +80,9 @@ export default function SettingsPage() {
   const router = useRouter();
   const { showToast } = useToast();
   const addons = useAddonsStore((s) => s.addons);
+  const sleepTimerMinutes = usePlaybackStore((s) => s.sleepTimerMinutes);
+  const setSleepTimer = usePlaybackStore((s) => s.setSleepTimer);
+  const importFileRef = useRef<HTMLInputElement | null>(null);
 
   const {
     audioQuality,
@@ -122,6 +129,16 @@ export default function SettingsPage() {
     setLyricsProviderOrder,
     lyricsDisabledProviders,
     toggleLyricsProvider,
+    lyricsVisualStyle,
+    setLyricsVisualStyle,
+    lyricsShowClock,
+    setLyricsShowClock,
+    lyricsShowEmojis,
+    setLyricsShowEmojis,
+    lyricsShowWarpFx,
+    setLyricsShowWarpFx,
+    lyricsShowEdgeGlow,
+    setLyricsShowEdgeGlow,
     statsForNerdsEnabled,
     setStatsForNerdsEnabled,
     scrobbleEnabled,
@@ -179,10 +196,68 @@ export default function SettingsPage() {
     showToast('All settings restored to factory defaults');
   };
 
+  const handleExportSettings = () => {
+    try {
+      const snapshot = useSettingsStore.getState();
+      const exportData: Record<string, unknown> = {};
+      Object.entries(snapshot).forEach(([k, v]) => {
+        if (typeof v !== 'function') exportData[k] = v;
+      });
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `neotunes-preferences-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Preferences JSON exported');
+    } catch {
+      showToast('Failed to export preferences', 'error');
+    }
+  };
+
+  const handleImportSettings = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const raw = await file.text();
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') {
+        showToast('Invalid preferences JSON file', 'error');
+        return;
+      }
+      const allowedKeys = new Set([
+        'audioQuality', 'crossfadeEnabled', 'crossfadeDuration', 'gaplessPlayback', 'autoplay',
+        'soundstagePreset', 'equalizerPreset', 'equalizerBands', 'accentColor', 'themeMode',
+        'oledDarkMode', 'reduceMotion', 'reduceBlur', 'compactLayout', 'downloadWifiOnly',
+        'privateSession', 'personalizedRecs', 'automixEnabled', 'automixMode', 'silenceSkipEnabled',
+        'loudnessNormalization', 'sleepTimerFadeOut', 'eqMode', 'tonePadX', 'tonePadY',
+        'channelBalance', 'spatialAudioEnabled', 'spatialWidth', 'karaokeMode',
+        'lyricsBlurUnfocused', 'lyricsPrioritizeSyllableSync', 'lyricsTranslationLang',
+        'lyricsProviderOrder', 'lyricsDisabledProviders', 'lyricsVisualStyle',
+        'lyricsShowClock', 'lyricsShowEmojis', 'lyricsShowWarpFx', 'lyricsShowEdgeGlow',
+        'statsForNerdsEnabled', 'discordPresenceEnabled', 'displayName', 'username', 'bio',
+      ]);
+      const sanitized: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(parsed)) {
+        if (allowedKeys.has(k)) sanitized[k] = v;
+      }
+      if (Object.keys(sanitized).length === 0) {
+        showToast('No compatible NeoTunes preferences found in file', 'error');
+        return;
+      }
+      useSettingsStore.setState(sanitized as any);
+      showToast(`Imported ${Object.keys(sanitized).length} preferences`);
+    } catch {
+      showToast('Could not parse preferences JSON', 'error');
+    }
+  };
+
   return (
     <FeatureErrorBoundary featureName="Settings">
       <div
-        className="p-4 sm:p-6 md:p-8 space-y-7 font-sans select-none max-w-4xl mx-auto pb-44 md:pb-32 min-h-screen"
+        className="p-4 sm:p-6 md:p-8 space-y-7 font-sans select-none max-w-4xl mx-auto pb-6"
         style={{ color: 'var(--textPrimary)' }}
       >
         {/* Header */}
@@ -585,6 +660,41 @@ export default function SettingsPage() {
                 />
               </label>
 
+              <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] font-semibold" style={{ color: 'var(--textSecondary)' }}>
+                  Quick Sleep Timer {sleepTimerMinutes ? `(${sleepTimerMinutes === -1 ? 'End of Track' : `${sleepTimerMinutes}m active`})` : ''}
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { label: 'Off', val: null },
+                    { label: '15m', val: 15 },
+                    { label: '30m', val: 30 },
+                    { label: '60m', val: 60 },
+                    { label: '1 Track', val: -1 },
+                  ].map((opt) => {
+                    const active = sleepTimerMinutes === opt.val;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => {
+                          setSleepTimer(opt.val);
+                          showToast(opt.val === null ? 'Sleep timer turned off' : `Sleep timer: ${opt.label}`);
+                        }}
+                        className="px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer"
+                        style={{
+                          borderColor: active ? 'var(--keyColor)' : 'var(--border-subtle)',
+                          backgroundColor: active ? 'color-mix(in srgb, var(--keyColor) 16%, transparent)' : 'var(--surface-glass)',
+                          color: active ? 'var(--keyColor)' : 'var(--textPrimary)',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <label className="flex items-center justify-between gap-3 cursor-pointer">
                 <div>
                   <div className="text-xs font-bold">Skip Track Silence</div>
@@ -688,6 +798,104 @@ export default function SettingsPage() {
                   style={{ accentColor: 'var(--keyColor)' }}
                 />
               </label>
+
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold">Ambient Lock-Screen Clock</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Display crisp date &amp; time over Kinetic Lyrics Stage</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={lyricsShowClock}
+                  onChange={(e) => setLyricsShowClock(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold">Contextual Lyric Emojis</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Attach subtle expressive icons to focal lyric words</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={lyricsShowEmojis}
+                  onChange={(e) => setLyricsShowEmojis(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold">Beat-Reactive Warp &amp; Bokeh</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Particle drift and radial warp streaks synced to beat energy</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={lyricsShowWarpFx}
+                  onChange={(e) => setLyricsShowWarpFx(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold">Liquid Edge Rim Glow</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>Ambient luminous edge aura framing fullscreen stage</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={lyricsShowEdgeGlow}
+                  onChange={(e) => setLyricsShowEdgeGlow(e.target.checked)}
+                  className="w-5 h-5 cursor-pointer rounded"
+                  style={{ accentColor: 'var(--keyColor)' }}
+                />
+              </label>
+            </div>
+
+            <div className="pt-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs sm:text-sm font-bold">Kinetic Lyrics Stage Style</div>
+                  <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                    Choose default stage preset for Lyrics &amp; Second Screen
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <NeoButton variant="outline" size="sm" onClick={() => router.push('/lyrics')}>
+                    Open Stage
+                  </NeoButton>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {([
+                  { id: 'spotlight', label: 'Spotlight' },
+                  { id: 'sing', label: 'Apple Sing' },
+                  { id: 'poster', label: 'Poster Split' },
+                  { id: 'minimal', label: 'Glass Minimal' },
+                ] as { id: LyricsVisualStyle; label: string }[]).map((opt) => {
+                  const active = lyricsVisualStyle === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setLyricsVisualStyle(opt.id)}
+                      className="px-3 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer"
+                      style={{
+                        borderColor: active ? 'var(--keyColor)' : 'var(--border-subtle)',
+                        backgroundColor: active
+                          ? 'color-mix(in srgb, var(--keyColor) 14%, transparent)'
+                          : 'var(--surface-glass)',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -946,6 +1154,46 @@ export default function SettingsPage() {
                 onChange={(e) => setPrivateSession(e.target.checked)}
                 className="w-5 h-5 accent-emerald-400 cursor-pointer rounded"
               />
+            </div>
+
+            <div className="flex items-center justify-between pt-4 gap-3 flex-wrap">
+              <div>
+                <div className="text-xs sm:text-sm font-bold">Preferences Backup (Export / Import JSON)</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  Save or restore theme, EQ, lyrics, AutoMix, and privacy preferences across browsers
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <NeoButton variant="outline" size="sm" onClick={handleExportSettings}>
+                  <Download className="h-3.5 w-3.5" /> Export
+                </NeoButton>
+                <NeoButton variant="secondary" size="sm" onClick={() => importFileRef.current?.click()}>
+                  <Upload className="h-3.5 w-3.5" /> Import
+                </NeoButton>
+                <input
+                  ref={importFileRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleImportSettings}
+                  className="hidden"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-4">
+              <div>
+                <div className="text-xs sm:text-sm font-bold">Keyboard Shortcuts Reference</div>
+                <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
+                  View all playback, search, and Lyrics Stage hotkeys (press ? anytime)
+                </div>
+              </div>
+              <NeoButton
+                variant="outline"
+                size="sm"
+                onClick={() => window.dispatchEvent(new CustomEvent('neotunes:open-shortcuts'))}
+              >
+                <Keyboard className="h-3.5 w-3.5" /> Shortcuts
+              </NeoButton>
             </div>
 
             <div className="flex items-center justify-between pt-4">

@@ -36,6 +36,7 @@ import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -63,14 +64,13 @@ public class AudioDevicePlugin extends Plugin {
         final long expiresAt;
 
         CachedStream(
-            String url,
-            String mimeType,
-            int bitrate,
-            long contentLength,
-            String client,
-            String userAgent,
-            long expiresAt
-        ) {
+                String url,
+                String mimeType,
+                int bitrate,
+                long contentLength,
+                String client,
+                String userAgent,
+                long expiresAt) {
             this.url = url;
             this.mimeType = mimeType;
             this.bitrate = bitrate;
@@ -162,14 +162,14 @@ public class AudioDevicePlugin extends Plugin {
         int res;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             AudioAttributes attrs = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .build();
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build();
             audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(attrs)
-                .setAcceptsDelayedFocusGain(true)
-                .setOnAudioFocusChangeListener(audioFocusChangeListener)
-                .build();
+                    .setAudioAttributes(attrs)
+                    .setAcceptsDelayedFocusGain(true)
+                    .setOnAudioFocusChangeListener(audioFocusChangeListener)
+                    .build();
             res = audioManager.requestAudioFocus(audioFocusRequest);
         } else {
             res = requestAudioFocusLegacy();
@@ -182,10 +182,9 @@ public class AudioDevicePlugin extends Plugin {
     @SuppressWarnings("deprecation")
     private int requestAudioFocusLegacy() {
         return audioManager.requestAudioFocus(
-            audioFocusChangeListener,
-            AudioManager.STREAM_MUSIC,
-            AudioManager.AUDIOFOCUS_GAIN
-        );
+                audioFocusChangeListener,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN);
     }
 
     @PluginMethod
@@ -222,7 +221,8 @@ public class AudioDevicePlugin extends Plugin {
         svc.putExtra("isPlaying", call.getBoolean("isPlaying", true));
         try {
             ContextCompat.startForegroundService(context, svc);
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         call.resolve();
     }
 
@@ -240,7 +240,8 @@ public class AudioDevicePlugin extends Plugin {
         svc.putExtra("isPlaying", call.getBoolean("isPlaying", true));
         try {
             ContextCompat.startForegroundService(context, svc);
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         call.resolve();
     }
 
@@ -252,7 +253,8 @@ public class AudioDevicePlugin extends Plugin {
                 Intent svc = new Intent(context, MediaPlaybackService.class);
                 svc.setAction(MediaPlaybackService.ACTION_STOP);
                 context.startService(svc);
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
         call.resolve();
     }
@@ -298,7 +300,7 @@ public class AudioDevicePlugin extends Plugin {
 
     public static WebResourceResponse interceptNativeAudio(WebResourceRequest request) {
         Uri uri = request.getUrl();
-        String method = request.getMethod() != null ? request.getMethod().toUpperCase() : "GET";
+        String method = request.getMethod() != null ? request.getMethod().toUpperCase(Locale.ROOT) : "GET";
 
         Map<String, String> cors = new HashMap<>();
         cors.put("Access-Control-Allow-Origin", "*");
@@ -307,17 +309,20 @@ public class AudioDevicePlugin extends Plugin {
         cors.put("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges, Content-Type");
 
         if ("OPTIONS".equals(method)) {
-            return new WebResourceResponse("text/plain", "UTF-8", 204, "No Content", cors, new ByteArrayInputStream(new byte[0]));
+            return new WebResourceResponse("text/plain", "UTF-8", 204, "No Content", cors,
+                    new ByteArrayInputStream(new byte[0]));
         }
 
         String videoId = uri != null ? uri.getQueryParameter("videoId") : null;
         if (videoId == null || !videoId.matches("^[a-zA-Z0-9_-]{11}$")) {
-            return new WebResourceResponse("application/json", "UTF-8", 400, "Bad Request", cors, new ByteArrayInputStream(new byte[0]));
+            return new WebResourceResponse("application/json", "UTF-8", 400, "Bad Request", cors,
+                    new ByteArrayInputStream(new byte[0]));
         }
 
         CachedStream resolved = resolveCachedNativeStream(videoId, false);
         if (resolved == null || resolved.url.isEmpty()) {
-            return new WebResourceResponse("application/json", "UTF-8", 404, "Not Found", cors, new ByteArrayInputStream(new byte[0]));
+            return new WebResourceResponse("application/json", "UTF-8", 404, "Not Found", cors,
+                    new ByteArrayInputStream(new byte[0]));
         }
 
         String incomingRange = null;
@@ -336,7 +341,8 @@ public class AudioDevicePlugin extends Plugin {
                     conn.disconnect();
                     resolved = resolveCachedNativeStream(videoId, true);
                     if (resolved == null || resolved.url.isEmpty()) {
-                        return new WebResourceResponse("application/json", "UTF-8", 404, "Not Found", cors, new ByteArrayInputStream(new byte[0]));
+                        return new WebResourceResponse("application/json", "UTF-8", 404, "Not Found", cors,
+                                new ByteArrayInputStream(new byte[0]));
                     }
                     conn = openUpstreamStream(resolved, method, incomingRange);
                     code = conn != null ? conn.getResponseCode() : 502;
@@ -362,17 +368,17 @@ public class AudioDevicePlugin extends Plugin {
 
                     final HttpURLConnection activeConn = conn;
                     InputStream stream = "HEAD".equals(method)
-                        ? new ByteArrayInputStream(new byte[0])
-                        : new FilterInputStream(conn.getInputStream()) {
-                            @Override
-                            public void close() throws IOException {
-                                try {
-                                    super.close();
-                                } finally {
-                                    activeConn.disconnect();
+                            ? new ByteArrayInputStream(new byte[0])
+                            : new FilterInputStream(conn.getInputStream()) {
+                                @Override
+                                public void close() throws IOException {
+                                    try {
+                                        super.close();
+                                    } finally {
+                                        activeConn.disconnect();
+                                    }
                                 }
-                            }
-                        };
+                            };
                     if ("HEAD".equals(method)) {
                         conn.disconnect();
                     }
@@ -386,7 +392,8 @@ public class AudioDevicePlugin extends Plugin {
             }
         }
 
-        return new WebResourceResponse("application/json", "UTF-8", 502, "Bad Gateway", cors, new ByteArrayInputStream(new byte[0]));
+        return new WebResourceResponse("application/json", "UTF-8", 502, "Bad Gateway", cors,
+                new ByteArrayInputStream(new byte[0]));
     }
 
     private static HttpURLConnection openUpstreamStream(CachedStream resolved, String method, String rangeHeader) {
@@ -428,7 +435,8 @@ public class AudioDevicePlugin extends Plugin {
     private static CachedStream fetchBestAudioStreamNative(String videoId) {
         // Attempt 1: YouTube iOS client (direct audio/mp4 AAC on phone residential IP)
         CachedStream hit = queryInnertubeClient(videoId, "IOS", "20.11.6", "5", IOS_UA, null);
-        if (hit != null) return hit;
+        if (hit != null)
+            return hit;
 
         // Attempt 2: Fetch visitorData and retry ANDROID_VR client
         String visitor = getOrFetchVisitorData();
@@ -449,13 +457,12 @@ public class AudioDevicePlugin extends Plugin {
             body.put("context", context);
 
             String resp = postJson(
-                "https://www.youtube.com/youtubei/v1/visitor_id?key=" + INNERTUBE_KEY + "&prettyPrint=false",
-                body.toString(),
-                "Mozilla/5.0",
-                "1",
-                "2.20260623.01.00",
-                null
-            );
+                    "https://www.youtube.com/youtubei/v1/visitor_id?key=" + INNERTUBE_KEY + "&prettyPrint=false",
+                    body.toString(),
+                    "Mozilla/5.0",
+                    "1",
+                    "2.20260623.01.00",
+                    null);
             if (resp != null) {
                 JSONObject json = new JSONObject(resp);
                 JSONObject rc = json.optJSONObject("responseContext");
@@ -467,18 +474,18 @@ public class AudioDevicePlugin extends Plugin {
                     }
                 }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         return null;
     }
 
     private static CachedStream queryInnertubeClient(
-        String videoId,
-        String clientName,
-        String clientVersion,
-        String clientId,
-        String userAgent,
-        String visitorData
-    ) {
+            String videoId,
+            String clientName,
+            String clientVersion,
+            String clientId,
+            String userAgent,
+            String visitorData) {
         try {
             JSONObject client = new JSONObject();
             client.put("clientName", clientName);
@@ -510,18 +517,19 @@ public class AudioDevicePlugin extends Plugin {
             payload.put("racyCheckOk", true);
 
             String raw = postJson(
-                "https://www.youtube.com/youtubei/v1/player?key=" + INNERTUBE_KEY + "&prettyPrint=false",
-                payload.toString(),
-                userAgent,
-                clientId,
-                clientVersion,
-                visitorData
-            );
-            if (raw == null || raw.isEmpty()) return null;
+                    "https://www.youtube.com/youtubei/v1/player?key=" + INNERTUBE_KEY + "&prettyPrint=false",
+                    payload.toString(),
+                    userAgent,
+                    clientId,
+                    clientVersion,
+                    visitorData);
+            if (raw == null || raw.isEmpty())
+                return null;
 
             JSONObject json = new JSONObject(raw);
             JSONObject streaming = json.optJSONObject("streamingData");
-            if (streaming == null) return null;
+            if (streaming == null)
+                return null;
 
             JSONArray adaptive = streaming.optJSONArray("adaptiveFormats");
             JSONArray combined = streaming.optJSONArray("formats");
@@ -532,23 +540,26 @@ public class AudioDevicePlugin extends Plugin {
             long bestLength = 0;
             boolean bestIsMp4 = false;
 
-            JSONArray[] pools = new JSONArray[]{adaptive, combined};
+            JSONArray[] pools = new JSONArray[] { adaptive, combined };
             for (JSONArray pool : pools) {
-                if (pool == null) continue;
+                if (pool == null)
+                    continue;
                 for (int i = 0; i < pool.length(); i++) {
                     JSONObject f = pool.optJSONObject(i);
-                    if (f == null) continue;
+                    if (f == null)
+                        continue;
                     String url = f.optString("url", "");
                     String mime = f.optString("mimeType", "");
-                    if (url.isEmpty() || !mime.startsWith("audio/")) continue;
+                    if (url.isEmpty() || !mime.startsWith("audio/"))
+                        continue;
 
                     boolean isMp4 = mime.contains("audio/mp4");
                     int bitrate = f.optInt("bitrate", 0);
                     long len = f.optLong("contentLength", 0L);
 
                     boolean better = bestUrl == null
-                        || (isMp4 && !bestIsMp4)
-                        || (isMp4 == bestIsMp4 && bitrate > bestBitrate);
+                            || (isMp4 && !bestIsMp4)
+                            || (isMp4 == bestIsMp4 && bitrate > bestBitrate);
                     if (better) {
                         bestUrl = url;
                         bestMime = mime.split(";")[0];
@@ -559,29 +570,28 @@ public class AudioDevicePlugin extends Plugin {
                 }
             }
 
-            if (bestUrl == null || bestUrl.isEmpty()) return null;
+            if (bestUrl == null || bestUrl.isEmpty())
+                return null;
             return new CachedStream(
-                bestUrl,
-                bestMime,
-                bestBitrate,
-                bestLength,
-                clientName,
-                userAgent,
-                System.currentTimeMillis() + 20 * 60_000L
-            );
+                    bestUrl,
+                    bestMime,
+                    bestBitrate,
+                    bestLength,
+                    clientName,
+                    userAgent,
+                    System.currentTimeMillis() + 20 * 60_000L);
         } catch (Exception ignored) {
             return null;
         }
     }
 
     private static String postJson(
-        String endpoint,
-        String bodyStr,
-        String userAgent,
-        String clientId,
-        String clientVersion,
-        String visitorData
-    ) {
+            String endpoint,
+            String bodyStr,
+            String userAgent,
+            String clientId,
+            String clientVersion,
+            String visitorData) {
         HttpURLConnection conn = null;
         try {
             URL url = URI.create(endpoint).toURL();
@@ -604,11 +614,17 @@ public class AudioDevicePlugin extends Plugin {
             }
 
             int code = conn.getResponseCode();
-            InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
-            if (is == null || code < 200 || code >= 300) return null;
+            if (code < 200 || code >= 300) {
+                try (InputStream err = conn.getErrorStream()) {
+                    // Close error stream if present
+                } catch (Exception ignored) {
+                }
+                return null;
+            }
 
             StringBuilder sb = new StringBuilder();
-            try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+            try (InputStream is = conn.getInputStream();
+                    BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = br.readLine()) != null) {
                     sb.append(line);
@@ -618,7 +634,8 @@ public class AudioDevicePlugin extends Plugin {
         } catch (Exception ignored) {
             return null;
         } finally {
-            if (conn != null) conn.disconnect();
+            if (conn != null)
+                conn.disconnect();
         }
     }
 
@@ -658,15 +675,16 @@ public class AudioDevicePlugin extends Plugin {
     private JSObject getActiveOutputDevice() {
         if (audioManager != null) {
             AudioDeviceInfo[] devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
-            
+
             // 1. Check for Active External Bluetooth (A2DP, BLE, SCO, Soundbar)
             for (AudioDeviceInfo dev : devices) {
                 int type = dev.getType();
                 if (type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                    type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && type == AudioDeviceInfo.TYPE_BLE_HEADSET) ||
-                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && type == AudioDeviceInfo.TYPE_BLE_SPEAKER) ||
-                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && type == AudioDeviceInfo.TYPE_BLE_BROADCAST)) {
+                        type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && type == AudioDeviceInfo.TYPE_BLE_HEADSET) ||
+                        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && type == AudioDeviceInfo.TYPE_BLE_SPEAKER) ||
+                        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                                && type == AudioDeviceInfo.TYPE_BLE_BROADCAST)) {
                     return parseDeviceInfo(dev);
                 }
             }
@@ -675,9 +693,9 @@ public class AudioDevicePlugin extends Plugin {
             for (AudioDeviceInfo dev : devices) {
                 int type = dev.getType();
                 if (type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-                    type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                    type == AudioDeviceInfo.TYPE_USB_DEVICE ||
-                    type == AudioDeviceInfo.TYPE_USB_HEADSET) {
+                        type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                        type == AudioDeviceInfo.TYPE_USB_DEVICE ||
+                        type == AudioDeviceInfo.TYPE_USB_HEADSET) {
                     return parseDeviceInfo(dev);
                 }
             }
@@ -697,16 +715,18 @@ public class AudioDevicePlugin extends Plugin {
         JSObject obj = new JSObject();
         int type = dev.getType();
         String rawName = dev.getProductName() != null ? dev.getProductName().toString().trim() : "";
-        String typeName = "internal";
-        String displayType = "Built-in Speaker";
-        String finalName = rawName;
+        String typeName;
+        String displayType;
+        String finalName;
 
         if (type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
             typeName = "bluetooth";
             displayType = "Bluetooth • Active";
             finalName = !rawName.isEmpty() ? rawName : "Bluetooth Audio Device";
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && 
-                  (type == AudioDeviceInfo.TYPE_BLE_HEADSET || type == AudioDeviceInfo.TYPE_BLE_SPEAKER || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && type == AudioDeviceInfo.TYPE_BLE_BROADCAST))) {
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                (type == AudioDeviceInfo.TYPE_BLE_HEADSET || type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+                        || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                                && type == AudioDeviceInfo.TYPE_BLE_BROADCAST))) {
             typeName = "ble";
             displayType = "BLE Audio • Active";
             finalName = !rawName.isEmpty() ? rawName : "BLE Audio Device";
@@ -756,12 +776,14 @@ public class AudioDevicePlugin extends Plugin {
         if (noisyReceiver != null && context != null) {
             try {
                 context.unregisterReceiver(noisyReceiver);
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
         if (audioManager != null && audioDeviceCallback != null) {
             try {
                 audioManager.unregisterAudioDeviceCallback(audioDeviceCallback);
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
     }
 }

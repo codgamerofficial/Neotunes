@@ -14,7 +14,8 @@ import { NeoSkeleton } from '@/components/ui/NeoSkeleton';
 import { NeoEmptyState } from '@/components/ui/NeoEmptyState';
 import { useToast } from '@/components/ui/NeoToast';
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary';
-import { Play, Heart, Share2, ArrowLeft, Music, Shuffle, Clock, ListMusic } from 'lucide-react';
+import { Play, Heart, Share2, ArrowLeft, Music, Shuffle, ListMusic, Trash2 } from 'lucide-react';
+import { likedSongsService } from '@/services/likedSongsService';
 
 export default function SinglePlaylistPage() {
   const router = useRouter();
@@ -27,6 +28,10 @@ export default function SinglePlaylistPage() {
   const [tracks, setTracks] = useState<Track[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isLiked, setIsLiked] = useState(false);
+
+  useEffect(() => {
+    setIsLiked(likedSongsService.isPlaylistSaved(rawId));
+  }, [rawId]);
 
   useEffect(() => {
     let isMounted = true;
@@ -184,7 +189,7 @@ export default function SinglePlaylistPage() {
     }
   };
 
-  const handleShare = () => {
+  const handleShare = async () => {
     if (typeof navigator !== 'undefined' && navigator.share) {
       navigator.share({
         title: playlist?.name || 'NeoTunes Playlist',
@@ -192,7 +197,28 @@ export default function SinglePlaylistPage() {
         url: window.location.href,
       }).catch(() => {});
     } else {
+      try {
+        await navigator.clipboard?.writeText(window.location.href);
+      } catch {}
       showToast('Playlist link copied to clipboard');
+    }
+  };
+
+  const isLocalCustom = playlist?.source === 'local';
+
+  const handleRemoveTrack = async (trk: Track) => {
+    const ok = await likedSongsService.removeTrackFromPlaylist(rawId, trk.id);
+    if (ok) {
+      setTracks((prev) => prev.filter((t) => t.id !== trk.id));
+      showToast(`Removed "${trk.title}" from playlist`);
+    }
+  };
+
+  const handleDeletePlaylist = async () => {
+    const ok = await likedSongsService.deletePlaylist(rawId);
+    if (ok) {
+      showToast(`Deleted "${playlist?.name || 'playlist'}"`);
+      router.push('/library');
     }
   };
 
@@ -293,8 +319,9 @@ export default function SinglePlaylistPage() {
 
                     <button
                       onClick={() => {
-                        setIsLiked(!isLiked);
-                        showToast(isLiked ? 'Removed from Library' : 'Saved to Library');
+                        const nextSaved = likedSongsService.toggleSavePlaylist(rawId);
+                        setIsLiked(nextSaved);
+                        showToast(nextSaved ? 'Saved to Library' : 'Removed from Library');
                       }}
                       className={`p-3 rounded-full border transition-all cursor-pointer ${
                         isLiked
@@ -313,6 +340,17 @@ export default function SinglePlaylistPage() {
                     >
                       <Share2 className="h-4 w-4" />
                     </button>
+
+                    {isLocalCustom && (
+                      <button
+                        onClick={handleDeletePlaylist}
+                        className="p-3 rounded-full bg-red-500/10 border border-red-500/25 text-red-400 hover:bg-red-500/20 transition-all cursor-pointer"
+                        title="Delete Playlist"
+                        aria-label="Delete Playlist"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -339,6 +377,7 @@ export default function SinglePlaylistPage() {
                       index={idx}
                       showIndex={true}
                       playlistContext={tracks}
+                      onRemoveFromPlaylist={isLocalCustom ? handleRemoveTrack : undefined}
                     />
                   ))}
                 </div>

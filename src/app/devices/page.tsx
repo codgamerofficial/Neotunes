@@ -68,7 +68,7 @@ export default function DevicesPage() {
 
   return (
     <FeatureErrorBoundary featureName="Devices & Continuity">
-      <div className="p-4 sm:p-6 md:p-10 space-y-6 text-[var(--systemPrimary)] font-sans select-none pb-44 md:pb-28 max-w-4xl mx-auto min-h-screen">
+      <div className="p-4 sm:p-6 md:p-10 space-y-6 text-[var(--systemPrimary)] font-sans select-none pb-6 max-w-4xl mx-auto">
         
         {/* Header */}
         <div className="space-y-1 border-b border-[var(--labelDivider)] pb-5">

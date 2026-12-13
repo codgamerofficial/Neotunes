@@ -6,6 +6,10 @@ import { useSettingsStore } from '@/store/settings-store';
 import { mediaSession } from './MediaSession';
 import { neoAudioGraph } from '@/services/neocore/audioGraph';
 import { AutoplayCoordinator } from '@/services/AutoplayCoordinator';
+import {
+  publishStageSnapshot,
+  subscribeStageSync,
+} from '@/services/neocore/stageSyncChannel';
 
 interface PlayerProviderProps {
   children: React.ReactNode;
@@ -229,24 +233,42 @@ export default function PlayerProvider({ children }: PlayerProviderProps) {
       if (remainingMs <= 0) {
         store.setPlaying(false);
         store.setSleepTimer(null);
-        // Restore user's volume cleanly after fade-out pause
-        if (curVol < 0.05) store.setVolume(0.8);
-      } else if (remainingMs <= 5000 && playing && useSettingsStore.getState().sleepTimerFadeOut) {
-        const factor = Math.max(0.05, remainingMs / 5000);
+        // Restore audio graph volume cleanly after fade-out pause so next play isn't attenuated
+        const restoredVol = curVol < 0.05 ? 0.8 : curVol;
+        if (curVol < 0.05) store.setVolume(restoredVol);
+        const s = useSettingsStore.getState();
+        neoAudioGraph.applySettings({
+          volume: restoredVol,
+          muted: store.isMuted,
+          playbackRate: store.playbackRate,
+          eqMode: s.eqMode,
+          manualBandsDb: s.equalizerBands,
+          tonePadX: s.tonePadX,
+          tonePadY: s.tonePadY,
+          tonePadFocused: s.tonePadFocused,
+          channelBalance: s.channelBalance,
+          spatialEnabled: s.spatialAudioEnabled,
+          spatialWidth: s.spatialWidth,
+          karaokeMode: s.karaokeMode,
+          loudnessNormalization: s.loudnessNormalization,
+        });
+      } else if (remainingMs <= 15000 && playing && useSettingsStore.getState().sleepTimerFadeOut) {
+        const factor = Math.max(0.05, remainingMs / 15000);
+        const s = useSettingsStore.getState();
         neoAudioGraph.applySettings({
           volume: curVol * factor,
           muted: store.isMuted,
           playbackRate: store.playbackRate,
-          eqMode: useSettingsStore.getState().eqMode,
-          manualBandsDb: useSettingsStore.getState().equalizerBands,
-          tonePadX: useSettingsStore.getState().tonePadX,
-          tonePadY: useSettingsStore.getState().tonePadY,
-          tonePadFocused: useSettingsStore.getState().tonePadFocused,
-          channelBalance: useSettingsStore.getState().channelBalance,
-          spatialEnabled: useSettingsStore.getState().spatialAudioEnabled,
-          spatialWidth: useSettingsStore.getState().spatialWidth,
-          karaokeMode: useSettingsStore.getState().karaokeMode,
-          loudnessNormalization: useSettingsStore.getState().loudnessNormalization,
+          eqMode: s.eqMode,
+          manualBandsDb: s.equalizerBands,
+          tonePadX: s.tonePadX,
+          tonePadY: s.tonePadY,
+          tonePadFocused: s.tonePadFocused,
+          channelBalance: s.channelBalance,
+          spatialEnabled: s.spatialAudioEnabled,
+          spatialWidth: s.spatialWidth,
+          karaokeMode: s.karaokeMode,
+          loudnessNormalization: s.loudnessNormalization,
         });
       }
     }, 1000);
@@ -261,6 +283,42 @@ export default function PlayerProvider({ children }: PlayerProviderProps) {
       mediaSession.updatePlaybackState(isPlaying ? 'playing' : 'paused');
     }
   }, [currentTrack, isPlaying]);
+
+  // Broadcast live playback state to any popped-out /lyrics/stage Second-Screen windows
+  useEffect(() => {
+    const pushSnapshot = () => {
+      const s = usePlaybackStore.getState();
+      publishStageSnapshot({
+        track: s.currentTrack,
+        isPlaying: s.isPlaying,
+        progress: s.progress,
+        progressUpdatedAt: s.progressUpdatedAt,
+        duration: s.duration,
+        playbackRate: s.playbackRate,
+        seekNonce: s.seekNonce,
+        bpm: s.nerdStats.bpm,
+        sourceName: s.nerdStats.sourceName,
+      });
+    };
+
+    pushSnapshot();
+    const unsubCmd = subscribeStageSync({
+      onCommand: (cmd) => {
+        const s = usePlaybackStore.getState();
+        if (cmd.command === 'REQUEST_SNAPSHOT') pushSnapshot();
+        else if (cmd.command === 'TOGGLE_PLAY') s.setPlaying(!s.isPlaying);
+        else if (cmd.command === 'NEXT') s.nextTrack();
+        else if (cmd.command === 'PREV') s.prevTrack();
+        else if (cmd.command === 'SEEK') s.seekTo(cmd.seekTime);
+      },
+    });
+
+    const interval = isPlaying ? setInterval(pushSnapshot, 250) : null;
+    return () => {
+      unsubCmd();
+      if (interval) clearInterval(interval);
+    };
+  }, [currentTrack, isPlaying, playbackRate]);
 
   return <>{children}</>;
 }

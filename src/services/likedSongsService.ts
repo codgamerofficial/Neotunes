@@ -190,12 +190,23 @@ export const likedSongsService = {
       }
     } catch {}
 
-    // Local storage playlists
+    // Local storage playlists (reconcile live trackCount if tracks are stored locally)
     let localPlaylists: UserPlaylist[] = [];
     try {
       const stored = localStorage.getItem(LOCAL_PLAYLISTS_KEY);
       if (stored) {
-        localPlaylists = JSON.parse(stored);
+        localPlaylists = (JSON.parse(stored) as UserPlaylist[]).map((pl) => {
+          try {
+            const plTracksRaw = localStorage.getItem(`neotunes_playlist_tracks_${pl.id}`);
+            if (plTracksRaw) {
+              const parsed = JSON.parse(plTracksRaw);
+              if (Array.isArray(parsed)) {
+                return { ...pl, trackCount: parsed.length };
+              }
+            }
+          } catch {}
+          return pl;
+        });
       }
     } catch {}
 
@@ -355,6 +366,92 @@ export const likedSongsService = {
       if (!stored) return false;
       const tracks: Track[] = JSON.parse(stored);
       return tracks.some((t) => t.id === trackId);
+    } catch {
+      return false;
+    }
+  },
+
+  /**
+   * Remove a track from a local/custom playlist
+   */
+  async removeTrackFromPlaylist(playlistId: string, trackId: string): Promise<boolean> {
+    if (typeof window === 'undefined' || !playlistId || !trackId) return false;
+    try {
+      const plTracksKey = `neotunes_playlist_tracks_${playlistId}`;
+      const stored = localStorage.getItem(plTracksKey);
+      const tracks: Track[] = stored ? JSON.parse(stored) : [];
+      const next = tracks.filter((t) => t.id !== trackId);
+      localStorage.setItem(plTracksKey, JSON.stringify(next));
+
+      const storedPls = localStorage.getItem(LOCAL_PLAYLISTS_KEY);
+      if (storedPls) {
+        const pls: UserPlaylist[] = JSON.parse(storedPls);
+        const target = pls.find((p) => p.id === playlistId);
+        if (target) {
+          target.trackCount = next.length;
+          localStorage.setItem(LOCAL_PLAYLISTS_KEY, JSON.stringify(pls));
+        }
+      }
+
+      fetch(`/api/playlists/${playlistId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'remove_track', trackId }),
+      }).catch(() => {});
+
+      window.dispatchEvent(
+        new CustomEvent('neotunes_playlist_change', {
+          detail: { playlistId, trackId, removed: true },
+        })
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  /**
+   * Delete a local/custom playlist
+   */
+  async deletePlaylist(playlistId: string): Promise<boolean> {
+    if (typeof window === 'undefined' || !playlistId) return false;
+    try {
+      const storedPls = localStorage.getItem(LOCAL_PLAYLISTS_KEY);
+      if (storedPls) {
+        const pls: UserPlaylist[] = JSON.parse(storedPls);
+        const filtered = pls.filter((p) => p.id !== playlistId);
+        localStorage.setItem(LOCAL_PLAYLISTS_KEY, JSON.stringify(filtered));
+      }
+      localStorage.removeItem(`neotunes_playlist_tracks_${playlistId}`);
+      fetch(`/api/playlists/${playlistId}`, { method: 'DELETE' }).catch(() => {});
+      window.dispatchEvent(new CustomEvent('neotunes_playlist_change', { detail: { playlistId, deleted: true } }));
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  /**
+   * Check / toggle saved external playlist in local library
+   */
+  isPlaylistSaved(playlistId: string): boolean {
+    if (typeof window === 'undefined' || !playlistId) return false;
+    try {
+      const saved: string[] = JSON.parse(localStorage.getItem('neotunes_saved_playlists') || '[]');
+      return saved.includes(playlistId);
+    } catch {
+      return false;
+    }
+  },
+
+  toggleSavePlaylist(playlistId: string): boolean {
+    if (typeof window === 'undefined' || !playlistId) return false;
+    try {
+      const saved: string[] = JSON.parse(localStorage.getItem('neotunes_saved_playlists') || '[]');
+      const exists = saved.includes(playlistId);
+      const next = exists ? saved.filter((id) => id !== playlistId) : [playlistId, ...saved];
+      localStorage.setItem('neotunes_saved_playlists', JSON.stringify(next));
+      return !exists;
     } catch {
       return false;
     }

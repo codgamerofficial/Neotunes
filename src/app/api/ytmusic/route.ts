@@ -38,9 +38,12 @@ export async function GET(request: Request) {
         return NextResponse.json({ categories });
       }
       case 'suggestions': {
-        if (!q.trim()) return NextResponse.json({ queries: [], items: [] });
+        if (!q.trim()) return NextResponse.json({ queries: [], suggestions: [], items: [] });
         const data = await fetchYtmSuggestions(q.trim());
-        return NextResponse.json(data);
+        const suggestions = Array.isArray(data?.queries)
+          ? data.queries.map((x) => (typeof x === 'string' ? x : x?.text || '')).filter(Boolean)
+          : [];
+        return NextResponse.json({ ...data, suggestions });
       }
       case 'upnext': {
         if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });

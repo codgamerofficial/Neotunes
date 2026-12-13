@@ -1,7 +1,8 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { Track, getArtistName } from '../types';
 import { canonicalSongKey, isSpamOrPromoTitle } from '@/lib/searchEngine/normalizer';
+import { safeStateStorage } from '@/utils/safePersistStorage';
 
 function sanitizeQueueTracks(tracks: Track[], alwaysKeepId?: string): Track[] {
   const seenIds = new Set<string>();
@@ -629,6 +630,7 @@ export const usePlaybackStore = create<PlaybackState>()(
     }),
     {
       name: 'neotunes-playback-storage',
+      storage: createJSONStorage(() => safeStateStorage),
       partialize: (state) => ({
         queue: state.queue,
         history: state.history,

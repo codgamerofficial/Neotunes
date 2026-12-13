@@ -262,7 +262,7 @@ export default function DownloadsPage() {
 
   return (
     <div
-      className="p-4 sm:p-6 md:p-8 space-y-6 font-sans select-none max-w-5xl mx-auto min-h-screen pb-48 md:pb-32"
+      className="p-4 sm:p-6 md:p-8 space-y-6 font-sans select-none max-w-5xl mx-auto pb-6"
       style={{ color: 'var(--textPrimary)' }}
     >
       {/* Header */}

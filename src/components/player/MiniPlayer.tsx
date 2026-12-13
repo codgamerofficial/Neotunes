@@ -20,6 +20,8 @@ import {
   Maximize2,
   Activity,
   Sliders,
+  Moon,
+  Keyboard,
 } from 'lucide-react';
 import { usePlaybackStore } from '@/store/playback-store';
 import { useLayoutStore } from '@/store/layout-store';
@@ -28,6 +30,7 @@ import { resolveArtwork } from '@/utils/artwork';
 import { Artwork } from '@/components/ui/Artwork';
 import { likedSongsService } from '@/services/likedSongsService';
 import EqualizerModal from './EqualizerModal';
+import SleepTimerModal from './SleepTimerModal';
 
 function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -49,6 +52,8 @@ export default function MiniPlayer() {
     isMuted,
     shuffle,
     repeatMode,
+    playbackRate,
+    sleepTimerMinutes,
     nerdStats,
     playTrack,
     setPlaying,
@@ -59,6 +64,7 @@ export default function MiniPlayer() {
     seekTo,
     setShuffle,
     setRepeatMode,
+    setPlaybackRate,
   } = usePlaybackStore();
 
   const {
@@ -71,6 +77,7 @@ export default function MiniPlayer() {
   const [isLiked, setIsLiked] = useState(false);
   const [volumeOpen, setVolumeOpen] = useState(false);
   const [showEqModal, setShowEqModal] = useState(false);
+  const [showSleepModal, setShowSleepModal] = useState(false);
 
   const activeTrack: Track | null = currentTrack || (history.length > 0 ? history[0] : null);
 
@@ -88,7 +95,7 @@ export default function MiniPlayer() {
     return () => window.removeEventListener('neotunes_liked_change', handleLikedChange);
   }, [activeTrack?.id]);
 
-  if (pathname === '/player') return null;
+  if (pathname === '/player' || pathname === '/lyrics/stage') return null;
 
   const pct = duration > 0 ? Math.min(100, (progress / duration) * 100) : 0;
   const artistName = activeTrack ? getArtistName(activeTrack.artists || activeTrack.artist) : '';
@@ -131,7 +138,7 @@ export default function MiniPlayer() {
     <>
       {/* Desktop NeoTunes Floating Liquid Glass Pill Player */}
       <div
-        className={`hidden md:flex pointer-events-none fixed bottom-5 right-0 z-[9901] justify-center px-5 transition-[left,padding-inline-end] duration-300 ease-[cubic-bezier(0.215,0.61,0.355,1)] ${isSidebarOpen ? 'left-[248px]' : 'left-[72px]'
+        className={`hidden md:flex pointer-events-none fixed bottom-5 right-0 z-40 justify-center px-5 transition-[left,padding-inline-end] duration-300 ease-[cubic-bezier(0.215,0.61,0.355,1)] ${isSidebarOpen ? 'left-[248px]' : 'left-[72px]'
           } ${neoSidePanel ? 'pr-[340px]' : ''}`}
       >
         <div
@@ -292,6 +299,41 @@ export default function MiniPlayer() {
             </button>
 
             <button
+              onClick={() => {
+                const speeds = [1, 1.25, 1.5, 0.85];
+                const nextRate = speeds[(speeds.indexOf(playbackRate) + 1) % speeds.length] ?? 1;
+                setPlaybackRate(nextRate);
+              }}
+              aria-label="Playback speed"
+              title="Cycle playback speed"
+              className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold transition-colors cursor-pointer ${
+                playbackRate !== 1
+                  ? 'text-[var(--keyColor)] bg-[var(--keyColor)]/15'
+                  : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+              }`}
+            >
+              {playbackRate}×
+            </button>
+
+            <button
+              onClick={() => setShowSleepModal(true)}
+              aria-label="Sleep timer"
+              title="Sleep Timer"
+              className={`p-1.5 rounded-md flex items-center gap-0.5 transition-colors cursor-pointer ${
+                sleepTimerMinutes
+                  ? 'text-[var(--keyColor)] bg-white/10'
+                  : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+              }`}
+            >
+              <Moon className="h-4 w-4" />
+              {sleepTimerMinutes && (
+                <span className="text-[9px] font-mono font-bold">
+                  {sleepTimerMinutes === -1 ? '1T' : `${sleepTimerMinutes}m`}
+                </span>
+              )}
+            </button>
+
+            <button
               onClick={() => toggleNeoSidePanel('lyrics')}
               aria-label="Lyrics"
               aria-pressed={neoSidePanel === 'lyrics'}
@@ -326,6 +368,15 @@ export default function MiniPlayer() {
                 }`}
             >
               <Activity className="h-4 w-4" />
+            </button>
+
+            <button
+              onClick={() => window.dispatchEvent(new CustomEvent('neotunes:open-shortcuts'))}
+              aria-label="Keyboard Shortcuts"
+              title="Keyboard Shortcuts (?)"
+              className="hidden lg:inline-flex p-1.5 rounded-md text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)] cursor-pointer"
+            >
+              <Keyboard className="h-4 w-4" />
             </button>
 
             {/* Volume Hover Capsule */}
@@ -377,7 +428,7 @@ export default function MiniPlayer() {
           initial={{ y: 20, opacity: 0, scale: 0.96 }}
           animate={{ y: 0, opacity: 1, scale: 1 }}
           transition={{ type: 'spring', stiffness: 360, damping: 30, mass: 0.85 }}
-          className="md:hidden fixed bottom-[calc(62px+max(env(safe-area-inset-bottom,10px),10px)+10px)] left-3 right-3 z-[9901] pointer-events-none"
+          className="md:hidden fixed bottom-[calc(62px+max(env(safe-area-inset-bottom,10px),10px)+10px)] left-3 right-3 z-40 pointer-events-none"
         >
           <div
             onClick={() => setFullScreenPlayerOpen(true)}
@@ -443,6 +494,7 @@ export default function MiniPlayer() {
       )}
 
       <EqualizerModal isOpen={showEqModal} onClose={() => setShowEqModal(false)} />
+      <SleepTimerModal isOpen={showSleepModal} onClose={() => setShowSleepModal(false)} />
     </>
   );
 }

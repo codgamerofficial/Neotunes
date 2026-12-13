@@ -2,12 +2,13 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { Play, Pause, Heart, MoreHorizontal, Plus, Volume2, ListPlus, CornerUpRight, User } from 'lucide-react';
+import { Play, Pause, Heart, MoreHorizontal, Plus, Volume2, ListPlus, CornerUpRight, User, FolderPlus, Trash2 } from 'lucide-react';
 import { Track, getArtistName } from '@/types';
 import { Artwork } from '@/components/ui/Artwork';
 import { usePlaybackStore } from '@/store/playback-store';
 import { likedSongsService } from '@/services/likedSongsService';
 import { useToast } from '@/components/ui/NeoToast';
+import AddToPlaylistModal from '@/components/player/AddToPlaylistModal';
 
 export interface NeoTrackRowProps {
   track: Track;
@@ -19,6 +20,7 @@ export interface NeoTrackRowProps {
   showMore?: boolean;
   showAddQueue?: boolean;
   onMoreClick?: (track: Track, e: React.MouseEvent) => void;
+  onRemoveFromPlaylist?: (track: Track) => void;
   playlistContext?: Track[];
   className?: string;
 }
@@ -33,6 +35,7 @@ export function NeoTrackRow({
   showMore = true,
   showAddQueue = true,
   onMoreClick,
+  onRemoveFromPlaylist,
   playlistContext,
   className = '',
 }: NeoTrackRowProps) {
@@ -41,6 +44,7 @@ export function NeoTrackRow({
   const { currentTrack, isPlaying, playTrack, setPlaying, addToQueue, addNext } = usePlaybackStore();
   const [isLiked, setIsLiked] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [playlistModalOpen, setPlaylistModalOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -250,6 +254,17 @@ export function NeoTrackRow({
                   <ListPlus className="h-3.5 w-3.5 text-white/75" />
                   <span>Add to Queue</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setPlaylistModalOpen(true);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-white/90 hover:bg-white/10 cursor-pointer"
+                >
+                  <FolderPlus className="h-3.5 w-3.5 text-white/75" />
+                  <span>Add to Playlist</span>
+                </button>
                 {artistName && artistName !== 'Artist' && artistName !== 'Unknown Artist' && (
                   <button
                     type="button"
@@ -264,11 +279,32 @@ export function NeoTrackRow({
                     <span className="truncate">View Artist</span>
                   </button>
                 )}
+                {onRemoveFromPlaylist && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onRemoveFromPlaylist(track);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                    <span>Remove from Playlist</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
         )}
       </div>
+
+      {playlistModalOpen && (
+        <AddToPlaylistModal
+          isOpen={playlistModalOpen}
+          onClose={() => setPlaylistModalOpen(false)}
+          track={track}
+        />
+      )}
     </div>
   );
 }

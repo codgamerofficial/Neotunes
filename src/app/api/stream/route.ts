@@ -88,25 +88,39 @@ function isJioSaavnMatchGood(
 async function resolveJioSaavnStream(title: string, artist: string): Promise<CachedAudioStream | null> {
   const cleanTitle = normalizeMatchText(title);
   if (!cleanTitle) return null;
-  const cleanArtist = normalizeMatchText(artist);
-  const q = cleanArtist && !cleanArtist.includes('youtube') ? `${cleanTitle} ${cleanArtist}` : cleanTitle;
+  const primaryArtistRaw = artist.split(/,|&|\bfeat\.?\b|\bft\.?\b|•|\|/i)[0]?.trim() || '';
+  const cleanFullArtist = normalizeMatchText(artist);
+  const cleanPrimaryArtist = normalizeMatchText(primaryArtistRaw);
+
+  const queryAttempts: Array<{ q: string; artistCheck: string }> = [];
+  if (cleanFullArtist && !cleanFullArtist.includes('youtube')) {
+    queryAttempts.push({ q: `${cleanTitle} ${cleanFullArtist}`, artistCheck: artist });
+  }
+  if (cleanPrimaryArtist && cleanPrimaryArtist !== cleanFullArtist && !cleanPrimaryArtist.includes('youtube')) {
+    queryAttempts.push({ q: `${cleanTitle} ${cleanPrimaryArtist}`, artistCheck: primaryArtistRaw });
+  }
+  queryAttempts.push({ q: cleanTitle, artistCheck: primaryArtistRaw || artist });
 
   try {
-    const searchRes = await fetch(
-      `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(q)}`,
-      { headers: { 'User-Agent': BROWSER_USER_AGENT }, signal: AbortSignal.timeout(6000) }
-    );
-    if (!searchRes.ok) return null;
-    const data = await searchRes.json();
-    const results = Array.isArray(data?.results) ? data.results : [];
-
-    const match = results.find((item: any) => {
-      const songTitle = String(item?.song || item?.title || '');
-      const singers = String(
-        item?.primary_artists || item?.singers || item?.more_info?.singers || item?.music || ''
+    let match: any = null;
+    for (const attempt of queryAttempts) {
+      const searchRes = await fetch(
+        `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(attempt.q)}`,
+        { headers: { 'User-Agent': BROWSER_USER_AGENT }, signal: AbortSignal.timeout(6000) }
       );
-      return Boolean(item?.encrypted_media_url) && isJioSaavnMatchGood(title, artist, songTitle, singers);
-    });
+      if (!searchRes.ok) continue;
+      const data = await searchRes.json();
+      const results = Array.isArray(data?.results) ? data.results : [];
+
+      match = results.find((item: any) => {
+        const songTitle = String(item?.song || item?.title || '');
+        const singers = String(
+          item?.primary_artists || item?.singers || item?.more_info?.singers || item?.music || ''
+        );
+        return Boolean(item?.encrypted_media_url) && isJioSaavnMatchGood(title, attempt.artistCheck, songTitle, singers);
+      });
+      if (match?.encrypted_media_url) break;
+    }
     if (!match?.encrypted_media_url) return null;
 
     const authRes = await fetch(

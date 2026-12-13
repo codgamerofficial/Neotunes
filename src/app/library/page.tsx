@@ -46,10 +46,20 @@ export default function LibraryPage() {
         if (alive) setReplayStats(sum);
       })
       .catch(() => {});
+
+    const onSync = () => {
+      queryClient.invalidateQueries({ queryKey: ['user-playlists'] });
+      queryClient.invalidateQueries({ queryKey: ['liked-songs-count'] });
+    };
+    window.addEventListener('neotunes_playlist_change', onSync);
+    window.addEventListener('neotunes_liked_change', onSync);
+
     return () => {
       alive = false;
+      window.removeEventListener('neotunes_playlist_change', onSync);
+      window.removeEventListener('neotunes_liked_change', onSync);
     };
-  }, []);
+  }, [queryClient]);
 
   // Fetch Playlists (Server + Local guest storage)
   const { data: playlistsData, isLoading: isLoadingPlaylists } = useQuery({
@@ -384,7 +394,7 @@ export default function LibraryPage() {
                   <div>
                     <div className="text-sm font-bold text-[var(--systemPrimary)] truncate">{pl.name}</div>
                     <div className="text-xs text-[var(--systemSecondary)] truncate">
-                      {pl.tracks?.length || 0} tracks
+                      {pl.tracks?.length || pl.trackCount || 0} tracks
                     </div>
                   </div>
                 </motion.button>

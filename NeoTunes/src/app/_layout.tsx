@@ -1,18 +1,61 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import React, { useEffect } from 'react';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme, LogBox } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { COLORS } from '@/constants/design';
+import { ToastBanner } from '@/components/ToastBanner';
+import { TrackOptionsSheet } from '@/components/TrackOptionsSheet';
+import { usePlayerStore } from '@/store/playerStore';
 
-LogBox.ignoreLogs(['Cannot connect to Expo CLI']);
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
-import AppTabs from '@/components/app-tabs';
+export default function RootLayout() {
+  const hydrate = usePlayerStore((s) => s.hydrate);
+  const hydrated = usePlayerStore((s) => s.hydrated);
 
-SplashScreen.preventAutoHideAsync();
+  useEffect(() => {
+    hydrate();
+  }, [hydrate]);
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  useEffect(() => {
+    if (hydrated) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [hydrated]);
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AppTabs />
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: COLORS.bg }}>
+      <SafeAreaProvider>
+        <StatusBar style="light" />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: COLORS.bg },
+            animation: 'fade',
+          }}
+        >
+          <Stack.Screen name="index" />
+          <Stack.Screen name="auth" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="player"
+            options={{
+              presentation: 'modal',
+              animation: 'slide_from_bottom',
+            }}
+          />
+          <Stack.Screen
+            name="profile"
+            options={{
+              animation: 'slide_from_right',
+            }}
+          />
+        </Stack>
+        <TrackOptionsSheet />
+        <ToastBanner />
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

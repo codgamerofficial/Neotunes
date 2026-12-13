@@ -113,7 +113,7 @@ export default function JamLobbyPage() {
 
   return (
     <FeatureErrorBoundary featureName="Live Jam Sessions">
-      <div className="p-4 sm:p-6 md:p-8 space-y-8 max-w-7xl mx-auto text-[var(--systemPrimary)] font-sans select-none pb-44 md:pb-28 min-h-screen">
+      <div className="p-4 sm:p-6 md:p-8 space-y-8 max-w-7xl mx-auto text-[var(--systemPrimary)] font-sans select-none pb-6">
         
         {/* ── HERO BANNER ── */}
         <div className="relative p-6 sm:p-10 md:p-12 rounded-[32px] bg-gradient-to-br from-[var(--surface-elevated)] via-[var(--surface-glass)] to-[var(--pageBG)] border border-[var(--border-subtle)] shadow-2xl overflow-hidden flex flex-col lg:flex-row items-center justify-between gap-8">

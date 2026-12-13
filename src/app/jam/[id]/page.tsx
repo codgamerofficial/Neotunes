@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
   Radio,
@@ -37,7 +37,7 @@ export default function JamRoomPage() {
   const roomId = decodeURIComponent((params?.id as string) || 'JAM-NEO-01');
 
   const displayName = useSettingsStore((s) => s.displayName) || 'Listener';
-  const { currentTrack, isPlaying, progress, setPlaying, nextTrack, playTrack, seekTo } =
+  const { currentTrack, isPlaying, progress, duration, setPlaying, nextTrack, playTrack, seekTo } =
     usePlaybackStore();
 
   const [session, setSession] = useState<JamSession | null>(null);
@@ -51,6 +51,8 @@ export default function JamRoomPage() {
   const [floatingReactions, setFloatingReactions] = useState<
     Array<{ id: string; emoji: string; x: number }>
   >([]);
+  const lastRemoteSyncSigRef = useRef<string>('');
+  const latestClockOffsetRef = useRef<number>(0);
 
   const syncLocalPlayerToRoom = useCallback(
     (s: JamSession, offsetMs: number, forceSeek = false) => {
@@ -89,13 +91,26 @@ export default function JamRoomPage() {
       // Calibrate NTP clock offset asynchronously without blocking room header render
       jamSessionManager.estimateServerClockOffset().then(({ offsetMs, rttMs: measuredRtt }) => {
         if (!mounted) return;
+        latestClockOffsetRef.current = offsetMs;
         setClockOffsetMs(offsetMs);
         setRttMs(measuredRtt);
       });
 
+      const maybeApplyRemoteState = (incoming: JamSession) => {
+        const sig = `${incoming.currentTrack?.id || 'none'}:${incoming.isPlaying ? 1 : 0}:${incoming.anchorServerMs || 0}:${incoming.anchorPosMs ?? incoming.positionMs ?? 0}`;
+        if (sig === lastRemoteSyncSigRef.current) return;
+        lastRemoteSyncSigRef.current = sig;
+        if (incoming.currentTrack) {
+          syncLocalPlayerToRoom(incoming, latestClockOffsetRef.current, false);
+        }
+      };
+
+      lastRemoteSyncSigRef.current = `${joined.currentTrack?.id || 'none'}:${joined.isPlaying ? 1 : 0}:${joined.anchorServerMs || 0}:${joined.anchorPosMs ?? joined.positionMs ?? 0}`;
+
       unsub = jamSessionManager.subscribe((updated) => {
         if (updated.id === joined.id && mounted) {
           setSession({ ...updated });
+          maybeApplyRemoteState(updated);
         }
       });
 
@@ -108,6 +123,7 @@ export default function JamRoomPage() {
             }
             return prev;
           });
+          maybeApplyRemoteState(latest);
         }
       }, 3500);
     })();
@@ -219,7 +235,7 @@ export default function JamRoomPage() {
   return (
     <FeatureErrorBoundary featureName="Jam Room">
       <div
-        className="p-4 sm:p-6 md:p-8 space-y-6 max-w-7xl mx-auto font-sans select-none pb-48 md:pb-32 min-h-screen"
+        className="p-4 sm:p-6 md:p-8 space-y-6 max-w-7xl mx-auto font-sans select-none pb-6"
         style={{ color: 'var(--textPrimary)' }}
       >
         {/* ── ROOM HEADER BAR ── */}
@@ -322,7 +338,7 @@ export default function JamRoomPage() {
                   <div
                     key={r.id}
                     style={{ left: `${r.x}%` }}
-                    className="absolute bottom-10 text-3xl animate-bounce transition-all opacity-90 drop-shadow-md"
+                    className="absolute bottom-8 text-3xl animate-[jamFloatUp_1.9s_cubic-bezier(0.22,1,0.36,1)_forwards] drop-shadow-md select-none"
                   >
                     {r.emoji}
                   </div>
@@ -426,6 +442,57 @@ export default function JamRoomPage() {
                       </NeoButton>
                     )}
                   </div>
+
+                  {/* Interactive Sync Progress Scrub Bar */}
+                  {activeTrack && (
+                    <div className="pt-2 space-y-1">
+                      <div
+                        role="slider"
+                        aria-label="Room playback position"
+                        aria-valuemin={0}
+                        aria-valuemax={duration || activeTrack.duration || 210}
+                        aria-valuenow={Math.round(progress)}
+                        onClick={async (e) => {
+                          if (!canControlTransport || !session) {
+                            showToast('Host lock is enabled', 'error');
+                            return;
+                          }
+                          const dur = duration || activeTrack.duration || 210;
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+                          const targetSec = frac * dur;
+                          seekTo(targetSec);
+                          const updated = await jamSessionManager.syncPlayback(session.id, {
+                            currentTrack: activeTrack,
+                            positionMs: Math.round(targetSec * 1000),
+                            isPlaying,
+                          });
+                          if (updated) setSession({ ...updated });
+                        }}
+                        className="h-1.5 hover:h-2.5 w-full rounded-full bg-white/15 overflow-hidden cursor-pointer transition-all"
+                      >
+                        <div
+                          className="h-full rounded-full transition-[width] duration-150"
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.max(0, (progress / Math.max(1, duration || activeTrack.duration || 210)) * 100)
+                            )}%`,
+                            backgroundColor: 'var(--keyColor)',
+                          }}
+                        />
+                      </div>
+                      <div className="flex justify-between text-[10px] font-mono opacity-65 tabular-nums">
+                        <span>
+                          {Math.floor(progress / 60)}:{String(Math.floor(progress % 60)).padStart(2, '0')}
+                        </span>
+                        <span>
+                          {Math.floor((duration || activeTrack.duration || 210) / 60)}:
+                          {String(Math.floor((duration || activeTrack.duration || 210) % 60)).padStart(2, '0')}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 

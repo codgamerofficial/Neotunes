@@ -9,7 +9,7 @@ import { Home, LayoutGrid, Radio, Library, Search } from 'lucide-react';
 export function NeoBottomNav() {
   const pathname = usePathname();
 
-  const isPlayerView = pathname === '/player';
+  const isPlayerView = pathname === '/player' || pathname === '/lyrics/stage';
   if (isPlayerView) return null;
 
   const tabItems = [

@@ -264,7 +264,7 @@ export default function ReplayPage() {
   return (
     <FeatureErrorBoundary featureName="Replay">
       <div
-        className="p-4 sm:p-6 md:p-8 space-y-7 max-w-6xl mx-auto min-h-screen font-sans select-none pb-48 md:pb-32"
+        className="p-4 sm:p-6 md:p-8 space-y-7 max-w-6xl mx-auto font-sans select-none pb-6"
         style={{ color: 'var(--textPrimary)' }}
       >
         {/* Header */}

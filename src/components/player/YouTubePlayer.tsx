@@ -29,7 +29,7 @@ function notifyAndroidBackgroundService(
     } else if (action === 'stop') {
       void plugin.stopBackgroundService?.();
     }
-  } catch {}
+  } catch { }
 }
 
 async function resolveNativeAndroidStream(
@@ -47,7 +47,7 @@ async function resolveNativeAndroidStream(
     if (res && typeof res.url === 'string' && res.url.startsWith('https://')) {
       return res;
     }
-  } catch {}
+  } catch { }
   return null;
 }
 
@@ -118,7 +118,7 @@ export default function YouTubePlayer() {
         store.setPlaying(true);
         if (directAudioModeRef.current) {
           void neoAudioGraph.resumeIfNeeded();
-          void neoAudioGraph.getActiveDeck()?.play().catch(() => {});
+          void neoAudioGraph.getActiveDeck()?.play().catch(() => { });
         } else {
           playerRef.current?.playVideo?.();
         }
@@ -181,7 +181,7 @@ export default function YouTubePlayer() {
             const latest = usePlaybackStore.getState();
             if (latest.isPlaying && !userPausedRef.current && deck.paused) {
               void neoAudioGraph.resumeIfNeeded();
-              void deck.play().catch(() => {});
+              void deck.play().catch(() => { });
             }
           }, 120);
         }
@@ -399,7 +399,7 @@ export default function YouTubePlayer() {
                   if (latest.isPlaying && !userPausedRef.current && !directAudioModeRef.current) {
                     try {
                       event.target?.playVideo?.();
-                    } catch {}
+                    } catch { }
                   }
                 }, 150);
               } else if (store.isPlaying) {
@@ -436,7 +436,7 @@ export default function YouTubePlayer() {
                     return;
                   }
                 }
-              } catch {}
+              } catch { }
             }
             store.setPlaybackStatus('error', `Playback error (${event.data}). Click Next or Retry.`);
             store.setIsLoadingStream(false);
@@ -498,7 +498,7 @@ export default function YouTubePlayer() {
             const latest = usePlaybackStore.getState();
             if (latest.isPlaying && !userPausedRef.current && deck.paused && deck.src) {
               void neoAudioGraph.resumeIfNeeded();
-              void deck.play().catch(() => {});
+              void deck.play().catch(() => { });
             }
           }, 180);
           return;
@@ -526,9 +526,9 @@ export default function YouTubePlayer() {
         const trk = store.currentTrack;
         const ytId = trk
           ? (trk.sourceId && trk.sourceId.length === 11 ? trk.sourceId : '') ||
-            (trk.id?.startsWith('yt_') && trk.id.replace('yt_', '').length === 11 ? trk.id.replace('yt_', '') : '') ||
-            (trk.id?.startsWith('ytm_') && trk.id.replace('ytm_', '').length === 11 ? trk.id.replace('ytm_', '') : '') ||
-            (store.streamCache[trk.id]?.length === 11 ? store.streamCache[trk.id] : '')
+          (trk.id?.startsWith('yt_') && trk.id.replace('yt_', '').length === 11 ? trk.id.replace('yt_', '') : '') ||
+          (trk.id?.startsWith('ytm_') && trk.id.replace('ytm_', '').length === 11 ? trk.id.replace('ytm_', '') : '') ||
+          (store.streamCache[trk.id]?.length === 11 ? store.streamCache[trk.id] : '')
           : '';
 
         // If Android native stream errored, try /api/stream (JioSaavn 320kbps edge fallback) before falling back to IFrame
@@ -625,7 +625,7 @@ export default function YouTubePlayer() {
               directUrl = data.url;
               directSourceName = 'Supabase Cloud Locker';
             }
-          } catch {}
+          } catch { }
         }
       }
 
@@ -688,7 +688,7 @@ export default function YouTubePlayer() {
                 resolvedYoutubeId = vid;
                 store.cacheStreamSource(currentTrack.id, vid);
               }
-            } catch {}
+            } catch { }
             resolvingIdRef.current = null;
           }
         }
@@ -726,7 +726,7 @@ export default function YouTubePlayer() {
         directAudioModeRef.current = true;
         try {
           playerRef.current?.pauseVideo?.();
-        } catch {}
+        } catch { }
 
         const fadeSec = settings.crossfadeEnabled ? store.crossfade || settings.crossfadeDuration : 0;
         const prevMix = estimateTrackMixProfile(currentTrack.id, currentTrack.duration || 200, currentTrack.genre || '');
@@ -910,7 +910,7 @@ export default function YouTubePlayer() {
       if (!deck) return;
       if (isPlaying) {
         void neoAudioGraph.resumeIfNeeded();
-        deck.play().catch(() => {});
+        deck.play().catch(() => { });
         startProgressLoop();
       } else {
         deck.pause();
@@ -929,7 +929,7 @@ export default function YouTubePlayer() {
         player.pauseVideo();
         stopProgressLoop();
       }
-    } catch {}
+    } catch { }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying]);
 
@@ -976,7 +976,7 @@ export default function YouTubePlayer() {
       .then((res) => {
         if (res.ok) queryClient.invalidateQueries({ queryKey: ['history'] });
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [currentTrack, isPlaying, queryClient]);
 
   return (

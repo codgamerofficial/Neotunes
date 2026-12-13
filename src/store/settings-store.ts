@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { safeStateStorage } from '@/utils/safePersistStorage';
 
 export type AudioQuality = 'very_high' | 'high' | 'data_saver';
 export type SoundstagePreset = 'studio' | 'concert' | 'acoustic' | 'bass';
@@ -7,6 +8,7 @@ export type EqualizerPreset = 'flat' | 'bass_boost' | 'vocal' | 'treble' | 'lofi
 export type AccentColor = 'crimson' | 'cyan' | 'violet' | 'pink' | 'emerald' | 'lime';
 export type ThemeMode = 'dark' | 'light' | 'system';
 export type AutomixMode = 'standard' | 'smart_dj' | 'loop_mix';
+export type LyricsVisualStyle = 'spotlight' | 'sing' | 'poster' | 'minimal';
 
 export interface UserPreferences {
   audioQuality: AudioQuality;
@@ -48,6 +50,11 @@ export interface UserPreferences {
   lyricsTranslationLang: string; // 'none' | ISO code
   lyricsProviderOrder: string[];
   lyricsDisabledProviders: string[];
+  lyricsVisualStyle: LyricsVisualStyle;
+  lyricsShowClock: boolean;
+  lyricsShowEmojis: boolean;
+  lyricsShowWarpFx: boolean;
+  lyricsShowEdgeGlow: boolean;
 
   // NeoTunes Integrations & Telemetry Preferences
   statsForNerdsEnabled: boolean;
@@ -98,6 +105,11 @@ export interface UserPreferences {
   setLyricsTranslationLang: (lang: string) => void;
   setLyricsProviderOrder: (order: string[]) => void;
   toggleLyricsProvider: (id: string) => void;
+  setLyricsVisualStyle: (style: LyricsVisualStyle) => void;
+  setLyricsShowClock: (show: boolean) => void;
+  setLyricsShowEmojis: (show: boolean) => void;
+  setLyricsShowWarpFx: (show: boolean) => void;
+  setLyricsShowEdgeGlow: (show: boolean) => void;
   setStatsForNerdsEnabled: (enabled: boolean) => void;
   setScrobbleConfig: (patch: { scrobbleEnabled?: boolean; lastFmUsername?: string; lastFmSessionKey?: string; listenBrainzToken?: string }) => void;
   setDiscordPresenceEnabled: (enabled: boolean) => void;
@@ -153,6 +165,11 @@ const DEFAULT_PREFERENCES = {
   lyricsTranslationLang: 'none',
   lyricsProviderOrder: DEFAULT_LYRICS_PROVIDER_ORDER,
   lyricsDisabledProviders: [] as string[],
+  lyricsVisualStyle: 'spotlight' as LyricsVisualStyle,
+  lyricsShowClock: true,
+  lyricsShowEmojis: true,
+  lyricsShowWarpFx: true,
+  lyricsShowEdgeGlow: true,
   statsForNerdsEnabled: true,
   scrobbleEnabled: false,
   lastFmUsername: '',
@@ -217,6 +234,11 @@ export const useSettingsStore = create<UserPreferences>()(
               : [...s.lyricsDisabledProviders, id],
           };
         }),
+      setLyricsVisualStyle: (lyricsVisualStyle) => set({ lyricsVisualStyle }),
+      setLyricsShowClock: (lyricsShowClock) => set({ lyricsShowClock }),
+      setLyricsShowEmojis: (lyricsShowEmojis) => set({ lyricsShowEmojis }),
+      setLyricsShowWarpFx: (lyricsShowWarpFx) => set({ lyricsShowWarpFx }),
+      setLyricsShowEdgeGlow: (lyricsShowEdgeGlow) => set({ lyricsShowEdgeGlow }),
       setStatsForNerdsEnabled: (statsForNerdsEnabled) => set({ statsForNerdsEnabled }),
       setScrobbleConfig: (patch) => set((s) => ({ ...s, ...patch })),
       setDiscordPresenceEnabled: (discordPresenceEnabled) => set({ discordPresenceEnabled }),
@@ -234,7 +256,8 @@ export const useSettingsStore = create<UserPreferences>()(
     }),
     {
       name: 'neotunes_user_preferences',
-      version: 3,
+      storage: createJSONStorage(() => safeStateStorage),
+      version: 4,
       migrate: (persistedState: unknown, version: number) => {
         const state = (persistedState && typeof persistedState === 'object' ? persistedState : {}) as Record<string, unknown>;
         if (version < 2 && state.accentColor === 'lime') {
@@ -244,6 +267,13 @@ export const useSettingsStore = create<UserPreferences>()(
           const validSet = new Set(DEFAULT_LYRICS_PROVIDER_ORDER);
           const cleaned = (state.lyricsProviderOrder as string[]).filter((id) => validSet.has(id));
           state.lyricsProviderOrder = cleaned.length > 0 ? cleaned : DEFAULT_LYRICS_PROVIDER_ORDER;
+        }
+        if (version < 4) {
+          if (!state.lyricsVisualStyle) state.lyricsVisualStyle = 'spotlight';
+          if (state.lyricsShowClock === undefined) state.lyricsShowClock = true;
+          if (state.lyricsShowEmojis === undefined) state.lyricsShowEmojis = true;
+          if (state.lyricsShowWarpFx === undefined) state.lyricsShowWarpFx = true;
+          if (state.lyricsShowEdgeGlow === undefined) state.lyricsShowEdgeGlow = true;
         }
         return state;
       },

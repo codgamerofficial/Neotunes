@@ -1,0 +1,371 @@
+import type { LyricLine } from '@/types/music';
+
+export interface ExpoLyricWord {
+  startSec: number;
+  endSec: number;
+  text: string;
+}
+
+export interface ExpoPreparedLyricLine {
+  timeSec: number;
+  endSec: number;
+  text: string;
+  words: ExpoLyricWord[];
+}
+
+export interface ExpoClusterWord {
+  index: number;
+  text: string;
+  glyph: string | null;
+  opacity: number;
+  scale: number;
+}
+
+export interface ExpoKineticFrame {
+  hasLyrics: boolean;
+  isInstrumentalGap: boolean;
+  gapProgress: number;
+  activeLineIndex: number;
+  activeLine: ExpoPreparedLyricLine | null;
+  activeWordIndex: number;
+  wordProgress: number;
+  prevWords: ExpoClusterWord[];
+  heroWord: ExpoClusterWord | null;
+  nextWords: ExpoClusterWord[];
+  upcomingLineText: string | null;
+}
+
+const WORD_GLYPH_MAP: Record<string, string> = {
+  love: '♥',
+  loved: '♥',
+  loving: '♥',
+  lover: '♥',
+  heart: '❤️',
+  hearts: '❤️',
+  broken: '💔',
+  home: '🏠',
+  house: '🏠',
+  tonight: '🌙',
+  night: '🌙',
+  midnight: '🌙',
+  moon: '🌙',
+  up: '↑',
+  high: '↑',
+  rise: '↑',
+  down: '↓',
+  fall: '↓',
+  free: '🔓',
+  freedom: '🔓',
+  think: '💭',
+  thinking: '💭',
+  "thinkin'": '💭',
+  thinkin: '💭',
+  thought: '💭',
+  mind: '💭',
+  won: '🏆',
+  win: '🏆',
+  crown: '👑',
+  king: '👑',
+  queen: '👑',
+  fire: '🔥',
+  burn: '🔥',
+  flame: '🔥',
+  star: '✦',
+  stars: '✦',
+  starboy: '✦',
+  light: '✨',
+  shine: '✨',
+  rain: '🌧️',
+  cry: '💧',
+  tears: '💧',
+  fly: '🕊️',
+  dream: '☁️',
+  dreams: '☁️',
+  eyes: '👀',
+  run: '⚡',
+  rush: '⚡',
+  time: '⏳',
+  wait: '⏳',
+  forever: '∞',
+  music: '♪',
+  song: '♪',
+  dance: '♪',
+  world: '🌍',
+  ocean: '🌊',
+  kiss: '💋',
+  rose: '🌹',
+};
+
+export function getWordAccentGlyph(rawWord: string): string | null {
+  const clean = rawWord
+    .toLowerCase()
+    .replace(/^[^a-z0-9']+|[^a-z0-9']+$/gi, '');
+  if (!clean) return null;
+  return WORD_GLYPH_MAP[clean] ?? WORD_GLYPH_MAP[clean.replace(/'$/g, '')] ?? null;
+}
+
+function estimateSyllables(word: string): number {
+  const clean = word.toLowerCase().replace(/[^a-z\u00c0-\u024f]/gi, '');
+  if (!clean) return Math.max(1, Math.ceil(word.trim().length / 2.8));
+  const groups = clean.match(/[aeiouy\u00e0-\u00ff]+/gi);
+  return Math.max(1, Math.min(6, groups ? groups.length : 1));
+}
+
+function tokenWeight(word: string): number {
+  const syl = estimateSyllables(word);
+  const len = Math.max(1, word.replace(/[^a-z0-9\u00c0-\u024f]/gi, '').length);
+  const pause = /[,;:]$/.test(word) ? 0.55 : /[.!?…—]$/.test(word) ? 0.9 : 0;
+  return syl * 0.85 + Math.min(3.5, len * 0.24) + pause;
+}
+
+export function prepareExpoLyricLines(
+  lines: LyricLine[],
+  synced: boolean
+): ExpoPreparedLyricLine[] {
+  if (!lines || lines.length === 0) return [];
+  if (!synced) {
+    return lines.map((l, idx) => ({
+      timeSec: l.timeSec,
+      endSec: lines[idx + 1]?.timeSec ?? l.timeSec + 3.5,
+      text: l.text,
+      words: [],
+    }));
+  }
+
+  return lines.map((line, idx) => {
+    const nextStart = lines[idx + 1]?.timeSec ?? line.timeSec + 4.2;
+    if (line.words && line.words.length > 0) {
+      let lastEnd = line.timeSec;
+      const cleanWords = line.words.map((w) => {
+        const s = Math.max(lastEnd, w.startSec);
+        const e = Math.max(s + 0.06, w.endSec);
+        lastEnd = e;
+        return { text: w.text, startSec: s, endSec: e };
+      });
+      return {
+        timeSec: line.timeSec,
+        endSec: Math.max(lastEnd, Math.min(nextStart, lastEnd + 0.4)),
+        text: line.text,
+        words: cleanWords,
+      };
+    }
+
+    const tokens = line.text.split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) {
+      return { timeSec: line.timeSec, endSec: nextStart, text: line.text, words: [] };
+    }
+
+    const hardLimit = Math.max(line.timeSec + 0.42, nextStart - 0.11);
+    const naturalCap = Math.max(1.4, tokens.length * 0.64 + 0.7);
+    const span = Math.max(0.42, Math.min(hardLimit - line.timeSec, naturalCap));
+    const weights = tokens.map(tokenWeight);
+    const totalWeight = weights.reduce((a, b) => a + b, 0) || tokens.length;
+
+    let cursor = line.timeSec;
+    const words: ExpoLyricWord[] = tokens.map((tok, wi) => {
+      const share = (weights[wi]! / totalWeight) * span;
+      const startSec = cursor;
+      const endSec =
+        wi === tokens.length - 1
+          ? Math.max(startSec + 0.08, line.timeSec + span)
+          : Math.max(startSec + 0.07, cursor + share);
+      cursor += share;
+      return { text: tok, startSec, endSec };
+    });
+
+    return {
+      timeSec: line.timeSec,
+      endSec: words[words.length - 1]?.endSec ?? line.timeSec + span,
+      text: line.text,
+      words,
+    };
+  });
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+export function computeExpoKineticFrame(
+  lines: ExpoPreparedLyricLine[],
+  nowSec: number,
+  options: { synced: boolean; showEmojis: boolean }
+): ExpoKineticFrame {
+  if (!lines || lines.length === 0) {
+    return {
+      hasLyrics: false,
+      isInstrumentalGap: false,
+      gapProgress: 0,
+      activeLineIndex: -1,
+      activeLine: null,
+      activeWordIndex: -1,
+      wordProgress: 0,
+      prevWords: [],
+      heroWord: null,
+      nextWords: [],
+      upcomingLineText: null,
+    };
+  }
+
+  if (!options.synced) {
+    const first = lines[0]!;
+    const tokens = first.text.split(/\s+/).filter(Boolean);
+    const mid = Math.floor(tokens.length / 2);
+    return {
+      hasLyrics: true,
+      isInstrumentalGap: false,
+      gapProgress: 0,
+      activeLineIndex: 0,
+      activeLine: first,
+      activeWordIndex: mid,
+      wordProgress: 1,
+      prevWords: tokens.slice(0, mid).map((t, i) => ({
+        index: i,
+        text: t,
+        glyph: null,
+        opacity: 0.65,
+        scale: 0.85,
+      })),
+      heroWord: tokens[mid]
+        ? {
+            index: mid,
+            text: tokens[mid]!,
+            glyph: options.showEmojis ? getWordAccentGlyph(tokens[mid]!) : null,
+            opacity: 1,
+            scale: 1,
+          }
+        : null,
+      nextWords: tokens.slice(mid + 1).map((t, i) => ({
+        index: mid + 1 + i,
+        text: t,
+        glyph: null,
+        opacity: 0.5,
+        scale: 0.85,
+      })),
+      upcomingLineText: lines[1]?.text || null,
+    };
+  }
+
+  const leadSec = nowSec + 0.08;
+  if (leadSec < lines[0]!.timeSec && lines[0]!.timeSec > 1.8) {
+    return {
+      hasLyrics: true,
+      isInstrumentalGap: true,
+      gapProgress: clamp(nowSec / Math.max(0.1, lines[0]!.timeSec), 0, 1),
+      activeLineIndex: -1,
+      activeLine: null,
+      activeWordIndex: -1,
+      wordProgress: 0,
+      prevWords: [],
+      heroWord: null,
+      nextWords: [],
+      upcomingLineText: lines[0]!.text,
+    };
+  }
+
+  let activeIdx = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i]!.timeSec <= leadSec) activeIdx = i;
+    else break;
+  }
+
+  const activeLine = lines[activeIdx] ?? null;
+  const nextLine = lines[activeIdx + 1] ?? null;
+  const lastEnd =
+    activeLine?.words.length
+      ? activeLine.words[activeLine.words.length - 1]!.endSec
+      : activeLine?.endSec ?? 0;
+
+  if (
+    activeLine &&
+    nextLine &&
+    nowSec > lastEnd + 1.15 &&
+    nextLine.timeSec - lastEnd > 2.8 &&
+    nowSec < nextLine.timeSec - 0.4
+  ) {
+    const gapStart = lastEnd + 0.8;
+    return {
+      hasLyrics: true,
+      isInstrumentalGap: true,
+      gapProgress: clamp((nowSec - gapStart) / Math.max(0.1, nextLine.timeSec - gapStart), 0, 1),
+      activeLineIndex: activeIdx,
+      activeLine,
+      activeWordIndex: -1,
+      wordProgress: 0,
+      prevWords: [],
+      heroWord: null,
+      nextWords: [],
+      upcomingLineText: nextLine.text,
+    };
+  }
+
+  const words = activeLine?.words || [];
+  let activeWordIndex = 0;
+  for (let i = 0; i < words.length; i++) {
+    if (nowSec + 0.055 >= words[i]!.startSec) activeWordIndex = i;
+    else break;
+  }
+
+  const activeWord = words[activeWordIndex] ?? null;
+  const span = activeWord ? Math.max(0.09, activeWord.endSec - activeWord.startSec) : 0.4;
+  const wordProgress = activeWord ? clamp((nowSec - activeWord.startSec) / span, 0, 1) : 1;
+
+  const used = new Set<string>();
+  const pickGlyph = (txt: string): string | null => {
+    if (!options.showEmojis) return null;
+    const g = getWordAccentGlyph(txt);
+    if (!g || used.has(g)) return null;
+    used.add(g);
+    return g;
+  };
+
+  const heroWord: ExpoClusterWord | null = activeWord
+    ? {
+        index: activeWordIndex,
+        text: activeWord.text,
+        glyph: pickGlyph(activeWord.text),
+        opacity: 1,
+        scale: 1 + Math.sin(wordProgress * Math.PI) * 0.04,
+      }
+    : null;
+
+  const prevStart = Math.max(0, activeWordIndex - 3);
+  const prevWords: ExpoClusterWord[] = words.slice(prevStart, activeWordIndex).map((w, li) => {
+    const abs = prevStart + li;
+    const stepsBack = activeWordIndex - abs;
+    return {
+      index: abs,
+      text: w.text,
+      glyph: stepsBack <= 2 ? pickGlyph(w.text) : null,
+      opacity: stepsBack === 1 ? 0.72 : stepsBack === 2 ? 0.48 : 0.28,
+      scale: stepsBack === 1 ? 0.94 : stepsBack === 2 ? 0.84 : 0.75,
+    };
+  });
+
+  const nextEnd = Math.min(words.length, activeWordIndex + 3);
+  const nextWords: ExpoClusterWord[] = words.slice(activeWordIndex + 1, nextEnd).map((w, li) => {
+    const abs = activeWordIndex + 1 + li;
+    const stepsAhead = abs - activeWordIndex;
+    return {
+      index: abs,
+      text: w.text,
+      glyph: null,
+      opacity: stepsAhead === 1 ? 0.45 : 0.24,
+      scale: stepsAhead === 1 ? 0.9 : 0.8,
+    };
+  });
+
+  return {
+    hasLyrics: true,
+    isInstrumentalGap: false,
+    gapProgress: 0,
+    activeLineIndex: activeIdx,
+    activeLine,
+    activeWordIndex,
+    wordProgress,
+    prevWords,
+    heroWord,
+    nextWords,
+    upcomingLineText: nextLine?.text || null,
+  };
+}

@@ -11,6 +11,7 @@ import RightSidePanel from '@/components/studio/RightSidePanel';
 import FullScreenPlayerModal from '@/components/studio/FullScreenPlayerModal';
 import AskNeoModal from '@/components/ai/AskNeoModal';
 import CommandPaletteModal from '@/components/navigation/CommandPaletteModal';
+import KeyboardShortcutsModal from '@/components/navigation/KeyboardShortcutsModal';
 import ToastProvider from '@/components/ui/NeoToast';
 import { useLayoutStore } from '@/store/layout-store';
 import { usePlaybackStore } from '@/store/playback-store';
@@ -39,6 +40,7 @@ import {
   Disc3,
   Info,
   HelpCircle,
+  Mic2,
 } from 'lucide-react';
 import NeoTuneLogo from './NeoTuneLogo';
 import Link from 'next/link';
@@ -60,6 +62,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   const [isAskNeoOpen, setIsAskNeoOpen] = useState(false);
   const [isCmdKOpen, setIsCmdKOpen] = useState(false);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
 
@@ -93,7 +96,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         router.push('/search');
+      } else if (e.key === '?' && !['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName || '') && !(e.target as HTMLElement)?.isContentEditable) {
+        e.preventDefault();
+        setIsShortcutsOpen((v) => !v);
       } else if (e.key === 'Escape') {
+        if (isShortcutsOpen) setIsShortcutsOpen(false);
         if (fullScreenPlayerOpen) setFullScreenPlayerOpen(false);
         if (isMobileMenuOpen) setIsMobileMenuOpen(false);
         if (isCmdKOpen) setIsCmdKOpen(false);
@@ -103,16 +110,19 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     const handleGlobalEvents = (e: Event) => {
       if (e.type === 'neotunes:open-ask-neo') setIsAskNeoOpen(true);
       if (e.type === 'neotunes:open-mobile-menu') setIsMobileMenuOpen(true);
+      if (e.type === 'neotunes:open-shortcuts') setIsShortcutsOpen(true);
     };
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('neotunes:open-ask-neo', handleGlobalEvents);
     window.addEventListener('neotunes:open-mobile-menu', handleGlobalEvents);
+    window.addEventListener('neotunes:open-shortcuts', handleGlobalEvents);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('neotunes:open-ask-neo', handleGlobalEvents);
       window.removeEventListener('neotunes:open-mobile-menu', handleGlobalEvents);
+      window.removeEventListener('neotunes:open-shortcuts', handleGlobalEvents);
     };
-  }, [isMobileMenuOpen, isCmdKOpen, isAskNeoOpen, fullScreenPlayerOpen, setFullScreenPlayerOpen, router]);
+  }, [isMobileMenuOpen, isCmdKOpen, isAskNeoOpen, isShortcutsOpen, fullScreenPlayerOpen, setFullScreenPlayerOpen, router]);
 
   // Auth state listener
   useEffect(() => {
@@ -173,7 +183,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const isPlayerView = pathname === '/player';
+  const isPlayerView = pathname === '/player' || pathname === '/lyrics/stage';
+  const isLyricsStageRoute = pathname === '/lyrics' || pathname === '/lyrics/stage';
 
   return (
     <ToastProvider>
@@ -190,7 +201,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {isMobileMenuOpen && (
           <div className="fixed inset-0 z-[10002] md:hidden">
             <div className="absolute inset-0 bg-black/75 backdrop-blur-md" onClick={() => setIsMobileMenuOpen(false)} />
-            <div className="absolute left-0 top-0 bottom-0 w-[82vw] max-w-xs glass-material border-r border-white/10 p-5 flex flex-col justify-between shadow-2xl overflow-y-auto scrollbar-none z-10">
+            <div className="absolute left-0 top-0 bottom-0 w-[82vw] max-w-xs glass-material border-r border-white/10 px-5 pt-[max(env(safe-area-inset-top,20px),20px)] pb-[max(env(safe-area-inset-bottom,20px),20px)] flex flex-col justify-between shadow-2xl overflow-y-auto scrollbar-none z-10">
               <div className="space-y-5">
                 <div className="flex items-center justify-between">
                   <NeoTuneLogo
@@ -219,6 +230,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     { label: 'Liked Songs', href: '/liked', icon: Heart },
                     { label: 'Downloads & Local', href: '/downloads', icon: Download },
                     { label: 'History', href: '/history', icon: History },
+                    { label: 'Kinetic Lyrics Stage', href: '/lyrics', icon: Mic2 },
                     { label: 'Audio Lab & EQ', href: '/audio', icon: Sliders },
                     { label: 'Addons / Sources', href: '/addons', icon: Plug },
                     { label: 'Listen Together', href: '/jam', icon: Radio },
@@ -282,7 +294,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           )}
 
           <main
-            className={`flex-1 relative ${isPlayerView ? 'h-full min-h-0 overflow-hidden pb-0' : 'overflow-y-auto scrollbar-none pb-44 md:pb-28 overscroll-y-contain'
+            className={`flex-1 relative ${isPlayerView || isLyricsStageRoute ? 'h-full min-h-0 overflow-hidden pb-0' : 'overflow-y-auto overflow-x-hidden scrollbar-none pb-[calc(152px+env(safe-area-inset-bottom,12px))] md:pb-28 overscroll-y-contain'
               }`}
           >
             {isPlayerView || reduceMotion ? (
@@ -300,7 +312,19 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             )}
           </main>
 
-          {!isPlayerView && <MiniPlayer />}
+          {/* Bottom Safe-Area Gradient Scrim so scrolled content never peeks under the floating glass dock */}
+          {!isPlayerView && !isLyricsStageRoute && (
+            <div
+              aria-hidden="true"
+              className="md:hidden pointer-events-none fixed bottom-0 inset-x-0 h-[calc(88px+max(env(safe-area-inset-bottom,10px),10px))] z-30"
+              style={{
+                background:
+                  'linear-gradient(to top, var(--pageBG) 34%, color-mix(in srgb, var(--pageBG) 82%, transparent) 68%, transparent 100%)',
+              }}
+            />
+          )}
+
+          {!isPlayerView && !isLyricsStageRoute && <MiniPlayer />}
           {!isPlayerView && <NeoBottomNav />}
         </div>
 
@@ -308,6 +332,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <FullScreenPlayerModal />
         <AskNeoModal isOpen={isAskNeoOpen} onClose={() => setIsAskNeoOpen(false)} />
         <CommandPaletteModal isOpen={isCmdKOpen} onClose={() => setIsCmdKOpen(false)} />
+        <KeyboardShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
         <YouTubePlayer />
 
         <div id="neotunes-overlay-root" className="relative z-[10050]" />

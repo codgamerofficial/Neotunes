@@ -210,7 +210,7 @@ export default function MobilePlayerView({
 
   return (
     <div
-      className="w-full h-[100dvh] min-h-0 flex flex-col justify-between overflow-hidden select-none relative font-sans text-white transition-colors duration-700"
+      className="w-full h-[100dvh] min-h-0 flex flex-col justify-between overflow-hidden select-none relative font-sans text-white transition-colors duration-700 pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
       style={{
         background: `linear-gradient(180deg, ${theme.topDark} 0%, ${theme.middleAmbient} 38%, ${theme.bottomBase} 100%)`,
       }}

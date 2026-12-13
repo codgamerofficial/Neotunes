@@ -44,7 +44,7 @@ export default function HistoryPage() {
 
   return (
     <FeatureErrorBoundary featureName="Listening History">
-      <div className="p-4 sm:p-6 md:p-10 space-y-6 text-[var(--systemPrimary)] font-sans select-none max-w-5xl mx-auto min-h-screen pb-44 md:pb-28">
+      <div className="p-4 sm:p-6 md:p-10 space-y-6 text-[var(--systemPrimary)] font-sans select-none max-w-5xl mx-auto pb-6">
         
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--labelDivider)] pb-5">

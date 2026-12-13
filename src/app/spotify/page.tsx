@@ -74,7 +74,7 @@ export default function SpotifyImportPage() {
   return (
     <FeatureErrorBoundary featureName="Spotify Importer">
       <div
-        className="p-4 sm:p-6 md:p-8 space-y-6 max-w-5xl mx-auto min-h-screen font-sans select-none pb-48 md:pb-32"
+        className="p-4 sm:p-6 md:p-8 space-y-6 max-w-5xl mx-auto font-sans select-none pb-6"
         style={{ color: 'var(--textPrimary)' }}
       >
         <div className="border-b pb-5 space-y-1" style={{ borderColor: 'var(--border-subtle)' }}>

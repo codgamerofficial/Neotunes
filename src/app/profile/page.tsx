@@ -13,9 +13,9 @@ import {
   X, 
   LogOut, 
   Share2, 
-  Settings as SettingsIcon, 
-  Disc3, 
-  TrendingUp
+  Settings as SettingsIcon,
+  Play,
+  Trash2,
 } from 'lucide-react';
 import { createClientBrowser } from '@/lib/supabase-browser';
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary';
@@ -34,7 +34,7 @@ import { likedSongsService } from '@/services/likedSongsService';
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { history, currentTrack, playTrack } = usePlaybackStore();
+  const { history, playTrack, clearHistory } = usePlaybackStore();
   const { showToast } = useToast();
   const { 
     displayName, 
@@ -64,14 +64,20 @@ export default function ProfilePage() {
 
   useEffect(() => {
     let alive = true;
-    listeningStatsService.getSummary('all').then((s) => {
-      if (alive) setReplaySummary(s);
-    }).catch(() => {});
-    likedSongsService.getLikedTracks().then((list) => {
-      if (alive) setLikedCount(list.length);
-    }).catch(() => {});
+    const refreshStats = () => {
+      listeningStatsService.getSummary('all').then((s) => {
+        if (alive) setReplaySummary(s);
+      }).catch(() => {});
+      likedSongsService.getLikedTracks().then((list) => {
+        if (alive) setLikedCount(list.length);
+      }).catch(() => {});
+    };
+    refreshStats();
+
+    window.addEventListener('neotunes_liked_change', refreshStats);
     return () => {
       alive = false;
+      window.removeEventListener('neotunes_liked_change', refreshStats);
     };
   }, []);
 
@@ -99,6 +105,21 @@ export default function ProfilePage() {
     router.push('/welcome');
   };
 
+  const handleShareProfile = async () => {
+    const text = `${displayName || 'Music Listener'} (@${username || 'listener'}) on NeoTunes — ${totalTracksPlayed} tracks played (${listeningTimeDisplay}), ${likedCount} liked songs!`;
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      navigator.share({ title: `${displayName || 'NeoTunes'} Profile`, text, url: window.location.href }).catch(() => {});
+    } else {
+      try {
+        await navigator.clipboard?.writeText(text);
+      } catch {}
+      showToast('Profile summary copied to clipboard');
+    }
+  };
+
+  const topReplayTrack = replaySummary?.topTracks?.[0] || null;
+  const topReplayArtist = replaySummary?.topArtists?.[0] || null;
+
   const normalizedHistory = history.map(normalizeTrack);
   const totalTracksPlayed = replaySummary?.totalPlays || history.length;
   const totalMinutesReal = replaySummary ? Math.round(replaySummary.totalMs / 60000) : 0;
@@ -115,7 +136,7 @@ export default function ProfilePage() {
 
   return (
     <FeatureErrorBoundary featureName="Profile">
-      <div className="p-4 sm:p-6 md:p-8 space-y-6 text-[var(--systemPrimary)] font-sans select-none max-w-5xl mx-auto min-h-screen pb-44 md:pb-28">
+      <div className="p-4 sm:p-6 md:p-8 space-y-6 text-[var(--systemPrimary)] font-sans select-none max-w-5xl mx-auto pb-6">
         
         {/* ── 1. PROFILE IDENTITY HERO CARD ── */}
         <div className="relative rounded-3xl bg-gradient-to-r from-[var(--surface-elevated)] via-[var(--surface-glass)] to-[var(--pageBG)] border border-[var(--border-subtle)] p-6 sm:p-8 overflow-hidden shadow-2xl flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left">
@@ -160,6 +181,14 @@ export default function ProfilePage() {
                 onClick={() => router.push('/settings')}
               >
                 <SettingsIcon className="h-3.5 w-3.5" /> Settings
+              </NeoButton>
+
+              <NeoButton
+                variant="outline"
+                size="sm"
+                onClick={handleShareProfile}
+              >
+                <Share2 className="h-3.5 w-3.5" /> Share Profile
               </NeoButton>
 
               <NeoButton
@@ -261,6 +290,51 @@ export default function ProfilePage() {
           </NeoCard>
         </div>
 
+        {/* ── 3B. TOP ARTIST & SONG SPOTLIGHT (FROM REPLAY STATS) ── */}
+        {(topReplayTrack || topReplayArtist) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {topReplayArtist && (
+              <NeoCard
+                className="p-4 flex items-center justify-between gap-3 cursor-pointer hover:border-[var(--keyColor)]/40 transition-colors"
+                onClick={() => router.push(`/artists/${encodeURIComponent(topReplayArtist.name)}`)}
+              >
+                <div className="min-w-0">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-[var(--keyColor)]">
+                    Most Played Artist
+                  </div>
+                  <div className="text-base font-extrabold text-[var(--systemPrimary)] truncate mt-0.5">
+                    {topReplayArtist.name}
+                  </div>
+                  <div className="text-xs text-[var(--systemSecondary)] mt-0.5">
+                    {topReplayArtist.plays} plays
+                  </div>
+                </div>
+                <Sparkles className="h-5 w-5 text-[var(--keyColor)] shrink-0" />
+              </NeoCard>
+            )}
+
+            {topReplayTrack && (
+              <NeoCard
+                className="p-4 flex items-center justify-between gap-3 cursor-pointer hover:border-[#00E5FF]/40 transition-colors"
+                onClick={() => router.push('/replay')}
+              >
+                <div className="min-w-0">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-[#00E5FF]">
+                    Top Track on Repeat
+                  </div>
+                  <div className="text-base font-extrabold text-[var(--systemPrimary)] truncate mt-0.5">
+                    {topReplayTrack.title}
+                  </div>
+                  <div className="text-xs text-[var(--systemSecondary)] truncate mt-0.5">
+                    {topReplayTrack.artist} • {topReplayTrack.plays} plays
+                  </div>
+                </div>
+                <Music className="h-5 w-5 text-[#00E5FF] shrink-0" />
+              </NeoCard>
+            )}
+          </div>
+        )}
+
         {/* ── 4. PROFILE TABS & RECENT HISTORY ── */}
         <div className="space-y-4 pt-2">
           <NeoTabs
@@ -274,9 +348,35 @@ export default function ProfilePage() {
 
           {activeTab === 'history' || activeTab === 'overview' ? (
             <div className="space-y-3">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--systemSecondary)]">
-                Recent Listening History ({history.length})
-              </h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--systemSecondary)]">
+                  Recent Listening History ({history.length})
+                </h3>
+
+                {history.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (normalizedHistory[0]) playTrack(normalizedHistory[0], normalizedHistory);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] text-[11px] font-bold cursor-pointer hover:opacity-90 transition-opacity"
+                    >
+                      <Play className="h-3 w-3 fill-current" /> Play Mix
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearHistory();
+                        showToast('Listening history cleared');
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-500/10 text-red-400 border border-red-500/20 text-[11px] font-semibold cursor-pointer hover:bg-red-500/20 transition-colors"
+                    >
+                      <Trash2 className="h-3 w-3" /> Clear
+                    </button>
+                  </div>
+                )}
+              </div>
 
               {history.length === 0 ? (
                 <NeoEmptyState

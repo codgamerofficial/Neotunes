@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Sparkles, Mic2 } from 'lucide-react';
+import { X, Sparkles } from 'lucide-react';
 import { Track, getArtistName } from '@/types';
 import OverlayLayer from '@/components/navigation/OverlayLayer';
+import SyllaSyncLyrics from '@/components/player/SyllaSyncLyrics';
 
 interface LyricLine {
   time: number;
@@ -26,47 +27,9 @@ export default function LyricsSheet({
   isOpen,
   onClose,
   track,
-  lyrics,
-  lyricsLoading,
-  currentTime,
-  onSeek,
   inline = false,
 }: LyricsSheetProps) {
-  const lineRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const isUserScrollingRef = useRef(false);
-  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const artistName = track ? getArtistName(track.artists || track.artist) : '';
-
-  // Calculate active index
-  const activeIndex = lyrics
-    ? lyrics.findIndex((line, idx) => {
-        const nextLine = lyrics[idx + 1];
-        if (nextLine) {
-          return currentTime >= line.time && currentTime < nextLine.time;
-        }
-        return currentTime >= line.time;
-      })
-    : -1;
-
-  const activeIdx = activeIndex >= 0 ? activeIndex : 0;
-
-  const handleUserScroll = () => {
-    isUserScrollingRef.current = true;
-    if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
-    scrollTimeoutRef.current = setTimeout(() => {
-      isUserScrollingRef.current = false;
-    }, 2500);
-  };
-
-  useEffect(() => {
-    if (!isUserScrollingRef.current && isOpen && lyrics && activeIdx >= 0 && lineRefs.current[activeIdx]) {
-      lineRefs.current[activeIdx]?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
-    }
-  }, [activeIdx, lyrics, isOpen]);
 
   if (!isOpen && !inline) return null;
 
@@ -107,45 +70,9 @@ export default function LyricsSheet({
         )}
       </div>
 
-      {/* Lyrics Content Container */}
-      <div
-        onScroll={handleUserScroll}
-        className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 text-left select-none scrollbar-none"
-      >
-        {lyricsLoading ? (
-          <div className="flex flex-col items-center justify-center py-20 space-y-3 text-white/50 text-center">
-            <Mic2 className="w-8 h-8 text-[var(--keyColor)] animate-pulse" />
-            <p className="text-xs font-semibold">Loading synchronized lyrics...</p>
-          </div>
-        ) : lyrics && lyrics.length > 0 ? (
-          lyrics.map((line, idx) => {
-            const isActive = idx === activeIdx;
-            const isPast = idx < activeIdx;
-
-            return (
-              <div
-                key={`${line.time}_${idx}`}
-                ref={(el) => { lineRefs.current[idx] = el; }}
-                onClick={() => onSeek && onSeek(line.time)}
-                className={`py-1.5 px-3 rounded-xl transition-all duration-200 cursor-pointer ${
-                  isActive
-                    ? 'text-[var(--keyColor)] text-lg sm:text-xl font-extrabold bg-[var(--keyColor)]/10 border-l-3 border-[var(--keyColor)] shadow-sm'
-                    : isPast
-                    ? 'text-white/50 font-medium text-base hover:text-white/75'
-                    : 'text-white/35 font-medium text-base hover:text-white/70'
-                }`}
-              >
-                <p className="leading-relaxed select-text">{line.text}</p>
-              </div>
-            );
-          })
-        ) : (
-          <div className="flex flex-col items-center justify-center py-20 text-center space-y-2 text-white/50">
-            <Mic2 className="h-8 w-8 text-white/20" />
-            <p className="text-sm font-semibold text-white/80">Lyrics aren&apos;t available for this track.</p>
-            <p className="text-xs text-white/40">Enjoy the high-fidelity sound stream.</p>
-          </div>
-        )}
+      {/* Unified SyllaSync & Kinetic Lyrics View */}
+      <div className="flex-1 min-h-0 overflow-hidden p-3 sm:p-4">
+        <SyllaSyncLyrics track={track} compact />
       </div>
     </div>
   );

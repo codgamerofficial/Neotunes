@@ -81,7 +81,7 @@ export default function LikedPage() {
 
   return (
     <FeatureErrorBoundary featureName="Liked Songs">
-      <div className="p-4 sm:p-6 md:p-10 space-y-6 text-[var(--systemPrimary)] font-sans select-none max-w-5xl mx-auto min-h-screen pb-44 md:pb-28">
+      <div className="p-4 sm:p-6 md:p-10 space-y-6 text-[var(--systemPrimary)] font-sans select-none max-w-5xl mx-auto pb-6">
         
         {/* Header Hero */}
         <div className="flex flex-col sm:flex-row items-center sm:items-end gap-5 pb-6 border-b border-[var(--labelDivider)]">

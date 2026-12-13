@@ -18,6 +18,15 @@
 android/build/
 android/app/build/
 android/local.properties
+**/android/.gradle/
+**/android/build/
+**/android/app/build/
+**/android/app/.cxx/
+**/android/local.properties
+*.keystore
+*.jks
+*.apk
+*.aab
 
 # misc
 .DS_Store
@@ -57,4 +66,7 @@ next-env.d.ts
 
 # expo
 .expo/
+NeoTunes/.expo/
+NeoTunes/dist/
+NeoTunes/web-build/
 

@@ -26,6 +26,7 @@ import {
   Share2,
   Trash2,
   X,
+  Sparkles,
 } from 'lucide-react';
 import { cleanTitle } from '@/lib/searchEngine/normalizer';
 import { useLayoutStore } from '@/store/layout-store';
@@ -38,6 +39,7 @@ import { Artwork } from '@/components/ui/Artwork';
 import { useToast } from '@/components/ui/NeoToast';
 import MeshBackdrop from './MeshBackdrop';
 import SyllaSyncLyrics from '@/components/player/SyllaSyncLyrics';
+import KineticLyricsStage from '@/components/player/KineticLyricsStage';
 import StudioEqPanel from '@/components/player/StudioEqPanel';
 import SleepTimerModal from '@/components/player/SleepTimerModal';
 import AddToPlaylistModal from '@/components/player/AddToPlaylistModal';
@@ -87,6 +89,7 @@ export default function FullScreenPlayerModal() {
 
   const [rightColumn, setRightColumn] = useState<'lyrics' | 'queue' | 'eq' | null>('lyrics');
   const [mobileView, setMobileView] = useState<'player' | 'lyrics' | 'queue' | 'eq'>('player');
+  const [kineticStageOpen, setKineticStageOpen] = useState(false);
   const [showSleepTimer, setShowSleepTimer] = useState(false);
   const [showAddToPlaylist, setShowAddToPlaylist] = useState(false);
   const [browserFs, setBrowserFs] = useState(false);
@@ -123,7 +126,8 @@ export default function FullScreenPlayerModal() {
         e.preventDefault();
         setPlaying(!isPlaying);
       } else if (e.key === 'Escape') {
-        setOpen(false);
+        if (kineticStageOpen) setKineticStageOpen(false);
+        else setOpen(false);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         seekTo(Math.max(0, progress - 5));
@@ -134,7 +138,7 @@ export default function FullScreenPlayerModal() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, isPlaying, progress, duration, setPlaying, setOpen, seekTo]);
+  }, [open, isPlaying, progress, duration, kineticStageOpen, setPlaying, setOpen, seekTo]);
 
   if (!mounted || !open || !currentTrack) return null;
 
@@ -186,8 +190,15 @@ export default function FullScreenPlayerModal() {
       {/* Dynamic Album-Matched Liquid Mesh Backdrop */}
       <MeshBackdrop artworkUrl={artUrl} playing={isPlaying} />
 
+      {kineticStageOpen ? (
+        <div className="relative z-20 w-full h-full">
+          <KineticLyricsStage mode="embedded" onClose={() => setKineticStageOpen(false)} />
+        </div>
+      ) : (
+        <>
+
       {/* Top Chrome Bar */}
-      <div className="flex items-center justify-between gap-2 px-3 sm:px-8 pt-3 sm:pt-5 pb-2 z-10 shrink-0">
+      <div className="flex items-center justify-between gap-2 px-3 sm:px-8 pt-[max(env(safe-area-inset-top,14px),14px)] sm:pt-5 pb-2 z-10 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -229,6 +240,15 @@ export default function FullScreenPlayerModal() {
         </div>
 
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setKineticStageOpen(true)}
+            className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-[11px] font-bold text-white cursor-pointer backdrop-blur-xl transition-all"
+            title="Open Fullscreen Kinetic Lyrics Stage"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[var(--keyColor,#fa586a)]" />
+            <span className="hidden sm:inline">Kinetic Stage</span>
+          </button>
           <button
             type="button"
             onClick={() =>
@@ -316,7 +336,7 @@ export default function FullScreenPlayerModal() {
 
       {/* Main Split Stage */}
       <div
-        className={`flex-1 min-h-0 px-5 sm:px-10 lg:px-20 pb-[max(env(safe-area-inset-bottom,16px),16px)] sm:pb-6 pt-1 sm:pt-2 grid gap-6 lg:gap-16 items-center overflow-hidden ${
+        className={`flex-1 min-h-0 px-5 sm:px-10 lg:px-20 pb-[max(env(safe-area-inset-bottom,16px),16px)] sm:pb-6 pt-1 sm:pt-2 grid gap-6 lg:gap-16 items-center overflow-y-auto lg:overflow-hidden scrollbar-none ${
           rightColumn
             ? 'grid-cols-1 lg:grid-cols-[minmax(320px,430px)_minmax(360px,1fr)]'
             : 'grid-cols-1 max-w-md mx-auto w-full'
@@ -611,7 +631,10 @@ export default function FullScreenPlayerModal() {
             }`}
           >
             {((rightColumn === 'lyrics' && mobileView === 'player') || mobileView === 'lyrics') && (
-              <SyllaSyncLyrics track={currentTrack} />
+              <SyllaSyncLyrics
+                track={currentTrack}
+                onOpenStage={() => setKineticStageOpen(true)}
+              />
             )}
             {((rightColumn === 'eq' && mobileView === 'player') || mobileView === 'eq') && (
               <div className="overflow-y-auto scrollbar-none pr-1">
@@ -759,6 +782,8 @@ export default function FullScreenPlayerModal() {
         onClose={() => setShowAddToPlaylist(false)}
         track={currentTrack}
       />
+        </>
+      )}
     </div>,
     document.body
   );

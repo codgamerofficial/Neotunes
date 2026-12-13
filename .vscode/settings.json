@@ -16,6 +16,36 @@
   "sql.diagnostics.enable": false,
   "java.configuration.updateBuildConfiguration": "automatic",
   "java.import.gradle.enabled": true,
+  "java.import.gradle.wrapper.enabled": true,
+  "java.import.gradle.home": "",
+  "java.import.gradle.java.home": "C:\\Program Files\\Java\\jdk-21.0.12",
+  "java.jdt.ls.java.home": "C:\\Program Files\\Java\\jdk-21.0.12",
+  "java.import.gradle.jvmArguments": "-Djava.net.preferIPv4Stack=true",
+  "java.gradle.buildServer.enabled": "off",
+  "gradle.nestedProjects": [
+    "android"
+  ],
+  "java.import.exclusions": [
+    "**/node_modules/**",
+    "**/Neotunes/NeoTunes/**",
+    "**/Neotunes/NeoTunes/android",
+    "**/Neotunes/NeoTunes/android/**",
+    "**/.next/**",
+    "**/dist/**",
+    "**/.expo/**"
+  ],
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/node_modules/**": true,
+    "**/.next/**": true,
+    "**/dist/**": true,
+    "**/android/.gradle/**": true,
+    "**/android/app/build/**": true,
+    "**/NeoTunes/android/.gradle/**": true,
+    "**/NeoTunes/android/app/build/**": true
+  },
   "css.lint.unknownAtRules": "ignore",
-  "db2forzosdeveloperextension.db2sqlservice.port": "3001"
+  "db2forzosdeveloperextension.db2sqlservice.port": "3001",
+  "java.compile.nullAnalysis.mode": "automatic"
 }

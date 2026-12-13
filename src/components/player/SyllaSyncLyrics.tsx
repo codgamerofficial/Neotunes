@@ -1,11 +1,14 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Globe, Sparkles, Download, Music2, Check, ChevronDown, Languages, Minus, Plus } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Globe, Sparkles, Download, Music2, Check, ChevronDown, Languages, Minus, Plus, Maximize2, Monitor } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { usePlaybackStore } from '@/store/playback-store';
 import { useSettingsStore } from '@/store/settings-store';
 import { LyricClock } from '@/services/neocore/lyricClock';
 import type { LyricsTimingKind, LyricWord, RichLyricLine } from '@/services/neocore/lyricsParser';
+import { computeKineticFrame, ensureLineWords } from '@/services/neocore/kineticLyricsEngine';
 import { getArtistName, type Track } from '@/types';
 import { resolveArtwork } from '@/utils/artwork';
 
@@ -31,6 +34,7 @@ function buildProjectedWords(text: string, baseLine: RichLyricLine): LyricWord[]
 interface SyllaSyncLyricsProps {
   track: Track | null;
   compact?: boolean;
+  onOpenStage?: () => void;
 }
 
 const LANGUAGES = [
@@ -44,7 +48,8 @@ const LANGUAGES = [
   { code: 'fr', label: 'French' },
 ];
 
-export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyricsProps) {
+export default function SyllaSyncLyrics({ track, compact = false, onOpenStage }: SyllaSyncLyricsProps) {
+  const router = useRouter();
   const seekTo = usePlaybackStore((s) => s.seekTo);
   const seekNonce = usePlaybackStore((s) => s.seekNonce);
   const {
@@ -53,7 +58,10 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
     setLyricsTranslationLang,
     lyricsProviderOrder,
     lyricsDisabledProviders,
+    lyricsShowEmojis,
   } = useSettingsStore();
+
+  const [panelMode, setPanelMode] = useState<'sing' | 'kinetic'>('sing');
 
   const [lines, setLines] = useState<RichLyricLine[]>([]);
   const [translatedLines, setTranslatedLines] = useState<string[] | null>(null);
@@ -81,6 +89,22 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
   const hasNonLatinScript = useMemo(
     () => lines.some((l) => !l.isGap && NON_LATIN_SCRIPT_RE.test(l.text)),
     [lines]
+  );
+
+  const preparedLines = useMemo(
+    () => ensureLineWords(lines, timingKind),
+    [lines, timingKind]
+  );
+
+  const kineticFrame = useMemo(
+    () =>
+      computeKineticFrame(preparedLines, nowMs, {
+        showEmojis: lyricsShowEmojis,
+        translatedLines,
+        romanMode,
+        timingKind,
+      }),
+    [preparedLines, nowMs, lyricsShowEmojis, translatedLines, romanMode, timingKind]
   );
 
   // Persist fine sync offset per track
@@ -498,6 +522,31 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
           </div>
 
           {lines.length > 0 && (
+            <div className="inline-flex items-center p-0.5 rounded-full bg-white/[0.08] border border-white/10 backdrop-blur-xl">
+              <button
+                type="button"
+                onClick={() => setPanelMode('sing')}
+                className={`px-2 py-1 rounded-full text-[10px] font-bold transition-colors cursor-pointer ${
+                  panelMode === 'sing' ? 'bg-white text-black' : 'text-white/75 hover:text-white'
+                }`}
+                title="Apple Sing Scrolling View"
+              >
+                Sing
+              </button>
+              <button
+                type="button"
+                onClick={() => setPanelMode('kinetic')}
+                className={`px-2 py-1 rounded-full text-[10px] font-bold transition-colors cursor-pointer ${
+                  panelMode === 'kinetic' ? 'bg-white text-black' : 'text-white/75 hover:text-white'
+                }`}
+                title="Kinetic Word Spotlight View"
+              >
+                Kinetic
+              </button>
+            </div>
+          )}
+
+          {lines.length > 0 && (
             <button
               type="button"
               onClick={handleDownloadShareCard}
@@ -508,10 +557,132 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
               <Download className="h-3.5 w-3.5" />
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              if (onOpenStage) onOpenStage();
+              else router.push('/lyrics');
+            }}
+            className="p-2 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/10 text-white/85 hover:text-white cursor-pointer backdrop-blur-xl"
+            title="Open Fullscreen Kinetic Stage"
+            aria-label="Open Fullscreen Kinetic Stage"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+          </button>
+
+          {!compact && (
+            <button
+              type="button"
+              onClick={() =>
+                window.open(
+                  '/lyrics/stage',
+                  'NeoTunesKineticStage',
+                  'width=1120,height=720,menubar=no,toolbar=no,location=no,status=no'
+                )
+              }
+              className="hidden sm:flex p-2 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/10 text-white/85 hover:text-white cursor-pointer backdrop-blur-xl"
+              title="Pop out Synced 2nd Screen Stage"
+              aria-label="Open 2nd Screen Stage"
+            >
+              <Monitor className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Scrollable Syllable-Synced Lyrics Stage */}
+      {panelMode === 'kinetic' && preparedLines.length > 0 ? (
+        /* Inline Kinetic Hero Word Spotlight Mode */
+        <div className="relative flex-1 flex flex-col items-center justify-center text-center px-3 py-6 overflow-hidden">
+          {kineticFrame.isInstrumentalGap ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-center gap-2">
+                {[0, 1, 2].map((dot) => (
+                  <span
+                    key={dot}
+                    className="w-2.5 h-2.5 rounded-full bg-white animate-pulse"
+                    style={{ animationDelay: `${dot * 180}ms` }}
+                  />
+                ))}
+              </div>
+              {kineticFrame.upcomingLineText && (
+                <p className="text-xs text-white/55 italic max-w-xs">Next: “{kineticFrame.upcomingLineText}”</p>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center max-w-lg w-full space-y-2">
+              <div className="flex flex-wrap items-end justify-center gap-x-2.5 gap-y-1 min-h-[32px]">
+                {kineticFrame.prevWords.map((pw) => (
+                  <span
+                    key={`sprev-${kineticFrame.activeLineIndex}-${pw.index}`}
+                    style={{
+                      opacity: pw.opacity,
+                      filter: pw.blurPx ? `blur(${pw.blurPx}px)` : undefined,
+                    }}
+                    className={`${compact ? 'text-base' : 'text-xl sm:text-2xl'} font-bold text-white/90`}
+                  >
+                    {pw.text}
+                    {pw.glyph ? ` ${pw.glyph}` : ''}
+                  </span>
+                ))}
+              </div>
+
+              <AnimatePresence mode="popLayout">
+                {kineticFrame.heroWord && (
+                  <motion.div
+                    key={`shero-${kineticFrame.activeLineIndex}-${kineticFrame.activeWordIndex}`}
+                    initial={{ opacity: 0.3, scale: 0.84, y: 12, filter: 'blur(8px)' }}
+                    animate={{
+                      opacity: 1,
+                      scale: kineticFrame.heroWord.scale,
+                      y: 0,
+                      filter: `blur(${(kineticFrame.heroWord.blurPx * 0.3).toFixed(2)}px)`,
+                    }}
+                    exit={{ opacity: 0, scale: 1.07, y: -12, filter: 'blur(6px)' }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+                    className={`inline-flex items-center justify-center gap-2 font-black tracking-tight text-white drop-shadow-[0_6px_26px_rgba(255,255,255,0.42)] ${
+                      compact ? 'text-3xl sm:text-4xl' : 'text-4xl sm:text-6xl'
+                    }`}
+                  >
+                    <span>{kineticFrame.heroWord.text}</span>
+                    {kineticFrame.heroWord.glyph && (
+                      <span className="text-[0.72em]">{kineticFrame.heroWord.glyph}</span>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <div className="flex flex-wrap items-start justify-center gap-x-2 min-h-[24px]">
+                {kineticFrame.nextWords.map((nw) => (
+                  <span
+                    key={`snext-${kineticFrame.activeLineIndex}-${nw.index}`}
+                    style={{
+                      opacity: nw.opacity,
+                      filter: nw.blurPx ? `blur(${nw.blurPx}px)` : undefined,
+                    }}
+                    className={`${compact ? 'text-xs' : 'text-base sm:text-lg'} font-semibold text-white/70`}
+                  >
+                    {nw.text}
+                  </span>
+                ))}
+              </div>
+
+              {kineticFrame.subtitleText && (
+                <p className="mt-2 px-3 py-1 rounded-full bg-white/[0.08] border border-white/10 text-xs text-white/85">
+                  {kineticFrame.subtitleText}
+                </p>
+              )}
+
+              {kineticFrame.upcomingLineText && (
+                <p className="mt-3 text-[11px] text-white/35 truncate max-w-xs">
+                  {kineticFrame.upcomingLineText}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+      /* Scrollable Syllable-Synced Lyrics Stage */
       <div
         ref={scrollerRef}
         onWheel={() => {
@@ -542,7 +713,7 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
           </div>
         )}
 
-        {lines.map((line, idx) => {
+        {preparedLines.map((line, idx) => {
           const dist = Math.abs(idx - activeIndex);
           const isCurrent = timingKind === 'plain' ? false : idx === activeIndex;
           const isPast = timingKind === 'plain' ? false : idx < activeIndex;
@@ -681,6 +852,7 @@ export default function SyllaSyncLyrics({ track, compact = false }: SyllaSyncLyr
           );
         })}
       </div>
+      )}
     </div>
   );
 }

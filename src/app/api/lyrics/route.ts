@@ -340,41 +340,43 @@ export async function GET(request: Request) {
   const title = cleanTitle(rawTitle);
   const artist = cleanArtist(rawArtist);
 
+  const preferSyllable = searchParams.get('preferSyllable') !== '0';
+
   const requestedOrder = forcedProvider
     ? [forcedProvider]
     : orderParam
       ? orderParam.split(',').filter(Boolean)
       : ['lrc_red', 'bini_lyrics', 'lyrics_plus', 'lrclib', 'unison', 'youtube_captions'];
 
-  let bestPlain: { pid: string; lines: RichLyricLine[] } | null = null;
-  let bestLine: { pid: string; lines: RichLyricLine[] } | null = null;
+  // Query providers concurrently so slow mirrors never stall faster providers, while strictly honoring priority order
+  const settled = await Promise.all(
+    requestedOrder.map(async (pid) => {
+      const rawLines = await queryProvider(pid, title, artist, durationMs, videoId, album);
+      if (!rawLines || rawLines.length === 0) return null;
+      return { pid, lines: rawLines, timingKind: detectTimingKind(rawLines) };
+    })
+  );
 
-  for (const pid of requestedOrder) {
-    const rawLines = await queryProvider(pid, title, artist, durationMs, videoId, album);
-    if (!rawLines || rawLines.length === 0) continue;
+  const candidates = settled.filter(
+    (item): item is { pid: string; lines: RichLyricLine[]; timingKind: 'syllable' | 'line' | 'plain' } => Boolean(item)
+  );
 
-    const timingKind = detectTimingKind(rawLines);
-
-    // If user explicitly picked a provider, or we found true word/syllable sync, return immediately
-    if (forcedProvider || timingKind === 'syllable') {
-      return buildLyricsResponse(pid, timingKind, rawLines);
-    }
-
-    // Prefer synced line timing over unsynced plain lyrics; continue only while looking for syllable sync from high-priority providers
-    if (timingKind === 'line' && !bestLine) {
-      bestLine = { pid, lines: rawLines };
-      // If LRCLIB/Captions returned clean line-sync, return immediately instead of stalling on dead legacy endpoints
-      if (pid === 'lrclib' || pid === 'youtube_captions' || pid === 'unison') {
-        return buildLyricsResponse(pid, 'line', rawLines);
-      }
-    } else if (timingKind === 'plain' && !bestPlain) {
-      bestPlain = { pid, lines: rawLines };
-    }
+  if (forcedProvider && candidates[0]) {
+    return buildLyricsResponse(candidates[0].pid, candidates[0].timingKind, candidates[0].lines);
   }
 
-  if (bestLine) {
-    return buildLyricsResponse(bestLine.pid, 'line', bestLine.lines);
+  const bestSyllable = candidates.find((c) => c.timingKind === 'syllable');
+  const bestLine = candidates.find((c) => c.timingKind === 'line');
+  const bestPlain = candidates.find((c) => c.timingKind === 'plain');
+
+  if (preferSyllable) {
+    if (bestSyllable) return buildLyricsResponse(bestSyllable.pid, 'syllable', bestSyllable.lines);
+    if (bestLine) return buildLyricsResponse(bestLine.pid, 'line', bestLine.lines);
+  } else {
+    const firstSynced = candidates.find((c) => c.timingKind !== 'plain');
+    if (firstSynced) return buildLyricsResponse(firstSynced.pid, firstSynced.timingKind, firstSynced.lines);
   }
+
   if (bestPlain) {
     return buildLyricsResponse(bestPlain.pid, 'plain', bestPlain.lines);
   }

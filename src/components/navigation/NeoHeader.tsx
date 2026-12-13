@@ -32,7 +32,7 @@ export function NeoHeader({
     <header
       className={`${
         isSearch ? 'hidden md:flex' : 'flex'
-      } h-14 px-3.5 sm:px-5 md:px-8 items-center justify-between gap-2 bg-[var(--systemHeaderMaterialSover)] backdrop-blur-2xl md:border-b md:border-[var(--labelDivider)] z-30 shrink-0 sticky top-0`}
+      } min-h-14 pt-[env(safe-area-inset-top,0px)] px-3.5 sm:px-5 md:px-8 items-center justify-between gap-2 bg-[var(--systemHeaderMaterialSover)] backdrop-blur-2xl md:border-b md:border-[var(--labelDivider)] z-30 shrink-0 sticky top-0`}
     >
       {/* Left Region */}
       <div className="flex items-center gap-2.5 min-w-0">

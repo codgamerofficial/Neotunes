@@ -18,6 +18,7 @@ import {
   Disc3,
   ListMusic,
   Settings,
+  Mic2,
 } from 'lucide-react';
 import SidebarHeader from './sidebar/SidebarHeader';
 import SidebarNavItem from './sidebar/SidebarNavItem';
@@ -62,6 +63,7 @@ export function NeoSidebar({
   ];
 
   const neoEngineNav = [
+    { label: 'Kinetic Lyrics', href: '/lyrics', icon: Mic2, badge: 'STAGE' },
     { label: 'Audio Lab & EQ', href: '/audio', icon: Sliders },
     { label: 'Addons / Sources', href: '/addons', icon: Plug },
     { label: 'Listen Together', href: '/jam', icon: Radio, badge: 'LIVE' },

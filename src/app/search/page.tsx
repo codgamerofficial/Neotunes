@@ -320,13 +320,28 @@ function SearchContent() {
             .catch(() => ({ suggestions: [] })),
         ]);
         const ytmItems: AutocompleteSuggestion[] = Array.isArray(ytmSugRes?.suggestions)
-          ? ytmSugRes.suggestions.slice(0, 4).map((text: string, idx: number) => ({
-            id: `ytm_sug_${idx}_${text}`,
-            type: 'song',
-            title: text,
-            name: text,
-            artist: 'YouTube Music',
-          }))
+          ? ytmSugRes.suggestions
+              .slice(0, 4)
+              .map((rawItem: unknown, idx: number): AutocompleteSuggestion | null => {
+                const label =
+                  typeof rawItem === 'string'
+                    ? rawItem
+                    : rawItem && typeof rawItem === 'object'
+                      ? String(
+                          (rawItem as { text?: string; typed?: string; rest?: string }).text ||
+                            `${(rawItem as { typed?: string }).typed || ''}${(rawItem as { rest?: string }).rest || ''}`
+                        ).trim()
+                      : '';
+                if (!label) return null;
+                return {
+                  id: `ytm_sug_${idx}_${label}`,
+                  type: 'song',
+                  title: label,
+                  name: label,
+                  artist: 'YouTube Music',
+                };
+              })
+              .filter((x: AutocompleteSuggestion | null): x is AutocompleteSuggestion => x !== null)
           : [];
         const base = [...(sug.artists || []), ...(sug.songs || []), ...(sug.albums || [])];
         const seen = new Set(base.map((b) => (b.name || b.title || '').toLowerCase()));
@@ -476,7 +491,7 @@ function SearchContent() {
 
   return (
     <div
-      className="px-4 py-3 sm:p-8 lg:px-10 space-y-4 sm:space-y-6 max-w-6xl mx-auto min-h-screen font-sans select-none pb-48 md:pb-32 fade-in"
+      className="px-4 pt-[max(env(safe-area-inset-top,12px),12px)] pb-6 sm:p-8 lg:px-10 space-y-4 sm:space-y-6 max-w-6xl mx-auto font-sans select-none fade-in"
       style={{ color: 'var(--systemPrimary)' }}
     >
       {/* ── 1. FLOATING PILL SEARCH HEADER + SOURCE SWITCHER ── */}

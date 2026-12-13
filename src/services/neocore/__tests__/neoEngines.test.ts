@@ -19,6 +19,11 @@ import {
   withInstrumentalGaps,
 } from '../lyricsParser';
 import { LyricClock } from '../lyricClock';
+import {
+  computeKineticFrame,
+  ensureLineWords,
+  getWordAccentGlyph,
+} from '../kineticLyricsEngine';
 
 describe('NeoTunes TrackMatcher', () => {
   it('prefers exact version match and rejects slowed/karaoke takes for original target', () => {
@@ -113,5 +118,26 @@ describe('NeoTunes SyllaSync Lyrics & Clock', () => {
     const plainLines = parseTtmlLyrics(unsyncedTtml);
     expect(plainLines).toHaveLength(2);
     expect(detectTimingKind(plainLines)).toBe('plain');
+  });
+
+  it('synthesizes prosody-weighted word timings and computes kinetic hero clusters with contextual glyphs', () => {
+    const lineSynced = parseLrcLyrics('[00:05.00]I feel it coming home tonight\n[00:09.00]You set me free');
+    const enriched = ensureLineWords(lineSynced, 'line');
+    expect(enriched[0]?.words.length).toBe(6);
+    expect(enriched[0]?.words[0]?.text).toBe('I');
+    expect(enriched[0]?.words[5]?.text).toBe('tonight');
+
+    const homeWord = enriched[0]?.words[4];
+    expect(homeWord).toBeDefined();
+    const frame = computeKineticFrame(enriched, (homeWord?.startMs ?? 5000) + 20, {
+      showEmojis: true,
+      timingKind: 'line',
+    });
+    expect(frame.hasLyrics).toBe(true);
+    expect(frame.heroWord?.text).toBe('home');
+    expect(frame.heroWord?.glyph).toBe('🏠');
+    expect(frame.prevWords.length).toBeGreaterThan(0);
+    expect(getWordAccentGlyph('love,')).toBe('♥');
+    expect(getWordAccentGlyph('glove')).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import { Play, Pause, SkipForward, SkipBack, X, Sparkles, Palette } from 'lucide
 import { usePlayerStore } from '@/store/usePlayerStore';
 import KineticLyricsView, { LyricLine } from './KineticLyricsView';
 import { getArtistName } from '@/types';
+import { resolveArtwork } from '@/utils/artwork';
 
 export type ThemePreset = 'album_adaptive' | 'midnight' | 'aurora' | 'crimson' | 'cyber' | 'ocean' | 'sunset' | 'amoled';
 
@@ -29,13 +30,34 @@ export default function ImmersiveMode({ isOpen, onClose }: ImmersiveModeProps) {
   const { currentTrack, isPlaying, togglePlay, nextTrack, previousTrack, currentTime } = usePlayerStore();
   const [theme, setTheme] = useState<ThemePreset>('album_adaptive');
   const [showThemePicker, setShowThemePicker] = useState(false);
+  const [lyrics, setLyrics] = useState<LyricLine[]>([]);
 
-  const mockLyrics: LyricLine[] = currentTrack ? [
-    { timeMs: 0, text: 'Listening to ' + currentTrack.title },
-    { timeMs: 5000, text: 'Feel the rhythm flow through your veins' },
-    { timeMs: 12000, text: 'Lost in the frequency of sound' },
-    { timeMs: 20000, text: 'NeoTunes Soundstage Immersive Experience' },
-  ] : [];
+  useEffect(() => {
+    if (!isOpen || !currentTrack?.title) {
+      setLyrics([]);
+      return;
+    }
+    let cancelled = false;
+    const artist = getArtistName(currentTrack.artists || currentTrack.artist);
+    fetch(
+      `/api/lyrics?title=${encodeURIComponent(currentTrack.title)}&artist=${encodeURIComponent(artist)}`
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.lyrics)) {
+          setLyrics(
+            data.lyrics.map((l: { time?: number; timeMs?: number; text?: string }) => ({
+              timeMs: typeof l.time === 'number' ? Math.round(l.time * 1000) : (l.timeMs || 0),
+              text: l.text || '',
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, currentTrack?.id, currentTrack?.title, currentTrack?.artist, currentTrack?.artists]);
 
   return (
     <AnimatePresence>
@@ -110,7 +132,7 @@ export default function ImmersiveMode({ isOpen, onClose }: ImmersiveModeProps) {
               className="relative aspect-square w-64 sm:w-80 md:w-96 rounded-3xl overflow-hidden shadow-[0_0_80px_rgba(175,199,255,0.3)] border border-white/20"
             >
               <img
-                src={currentTrack.coverUrl || 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=600&q=80'}
+                src={resolveArtwork(currentTrack)}
                 alt={currentTrack.title}
                 className="h-full w-full object-cover"
               />
@@ -126,7 +148,7 @@ export default function ImmersiveMode({ isOpen, onClose }: ImmersiveModeProps) {
 
           {/* Kinetic Lyrics Panel */}
           <div className="h-80 sm:h-96 w-full">
-            <KineticLyricsView lyrics={mockLyrics} currentTimeMs={currentTime * 1000} mode="kinetic" />
+            <KineticLyricsView lyrics={lyrics} currentTimeMs={currentTime * 1000} mode="kinetic" />
           </div>
         </div>
 

@@ -3,5 +3,22 @@
     "source.fixAll": "explicit",
     "source.organizeImports": "explicit",
     "source.sortMembers": "explicit"
-  }
+  },
+  "gradle.nestedProjects": [
+    "android"
+  ],
+  "java.import.gradle.enabled": false,
+  "java.gradle.buildServer.enabled": "off",
+  "java.import.gradle.wrapper.enabled": true,
+  "java.import.gradle.home": "",
+  "java.import.gradle.java.home": "C:\\Program Files\\Java\\jdk-21.0.12",
+  "java.jdt.ls.java.home": "C:\\Program Files\\Java\\jdk-21.0.12",
+  "java.import.gradle.jvmArguments": "-Djava.net.preferIPv4Stack=true",
+  "java.import.exclusions": [
+    "**/node_modules/**",
+    "**/android/build/**",
+    "**/.gradle/**",
+    "**/dist/**",
+    "**/.expo/**"
+  ]
 }
