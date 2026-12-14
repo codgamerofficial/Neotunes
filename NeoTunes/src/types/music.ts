@@ -13,8 +13,48 @@ export interface Track {
   sourceId?: string;
   youtubeId?: string;
   previewUrl?: string;
+  jioEncryptedUrl?: string;
   explicit?: boolean;
   isLossless?: boolean;
+}
+
+export interface SearchArtistItem {
+  id: string;
+  name: string;
+  coverUrl: string;
+  followers?: number;
+  genres?: string[];
+}
+
+export interface SearchAlbumItem {
+  id: string;
+  name: string;
+  coverUrl: string;
+  artist?: string;
+  releaseDate?: string;
+}
+
+export interface SearchPlaylistItem {
+  id: string;
+  name: string;
+  coverUrl: string;
+  owner?: string;
+  trackCount?: number;
+}
+
+export type SearchTopResult =
+  | { type: 'artist'; data: SearchArtistItem }
+  | { type: 'song'; data: Track }
+  | { type: 'album'; data: SearchAlbumItem }
+  | { type: 'playlist'; data: SearchPlaylistItem };
+
+export interface SearchMusicResponse {
+  topResult: SearchTopResult | null;
+  songs: Track[];
+  artists: SearchArtistItem[];
+  albums: SearchAlbumItem[];
+  playlists: SearchPlaylistItem[];
+  correctedQuery?: string | null;
 }
 
 export interface YtmShelfItem {

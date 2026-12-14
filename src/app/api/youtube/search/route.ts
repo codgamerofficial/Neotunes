@@ -10,6 +10,9 @@ const redis = (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_R
     })
   : null;
 
+const YT_RESOLVE_MEM_CACHE = new Map<string, { videoId: string; expiresAt: number }>();
+const YT_RESOLVE_MEM_TTL_MS = 30 * 60_000;
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const trackId = searchParams.get('trackId');
@@ -21,11 +24,32 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Missing resolve parameters.' }, { status: 400 });
   }
 
-  // 1. Production Metadata Resolver for Track IDs
-  if (trackId && !trackId.startsWith('yt-') && !trackId.startsWith('yt_') && !trackId.startsWith('pod-') && !trackId.startsWith('mood-')) {
+  const memKey = trackId
+    ? `yt_resolve:${trackId}`
+    : `yt_resolve:${(title || rawQuery || '').toLowerCase()}::${(artist || '').toLowerCase()}`;
+
+  const memHit = YT_RESOLVE_MEM_CACHE.get(memKey);
+  if (memHit && memHit.expiresAt > Date.now()) {
+    return NextResponse.json({ videoId: memHit.videoId, cached: true });
+  }
+
+  // Only invoke full metadataResolver when caller lacks title+artist and supplied a Spotify/DB trackId
+  const needsMetadataLookup =
+    Boolean(trackId) &&
+    (!title || !artist) &&
+    !trackId!.startsWith('yt-') &&
+    !trackId!.startsWith('yt_') &&
+    !trackId!.startsWith('pod-') &&
+    !trackId!.startsWith('mood-') &&
+    !trackId!.startsWith('jio_') &&
+    !trackId!.startsWith('itunes_') &&
+    !trackId!.startsWith('dz_');
+
+  if (needsMetadataLookup && trackId) {
     try {
       const resolved = await resolveTrack(trackId, title || undefined, artist || undefined);
       if (resolved && resolved.sourceId) {
+        YT_RESOLVE_MEM_CACHE.set(memKey, { videoId: resolved.sourceId, expiresAt: Date.now() + YT_RESOLVE_MEM_TTL_MS });
         return NextResponse.json({
           videoId: resolved.sourceId,
           track: resolved,
@@ -37,15 +61,16 @@ export async function GET(request: Request) {
     }
   }
 
-  // 2. Cache check for raw queries or local IDs
-  const cacheKey = trackId 
-    ? `yt_resolve:${trackId}` 
+  // 2. Redis cache check
+  const cacheKey = trackId
+    ? `yt_resolve:${trackId}`
     : `yt_resolve:${encodeURIComponent(title || '')}:${encodeURIComponent(artist || '')}`;
 
   if (redis) {
     try {
       const cachedVideoId = await redis.get<string>(cacheKey);
       if (cachedVideoId && cachedVideoId.length === 11) {
+        YT_RESOLVE_MEM_CACHE.set(memKey, { videoId: cachedVideoId, expiresAt: Date.now() + YT_RESOLVE_MEM_TTL_MS });
         return NextResponse.json({ videoId: cachedVideoId, cached: true });
       }
     } catch (err) {
@@ -53,13 +78,16 @@ export async function GET(request: Request) {
     }
   }
 
-  const searchQuery = rawQuery || `${title} ${artist}`.trim();
+  const searchQuery = rawQuery || `${title || ''} ${artist || ''}`.trim();
   let videoId = '';
 
-  // Priority 0: Keyless YouTube Music InnerTube (NeoTunes engine)
+  // Priority 0: Keyless YouTube Music InnerTube (capped at 2200ms)
   try {
     const yt = await getInnertube();
-    const ytmSearch = await yt.music.search(searchQuery, { type: 'song' });
+    const ytmSearch = await Promise.race([
+      yt.music.search(searchQuery, { type: 'song' }),
+      new Promise<never>((_, rej) => setTimeout(() => rej(new Error('YTM timeout')), 2200)),
+    ]);
     const songItems: any[] = (ytmSearch as any)?.songs?.contents || (ytmSearch as any)?.contents?.[0]?.contents || [];
     const firstValid = songItems.find((item: any) => typeof item?.id === 'string' && item.id.length === 11);
     if (firstValid) {
@@ -134,6 +162,14 @@ export async function GET(request: Request) {
 
   if (!videoId) {
     return NextResponse.json({ error: 'No full-length audio stream found.' }, { status: 404 });
+  }
+
+  if (videoId.length === 11) {
+    YT_RESOLVE_MEM_CACHE.set(memKey, { videoId, expiresAt: Date.now() + YT_RESOLVE_MEM_TTL_MS });
+    if (YT_RESOLVE_MEM_CACHE.size > 300) {
+      const firstKey = YT_RESOLVE_MEM_CACHE.keys().next().value;
+      if (firstKey) YT_RESOLVE_MEM_CACHE.delete(firstKey);
+    }
   }
 
   // Cache resolved video ID in Redis

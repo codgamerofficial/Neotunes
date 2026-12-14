@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getInnertube } from '@/services/ytmusic/innertubeService';
+import { resolveJioSaavnStreamByMeta } from '@/services/jiosaavn';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -11,160 +12,18 @@ interface CachedAudioStream {
   contentLength: number | null;
   userAgent: string;
   expiresAt: number;
+  directSafe?: boolean;
 }
 
 const IOS_USER_AGENT =
   'com.google.ios.youtube/20.11.6 (iPhone10,4; U; CPU iOS 16_7_7 like Mac OS X)';
 const ANDROID_VR_USER_AGENT =
   'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip';
-const BROWSER_USER_AGENT =
-  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
 // Global cache survives hot reloads & keeps range scrubbing instantaneous
 const globalStreamCache: Map<string, CachedAudioStream> =
   (globalThis as any).__neotunes_audio_stream_cache__ || new Map<string, CachedAudioStream>();
 (globalThis as any).__neotunes_audio_stream_cache__ = globalStreamCache;
-
-function normalizeMatchText(raw: string): string {
-  return String(raw || '')
-    .replace(/&amp;/gi, '&')
-    .replace(/&#0?39;/g, "'")
-    .replace(/&quot;/gi, '"')
-    .replace(/\([^)]*(official|video|audio|lyric|lyrics|status|full|hd|4k|Visualizer)[^)]*\)/gi, ' ')
-    .replace(/\[[^\]]*(official|video|audio|lyric|lyrics|hd|4k)[^\]]*\]/gi, ' ')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function tokenize(text: string): string[] {
-  return normalizeMatchText(text)
-    .split(' ')
-    .filter((w) => w.length >= 2);
-}
-
-function isJioSaavnMatchGood(
-  queryTitle: string,
-  queryArtist: string,
-  candSong: string,
-  candArtists: string
-): boolean {
-  const normQ = normalizeMatchText(queryTitle);
-  const normC = normalizeMatchText(candSong);
-  if (!normQ || !normC) return false;
-
-  // Guard against accidental remix/lofi/slowed/cover substitution when user wants original
-  const variantFlags = ['remix', 'lofi', 'lo-fi', 'slowed', 'reverb', '8d', 'cover', 'karaoke', 'instrumental'];
-  for (const flag of variantFlags) {
-    if (candSong.toLowerCase().includes(flag) && !queryTitle.toLowerCase().includes(flag)) {
-      return false;
-    }
-  }
-
-  const qTokens = tokenize(queryTitle);
-  const cTokens = new Set(tokenize(candSong));
-  const matched = qTokens.filter((t) => cTokens.has(t)).length;
-  const titleRatio = qTokens.length > 0 ? matched / qTokens.length : 0;
-
-  if (titleRatio < 0.75 && !normC.includes(normQ) && !normQ.includes(normC)) {
-    return false;
-  }
-
-  const cleanArtist = normalizeMatchText(queryArtist);
-  if (cleanArtist && !['youtube', 'various artists', 'unknown artist'].includes(cleanArtist)) {
-    const aTokens = tokenize(queryArtist);
-    const candArtNorm = normalizeMatchText(candArtists);
-    if (aTokens.length > 0) {
-      const artistHit = aTokens.some((t) => t.length >= 3 && candArtNorm.includes(t));
-      if (!artistHit && titleRatio < 1) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
-async function resolveJioSaavnStream(title: string, artist: string): Promise<CachedAudioStream | null> {
-  const cleanTitle = normalizeMatchText(title);
-  if (!cleanTitle) return null;
-  const primaryArtistRaw = artist.split(/,|&|\bfeat\.?\b|\bft\.?\b|•|\|/i)[0]?.trim() || '';
-  const cleanFullArtist = normalizeMatchText(artist);
-  const cleanPrimaryArtist = normalizeMatchText(primaryArtistRaw);
-
-  const queryAttempts: Array<{ q: string; artistCheck: string }> = [];
-  if (cleanFullArtist && !cleanFullArtist.includes('youtube')) {
-    queryAttempts.push({ q: `${cleanTitle} ${cleanFullArtist}`, artistCheck: artist });
-  }
-  if (cleanPrimaryArtist && cleanPrimaryArtist !== cleanFullArtist && !cleanPrimaryArtist.includes('youtube')) {
-    queryAttempts.push({ q: `${cleanTitle} ${cleanPrimaryArtist}`, artistCheck: primaryArtistRaw });
-  }
-  queryAttempts.push({ q: cleanTitle, artistCheck: primaryArtistRaw || artist });
-
-  try {
-    let match: any = null;
-    for (const attempt of queryAttempts) {
-      const searchRes = await fetch(
-        `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(attempt.q)}`,
-        { headers: { 'User-Agent': BROWSER_USER_AGENT }, signal: AbortSignal.timeout(6000) }
-      );
-      if (!searchRes.ok) continue;
-      const data = await searchRes.json();
-      const results = Array.isArray(data?.results) ? data.results : [];
-
-      match = results.find((item: any) => {
-        const songTitle = String(item?.song || item?.title || '');
-        const singers = String(
-          item?.primary_artists || item?.singers || item?.more_info?.singers || item?.music || ''
-        );
-        return Boolean(item?.encrypted_media_url) && isJioSaavnMatchGood(title, attempt.artistCheck, songTitle, singers);
-      });
-      if (match?.encrypted_media_url) break;
-    }
-    if (!match?.encrypted_media_url) return null;
-
-    const authRes = await fetch(
-      `https://www.jiosaavn.com/api.php?__call=song.generateAuthToken&url=${encodeURIComponent(
-        match.encrypted_media_url
-      )}&bitrate=320&api_version=4&_format=json&ctx=web6dot0&_marker=0`,
-      { headers: { 'User-Agent': BROWSER_USER_AGENT }, signal: AbortSignal.timeout(6000) }
-    );
-    if (!authRes.ok) return null;
-    const authJson = await authRes.json();
-    const rawAuthUrl = String(authJson?.auth_url || '');
-    if (!rawAuthUrl) return null;
-
-    // aac.saavncdn.com path cleanly supports public byte-range streaming across regions
-    const cleanAacUrl = rawAuthUrl.split('?')[0].replace('web.saavncdn.com', 'aac.saavncdn.com');
-    const candidates = [cleanAacUrl, rawAuthUrl.replace('web.saavncdn.com', 'aac.saavncdn.com'), rawAuthUrl];
-
-    for (const candidateUrl of candidates) {
-      try {
-        const probe = await fetch(candidateUrl, {
-          headers: { 'User-Agent': BROWSER_USER_AGENT, Range: 'bytes=0-1023' },
-          signal: AbortSignal.timeout(4500),
-        });
-        if (probe.ok || probe.status === 206) {
-          const rangeHeader = probe.headers.get('content-range') || '';
-          const totalMatch = rangeHeader.match(/\/(\d+)$/);
-          const len = totalMatch ? Number(totalMatch[1]) : Number(probe.headers.get('content-length') || 0);
-          return {
-            url: candidateUrl,
-            mimeType: probe.headers.get('content-type') || 'audio/mp4',
-            contentLength: Number.isFinite(len) && len > 0 ? len : null,
-            userAgent: BROWSER_USER_AGENT,
-            expiresAt: Date.now() + 25 * 60 * 1000,
-          };
-        }
-      } catch {
-        // try next CDN URL
-      }
-    }
-  } catch {
-    // ignore fallback error
-  }
-  return null;
-}
 
 async function resolveAudioStream(
   videoId: string,
@@ -172,72 +31,94 @@ async function resolveAudioStream(
 ): Promise<CachedAudioStream | null> {
   const { forceRefresh = false, title = '', artist = '' } = options;
   const now = Date.now();
-  const cached = !forceRefresh ? globalStreamCache.get(videoId) : undefined;
+  const cacheKey = videoId || `meta:${title.toLowerCase()}::${artist.toLowerCase()}`;
+  const cached = !forceRefresh ? globalStreamCache.get(cacheKey) : undefined;
   if (cached && cached.expiresAt > now) {
     return cached;
   }
 
-  try {
-    const yt = await getInnertube();
-    const attempts: Array<{ client: 'IOS' | 'ANDROID_VR'; ua: string }> = [
-      { client: 'IOS', ua: IOS_USER_AGENT },
-      { client: 'ANDROID_VR', ua: ANDROID_VR_USER_AGENT },
-    ];
+  const jioPromise = title.trim()
+    ? resolveJioSaavnStreamByMeta(title, artist).catch(() => null)
+    : Promise.resolve(null);
 
-    for (const { client, ua } of attempts) {
-      try {
-        const info = await yt.getBasicInfo(videoId, { client });
-        const formats = [
-          ...(info.streaming_data?.adaptive_formats || []),
-          ...(info.streaming_data?.formats || []),
-        ].filter((f: any) => f?.url && typeof f.mime_type === 'string' && f.mime_type.startsWith('audio/'));
+  const ytPromise = /^[a-zA-Z0-9_-]{11}$/.test(videoId)
+    ? (async (): Promise<CachedAudioStream | null> => {
+        try {
+          const yt = await getInnertube();
+          const attempts: Array<{ client: 'IOS' | 'ANDROID_VR'; ua: string }> = [
+            { client: 'IOS', ua: IOS_USER_AGENT },
+            { client: 'ANDROID_VR', ua: ANDROID_VR_USER_AGENT },
+          ];
+          for (const { client, ua } of attempts) {
+            try {
+              const info = await Promise.race([
+                yt.getBasicInfo(videoId, { client }),
+                new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 1900)),
+              ]);
+              const formats = [
+                ...(info.streaming_data?.adaptive_formats || []),
+                ...(info.streaming_data?.formats || []),
+              ].filter((f: any) => f?.url && typeof f.mime_type === 'string' && f.mime_type.startsWith('audio/'));
+              if (formats.length === 0) continue;
 
-        if (formats.length === 0) continue;
+              formats.sort((a: any, b: any) => {
+                const aMp4 = a.mime_type.includes('audio/mp4') ? 1 : 0;
+                const bMp4 = b.mime_type.includes('audio/mp4') ? 1 : 0;
+                if (aMp4 !== bMp4) return bMp4 - aMp4;
+                return (b.bitrate || 0) - (a.bitrate || 0);
+              });
 
-        formats.sort((a: any, b: any) => {
-          const aMp4 = a.mime_type.includes('audio/mp4') ? 1 : 0;
-          const bMp4 = b.mime_type.includes('audio/mp4') ? 1 : 0;
-          if (aMp4 !== bMp4) return bMp4 - aMp4;
-          return (b.bitrate || 0) - (a.bitrate || 0);
-        });
+              const chosen: any = formats[0];
+              if (!chosen?.url) continue;
 
-        const chosen: any = formats[0];
-        if (!chosen?.url) continue;
-
-        const mimeType = String(chosen.mime_type).split(';')[0] || 'audio/mp4';
-        const contentLength = chosen.content_length ? Number(chosen.content_length) : null;
-        const entry: CachedAudioStream = {
-          url: chosen.url,
-          mimeType,
-          contentLength: Number.isFinite(contentLength) ? contentLength : null,
-          userAgent: ua,
-          expiresAt: now + 20 * 60 * 1000,
-        };
-        globalStreamCache.set(videoId, entry);
-        if (globalStreamCache.size > 150) {
-          const oldestKey = globalStreamCache.keys().next().value;
-          if (oldestKey) globalStreamCache.delete(oldestKey);
+              return {
+                url: chosen.url,
+                mimeType: String(chosen.mime_type).split(';')[0] || 'audio/mp4',
+                contentLength: chosen.content_length ? Number(chosen.content_length) : null,
+                userAgent: ua,
+                expiresAt: now + 20 * 60 * 1000,
+                directSafe: false,
+              };
+            } catch {
+              // Try next client
+            }
+          }
+        } catch {
+          // Innertube unavailable from this edge IP
         }
-        return entry;
-      } catch {
-        // Try next client
-      }
-    }
-  } catch {
-    // Innertube unavailable from this edge IP
-  }
+        return null;
+      })()
+    : Promise.resolve(null);
 
-  // Fallback for cloud/serverless regions (e.g., Vercel) using strict title/artist match
-  if (title.trim()) {
-    const jioEntry = await resolveJioSaavnStream(title, artist);
-    if (jioEntry) {
-      globalStreamCache.set(videoId, jioEntry);
-      if (globalStreamCache.size > 150) {
-        const oldestKey = globalStreamCache.keys().next().value;
-        if (oldestKey) globalStreamCache.delete(oldestKey);
+  // Race JioSaavn (public CDN, fast from anywhere) and Innertube concurrently; return whichever lands first cleanly
+  const firstValid = await new Promise<CachedAudioStream | null>((resolve) => {
+    let pending = 2;
+    let settled = false;
+
+    const finishOne = (res: CachedAudioStream | null, directSafe: boolean) => {
+      pending -= 1;
+      if (res && !settled) {
+        settled = true;
+        resolve({ ...res, directSafe });
+        return;
       }
-      return jioEntry;
+      if (pending === 0 && !settled) {
+        settled = true;
+        resolve(null);
+      }
+    };
+
+    jioPromise.then((res) => finishOne(res, true)).catch(() => finishOne(null, true));
+    ytPromise.then((res) => finishOne(res, false)).catch(() => finishOne(null, false));
+  });
+
+  if (firstValid) {
+    globalStreamCache.set(cacheKey, firstValid);
+    if (globalStreamCache.size > 200) {
+      const oldestKey = globalStreamCache.keys().next().value;
+      if (oldestKey) globalStreamCache.delete(oldestKey);
     }
+    return firstValid;
   }
 
   return null;
@@ -262,9 +143,14 @@ export async function GET(request: Request) {
   const videoId = searchParams.get('videoId') || '';
   const title = searchParams.get('title') || '';
   const artist = searchParams.get('artist') || '';
+  const mode = searchParams.get('mode') || '';
 
-  if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
-    return NextResponse.json({ error: 'Valid 11-character videoId is required' }, { status: 400, headers: corsHeaders() });
+  const hasValidVid = /^[a-zA-Z0-9_-]{11}$/.test(videoId);
+  if (!hasValidVid && !title.trim()) {
+    return NextResponse.json(
+      { error: 'Valid 11-character videoId or track title is required' },
+      { status: 400, headers: corsHeaders() }
+    );
   }
 
   const incomingRange = request.headers.get('range');
@@ -273,6 +159,18 @@ export async function GET(request: Request) {
     return NextResponse.json(
       { error: 'Direct background audio stream unavailable' },
       { status: 404, headers: corsHeaders() }
+    );
+  }
+
+  if (mode === 'json') {
+    return NextResponse.json(
+      {
+        url: streamMeta.url,
+        mimeType: streamMeta.mimeType,
+        contentLength: streamMeta.contentLength,
+        directSafe: Boolean(streamMeta.directSafe),
+      },
+      { headers: corsHeaders({ 'Cache-Control': 'private, max-age=300' }) }
     );
   }
 
@@ -332,7 +230,7 @@ export async function HEAD(request: Request) {
   const title = searchParams.get('title') || '';
   const artist = searchParams.get('artist') || '';
 
-  if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+  if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId) && !title.trim()) {
     return new NextResponse(null, { status: 400, headers: corsHeaders() });
   }
 

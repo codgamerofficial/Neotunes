@@ -55,7 +55,7 @@ export default function HomeScreen() {
     else setLoading(true);
     setLoadError(null);
     try {
-      const res = await fetchHomeShelves();
+      const res = await fetchHomeShelves(isRefresh);
       setFeatured(res.featured);
       setMadeForYou(res.madeForYou);
       setTrending(res.trending);

@@ -4,6 +4,7 @@ import {
   fetchSongRadio,
   fetchTrackLyrics,
   fetchUpNextTracks,
+  invalidateTrackStreamCache,
   prefetchTrackStreamUrl,
   resolveTrackStreamUrl,
 } from '@/services/api';
@@ -111,23 +112,28 @@ const DEFAULT_PROFILE: UserProfile = {
 let engineSubscribed = false;
 let sleepTimeoutId: ReturnType<typeof setTimeout> | null = null;
 let toastTimeoutId: ReturnType<typeof setTimeout> | null = null;
+let persistTimeoutId: ReturnType<typeof setTimeout> | null = null;
+const proxyFallbackAttempted = new Set<string>();
 
 function persistSlice(state: PlayerState) {
-  const payload: PersistedSlice = {
-    history: state.history.slice(0, 40),
-    likedTracks: state.likedTracks,
-    playlists: state.playlists,
-    recentSearches: state.recentSearches.slice(0, 12),
-    accentKey: state.accentKey,
-    audioQuality: state.audioQuality,
-    soundPreset: state.soundPreset,
-    spatialMode: state.spatialMode,
-    autoplay: state.autoplay,
-    volume: state.volume,
-    lyricsOffsetMs: state.lyricsOffsetMs,
-    profile: state.profile,
-  };
-  AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(payload)).catch(() => {});
+  if (persistTimeoutId) clearTimeout(persistTimeoutId);
+  persistTimeoutId = setTimeout(() => {
+    const payload: PersistedSlice = {
+      history: state.history.slice(0, 40),
+      likedTracks: state.likedTracks,
+      playlists: state.playlists,
+      recentSearches: state.recentSearches.slice(0, 12),
+      accentKey: state.accentKey,
+      audioQuality: state.audioQuality,
+      soundPreset: state.soundPreset,
+      spatialMode: state.spatialMode,
+      autoplay: state.autoplay,
+      volume: state.volume,
+      lyricsOffsetMs: state.lyricsOffsetMs,
+      profile: state.profile,
+    };
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(payload)).catch(() => {});
+  }, 180);
 }
 
 export const usePlayerStore = create<PlayerState>((set, get) => {
@@ -138,6 +144,19 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     nativeAudioEngine.subscribe((status) => {
       const s = get();
       const nextDuration = status.duration > 0 ? status.duration : s.currentTrack?.durationSec || 0;
+      if (status.error && s.currentTrack && !proxyFallbackAttempted.has(s.currentTrack.id)) {
+        const failedTrack = s.currentTrack;
+        proxyFallbackAttempted.add(failedTrack.id);
+        invalidateTrackStreamCache(failedTrack.id);
+        resolveTrackStreamUrl(failedTrack, { forceProxyFallback: true })
+          .then((fallbackUrl) => {
+            if (fallbackUrl && get().currentTrack?.id === failedTrack.id) {
+              return nativeAudioEngine.loadAndPlay(failedTrack, fallbackUrl, get().playbackRate, get().volume);
+            }
+          })
+          .catch(() => {});
+      }
+
       set({
         isPlaying: status.playing,
         isBuffering: status.isBuffering,
@@ -285,11 +304,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         await nativeAudioEngine.loadAndPlay(track, streamUrl, get().playbackRate, get().volume);
         set({ isLoadingStream: false, isPlaying: true, streamError: null });
 
-        // Warm next track stream URL in background so Next transitions faster
-        const upcomingTrack = get().queue[get().queueIndex + 1];
-        if (upcomingTrack && upcomingTrack.id !== track.id) {
-          prefetchTrackStreamUrl(upcomingTrack);
-        }
+        // Warm upcoming 2 queue tracks cleanly in background so Next transitions instantaneously
+        const upcoming1 = get().queue[get().queueIndex + 1];
+        const upcoming2 = get().queue[get().queueIndex + 2];
+        if (upcoming1 && upcoming1.id !== track.id) prefetchTrackStreamUrl(upcoming1);
+        if (upcoming2 && upcoming2.id !== track.id) prefetchTrackStreamUrl(upcoming2);
 
         // Top up up-next radio recommendations if playing a single track
         if (baseQueue.length <= 2 && get().autoplay && track.youtubeId) {

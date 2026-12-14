@@ -469,6 +469,7 @@ export interface YtmSearchResult {
   videos: YtmMusicItem[];
   artists: YtmMusicItem[];
   albums: YtmMusicItem[];
+  playlists: YtmMusicItem[];
 }
 
 function collectSearchItems(res: any): YtmMusicItem[] {
@@ -492,20 +493,21 @@ function collectSearchItems(res: any): YtmMusicItem[] {
 
 export async function fetchYtmSearch(query: string): Promise<YtmSearchResult> {
   const q = query.trim();
-  if (!q) return { songs: [], videos: [], artists: [], albums: [] };
+  if (!q) return { songs: [], videos: [], artists: [], albums: [], playlists: [] };
 
   const yt = await getInnertube();
-  const withTimeout = <T>(p: Promise<T>, ms = 4500): Promise<T> =>
+  const withTimeout = <T>(p: Promise<T>, ms = 2400): Promise<T> =>
     Promise.race([
       p,
       new Promise<T>((_, rej) => setTimeout(() => rej(new Error('YTM search timeout')), ms)),
     ]);
 
-  const [songRes, videoRes, artistRes, albumRes] = await Promise.allSettled([
+  const [songRes, videoRes, artistRes, albumRes, playlistRes] = await Promise.allSettled([
     withTimeout(yt.music.search(q, { type: 'song' })),
     withTimeout(yt.music.search(q, { type: 'video' })),
     withTimeout(yt.music.search(q, { type: 'artist' })),
     withTimeout(yt.music.search(q, { type: 'album' })),
+    withTimeout(yt.music.search(q, { type: 'playlist' })),
   ]);
 
   const songs =
@@ -524,6 +526,16 @@ export async function fetchYtmSearch(query: string): Promise<YtmSearchResult> {
     albumRes.status === 'fulfilled'
       ? collectSearchItems(albumRes.value).filter((i) => i.kind === 'album')
       : [];
+  const playlists =
+    playlistRes.status === 'fulfilled'
+      ? collectSearchItems(playlistRes.value).filter((i) => i.kind === 'playlist')
+      : [];
 
-  return { songs: songs.slice(0, 20), videos: videos.slice(0, 8), artists: artists.slice(0, 6), albums: albums.slice(0, 8) };
+  return {
+    songs: songs.slice(0, 20),
+    videos: videos.slice(0, 8),
+    artists: artists.slice(0, 6),
+    albums: albums.slice(0, 8),
+    playlists: playlists.slice(0, 8),
+  };
 }

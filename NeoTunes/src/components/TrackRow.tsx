@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { memo } from 'react';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
@@ -23,7 +23,7 @@ export function formatDuration(seconds?: number): string {
   return `${m}:${rem.toString().padStart(2, '0')}`;
 }
 
-export function TrackRow({
+export const TrackRow = memo(function TrackRow({
   track,
   index,
   showIndex = false,
@@ -31,8 +31,9 @@ export function TrackRow({
   onPress,
   onMorePress,
 }: TrackRowProps) {
-  const currentTrack = usePlayerStore((s) => s.currentTrack);
-  const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const isActive = usePlayerStore((s) => s.currentTrack?.id === track.id);
+  const isPlaying = usePlayerStore((s) => (s.currentTrack?.id === track.id ? s.isPlaying : false));
+  const isLoadingRow = usePlayerStore((s) => (s.currentTrack?.id === track.id ? s.isLoadingStream : false));
   const accentKey = usePlayerStore((s) => s.accentKey);
   const playTrack = usePlayerStore((s) => s.playTrack);
   const toggleLike = usePlayerStore((s) => s.toggleLike);
@@ -40,7 +41,6 @@ export function TrackRow({
   const openTrackActions = usePlayerStore((s) => s.openTrackActions);
 
   const accent = ACCENT_PRESETS[accentKey];
-  const isActive = currentTrack?.id === track.id;
 
   const handlePress = () => {
     Haptics.selectionAsync().catch(() => {});
@@ -72,7 +72,7 @@ export function TrackRow({
 
       <View style={styles.coverWrap}>
         {track.coverUrl ? (
-          <Image source={{ uri: track.coverUrl }} style={styles.cover} contentFit="cover" transition={200} />
+          <Image source={{ uri: track.coverUrl }} style={styles.cover} contentFit="cover" transition={120} />
         ) : (
           <View style={styles.coverFallback}>
             <Ionicons name="musical-note" size={18} color={COLORS.textMuted} />
@@ -80,7 +80,11 @@ export function TrackRow({
         )}
         {isActive && (
           <View style={styles.playingOverlay}>
-            <Ionicons name={isPlaying ? 'musical-notes' : 'play'} size={16} color={accent.primary} />
+            {isLoadingRow ? (
+              <ActivityIndicator size="small" color={accent.primary} />
+            ) : (
+              <Ionicons name={isPlaying ? 'musical-notes' : 'play'} size={16} color={accent.primary} />
+            )}
           </View>
         )}
       </View>
@@ -128,7 +132,7 @@ export function TrackRow({
       </View>
     </TouchableOpacity>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: {

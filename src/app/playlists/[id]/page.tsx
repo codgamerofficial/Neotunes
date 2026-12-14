@@ -87,7 +87,31 @@ export default function SinglePlaylistPage() {
           } catch {}
         }
 
-        // 2b. Resolve YouTube Music playlists (VL..., PL..., RDCLAK...)
+        // 2b. Resolve YouTube Music / JioSaavn / Deezer Playlists directly
+        if (!fetchedPlaylist && (rawId.startsWith('jio_pl_') || rawId.startsWith('dz_pl_'))) {
+          try {
+            const catRes = await fetch(`/api/ytmusic?action=catalog_playlist&id=${encodeURIComponent(rawId)}`);
+            if (catRes.ok) {
+              const catData = await catRes.json();
+              if (catData.playlist) {
+                fetchedPlaylist = {
+                  id: rawId,
+                  canonicalId: rawId,
+                  source: rawId.startsWith('jio_pl_') ? 'jiosaavn' : 'deezer',
+                  sourceId: rawId,
+                  name: catData.playlist.name || catData.playlist.title,
+                  description: `Curated on ${catData.playlist.owner || 'NeoTunes'}.`,
+                  owner: catData.playlist.owner || 'NeoTunes',
+                  artworkUrl: catData.playlist.artworkUrl || catData.playlist.coverUrl || '',
+                  coverUrl: catData.playlist.coverUrl || catData.playlist.artworkUrl || '',
+                  totalTracks: catData.playlist.totalTracks || catData.tracks?.length || 0,
+                  tracks: catData.tracks || [],
+                };
+              }
+            }
+          } catch {}
+        }
+
         if (!fetchedPlaylist && (rawId.startsWith('VL') || rawId.startsWith('PL') || rawId.startsWith('RDCLAK') || rawId.startsWith('OLAK'))) {
           try {
             const ytmRes = await fetch(`/api/ytmusic?action=playlist&id=${encodeURIComponent(rawId)}`);

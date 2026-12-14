@@ -50,7 +50,7 @@ export default function BrowseScreen() {
     else setLoading(true);
     setExploreError(null);
     try {
-      const res = await fetchExploreData();
+      const res = await fetchExploreData(isRefresh);
       setShelves(res.shelves);
       setCategories(res.categories);
       if (res.shelves.length === 0 && res.categories.length === 0) {

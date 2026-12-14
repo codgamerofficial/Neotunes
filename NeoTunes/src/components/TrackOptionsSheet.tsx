@@ -13,10 +13,13 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
 import { ACCENT_PRESETS, COLORS } from '@/constants/design';
 import { usePlayerStore } from '@/store/playerStore';
+import { pushAlbumScreen, pushArtistScreen } from '@/utils/navigation';
 
 export function TrackOptionsSheet() {
+  const router = useRouter();
   const actionTrack = usePlayerStore((s) => s.actionTrack);
   const closeTrackActions = usePlayerStore((s) => s.closeTrackActions);
   const playTrack = usePlayerStore((s) => s.playTrack);
@@ -177,6 +180,35 @@ export function TrackOptionsSheet() {
                     <Ionicons name="radio-outline" size={22} color={accent.primary} />
                     <Text style={styles.actionText}>Start Track Radio</Text>
                   </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.actionRow}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      const primaryArtist = actionTrack.artist.split(/,|&|\bfeat\.?/i)[0]?.trim() || actionTrack.artist;
+                      handleClose();
+                      pushArtistScreen(router, primaryArtist, primaryArtist);
+                    }}
+                  >
+                    <Ionicons name="person-outline" size={22} color={COLORS.textPrimary} />
+                    <Text style={styles.actionText}>View Artist</Text>
+                  </TouchableOpacity>
+
+                  {!!actionTrack.album && actionTrack.album !== 'Single' && (
+                    <TouchableOpacity
+                      style={styles.actionRow}
+                      onPress={() => {
+                        Haptics.selectionAsync().catch(() => {});
+                        const albTitle = actionTrack.album;
+                        const albArt = actionTrack.artist.split(/,|&|\bfeat\.?/i)[0]?.trim() || actionTrack.artist;
+                        handleClose();
+                        pushAlbumScreen(router, albTitle, albTitle, albArt);
+                      }}
+                    >
+                      <Ionicons name="disc-outline" size={22} color={COLORS.textPrimary} />
+                      <Text style={styles.actionText}>View Album</Text>
+                    </TouchableOpacity>
+                  )}
 
                   <TouchableOpacity
                     style={styles.actionRow}

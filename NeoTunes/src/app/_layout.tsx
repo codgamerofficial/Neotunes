@@ -54,6 +54,24 @@ export default function RootLayout() {
               animation: 'slide_from_right',
             }}
           />
+          <Stack.Screen
+            name="artist/[id]"
+            options={{
+              animation: 'slide_from_right',
+            }}
+          />
+          <Stack.Screen
+            name="album/[id]"
+            options={{
+              animation: 'slide_from_right',
+            }}
+          />
+          <Stack.Screen
+            name="playlist/[id]"
+            options={{
+              animation: 'slide_from_right',
+            }}
+          />
         </Stack>
         <TrackOptionsSheet />
         <ToastBanner />

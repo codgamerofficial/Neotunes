@@ -47,8 +47,9 @@ export interface AutocompleteResult {
   aiSuggestions: string[];
 }
 
-// Client-side cache for instant autocomplete responses (<100ms)
+// Client-side cache for instant autocomplete & search responses (<50ms)
 const CLIENT_SUGGESTIONS_CACHE = new Map<string, { timestamp: number; data: AutocompleteResult }>();
+const CLIENT_SEARCH_CACHE = new Map<string, { timestamp: number; data: NormalizedSearchResult }>();
 const CLIENT_CACHE_TTL = 3 * 60 * 1000;
 
 // Session-based personalization memory
@@ -301,6 +302,12 @@ export class MusicSearchService {
       };
     }
 
+    const normCacheKey = `${normalizeString(q)}_${options?.limit || 25}_${options?.offset || 0}`;
+    const cachedSearch = CLIENT_SEARCH_CACHE.get(normCacheKey);
+    if (cachedSearch && Date.now() - cachedSearch.timestamp < CLIENT_CACHE_TTL) {
+      return cachedSearch.data;
+    }
+
     try {
       const params = new URLSearchParams({ q });
       if (options?.limit) params.set('limit', String(options.limit));
@@ -378,10 +385,21 @@ export class MusicSearchService {
           artists = (data.artists || []).map((a: any) => {
             const canonicalId = a.canonicalId || a.id || getCanonicalId(a.source || 'spotify', a.sourceId || a.id, 'artist');
             const imageUrl = a.imageUrl || a.avatarUrl || a.coverUrl || '';
+            const inferredSource =
+              a.source ||
+              (String(canonicalId).startsWith('jio_')
+                ? 'jiosaavn'
+                : String(canonicalId).startsWith('dz_')
+                  ? 'deezer'
+                  : String(canonicalId).startsWith('itunes_')
+                    ? 'itunes'
+                    : String(canonicalId).startsWith('UC')
+                      ? 'youtube'
+                      : 'spotify');
             return {
               id: canonicalId,
               canonicalId,
-              source: a.source || 'spotify',
+              source: inferredSource,
               sourceId: a.sourceId || a.id,
               name: a.name,
               imageUrl,
@@ -395,10 +413,21 @@ export class MusicSearchService {
           albums = (data.albums || []).map((al: any) => {
             const canonicalId = al.canonicalId || al.id || getCanonicalId(al.source || 'spotify', al.sourceId || al.id, 'album');
             const artworkUrl = al.artworkUrl || al.coverUrl || '';
+            const inferredSource =
+              al.source ||
+              (String(canonicalId).startsWith('jio_')
+                ? 'jiosaavn'
+                : String(canonicalId).startsWith('dz_') || /^\d+$/.test(String(canonicalId))
+                  ? 'deezer'
+                  : String(canonicalId).startsWith('itunes_')
+                    ? 'itunes'
+                    : String(canonicalId).startsWith('MPREb_') || String(canonicalId).startsWith('OLAK5uy_')
+                      ? 'youtube'
+                      : 'spotify');
             return {
               id: canonicalId,
               canonicalId,
-              source: al.source || 'spotify',
+              source: inferredSource,
               sourceId: al.sourceId || al.id,
               title: al.title || al.name,
               name: al.title || al.name,
@@ -413,14 +442,21 @@ export class MusicSearchService {
           playlists = (data.playlists || []).map((p: any) => {
             const canonicalId = p.canonicalId || p.id || getCanonicalId(p.source || 'spotify', p.sourceId || p.id, 'playlist');
             const artworkUrl = p.artworkUrl || p.coverUrl || '';
+            const inferredSource =
+              p.source ||
+              (String(canonicalId).startsWith('jio_pl_')
+                ? 'jiosaavn'
+                : String(canonicalId).startsWith('dz_pl_')
+                  ? 'deezer'
+                  : 'youtube');
             return {
               id: canonicalId,
               canonicalId,
-              source: p.source || 'spotify',
+              source: inferredSource,
               sourceId: p.sourceId || p.id,
               name: p.name,
               description: p.description || '',
-              owner: p.owner || 'Spotify',
+              owner: p.owner || 'NeoTunes',
               artworkUrl,
               coverUrl: artworkUrl,
               totalTracks: p.totalTracks || p.trackCount || 0,
@@ -513,34 +549,29 @@ export class MusicSearchService {
         return orig || wrapped;
       });
 
-      // Filter and Rank Artists strictly
+      // Rank Artists, Albums, Playlists without erasing relevant cross-entity results returned by server
       const rankedArtists = artists
-        .map((artist) => {
-          const score = calculateClientRelevanceScore(artist.name, '', '', q);
-          return { artist, score };
-        })
-        .filter((item) => item.score > 0)
+        .map((artist) => ({
+          artist,
+          score: calculateClientRelevanceScore(artist.name, '', '', q),
+        }))
         .sort((a, b) => b.score - a.score || (b.artist.popularity || 0) - (a.artist.popularity || 0))
         .map((item) => item.artist);
 
-      // Filter and Rank Albums strictly
       const rankedAlbums = albums
         .map((album) => {
           const artistName = Array.isArray(album.artists) ? album.artists.join(', ') : album.artistName || '';
           const score = calculateClientRelevanceScore(album.title || album.name || '', artistName, '', q);
           return { album, score };
         })
-        .filter((item) => item.score > 0)
         .sort((a, b) => b.score - a.score)
         .map((item) => item.album);
 
-      // Filter and Rank Playlists strictly
       const rankedPlaylists = playlists
         .map((playlist) => {
           const score = calculateClientRelevanceScore(playlist.name, playlist.description || '', '', q);
           return { playlist, score };
         })
-        .filter((item) => item.score > 0)
         .sort((a, b) => b.score - a.score)
         .map((item) => item.playlist);
 
@@ -565,7 +596,7 @@ export class MusicSearchService {
         }
       }
 
-      return {
+      const finalPayload: NormalizedSearchResult = {
         topResult,
         songs: rankedSongs,
         artists: rankedArtists,
@@ -577,6 +608,16 @@ export class MusicSearchService {
         intent,
         language,
       };
+
+      if (rankedSongs.length > 0 || rankedArtists.length > 0 || rankedAlbums.length > 0 || rankedPlaylists.length > 0) {
+        CLIENT_SEARCH_CACHE.set(normCacheKey, { timestamp: Date.now(), data: finalPayload });
+        if (CLIENT_SEARCH_CACHE.size > 100) {
+          const oldest = CLIENT_SEARCH_CACHE.keys().next().value;
+          if (oldest) CLIENT_SEARCH_CACHE.delete(oldest);
+        }
+      }
+
+      return finalPayload;
     } catch (err) {
       if ((err as any)?.name === 'AbortError') {
         throw err;

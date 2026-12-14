@@ -87,8 +87,8 @@ export default function SingleArtistPage() {
           } catch { }
         }
 
-        // 1b. Resolve iTunes / Deezer Artist IDs directly
-        if (!fetchedArtist && (rawId.startsWith('itunes_') || rawId.startsWith('dz_'))) {
+        // 1b. Resolve JioSaavn / iTunes / Deezer Artist IDs directly
+        if (!fetchedArtist && (rawId.startsWith('jio_') || rawId.startsWith('itunes_') || rawId.startsWith('dz_'))) {
           try {
             const res = await fetch(`/api/ytmusic?action=catalog_artist&id=${encodeURIComponent(rawId)}`);
             if (res.ok) {
@@ -97,7 +97,7 @@ export default function SingleArtistPage() {
                 fetchedArtist = {
                   id: rawId,
                   canonicalId: rawId,
-                  source: rawId.startsWith('dz_') ? 'deezer' : 'itunes',
+                  source: rawId.startsWith('jio_') ? 'jiosaavn' : rawId.startsWith('dz_') ? 'deezer' : 'itunes',
                   sourceId: rawId,
                   name: data.artist.name,
                   imageUrl: data.artist.imageUrl || '',
@@ -106,13 +106,35 @@ export default function SingleArtistPage() {
                   followers: data.artist.followers || 0,
                 };
                 fetchedTracks = data.tracks || [];
+                if (Array.isArray(data.albums) && data.albums.length > 0) {
+                  fetchedShelves = [
+                    {
+                      title: 'Albums & Singles',
+                      strapline: null,
+                      layout: 'square',
+                      seeAll: null,
+                      items: data.albums.map((al: any) => ({
+                        kind: 'album',
+                        id: al.id,
+                        title: al.title,
+                        subtitle: al.subtitle || data.artist.name,
+                        artists: [{ name: data.artist.name, id: rawId }],
+                        album: null,
+                        thumbnail: al.thumbnail || null,
+                        wide: false,
+                        durationSec: null,
+                        explicit: false,
+                      })),
+                    },
+                  ];
+                }
               }
             }
           } catch {}
         }
 
         // 2. Fallback to Spotify / Search
-        if (!fetchedArtist && (rawId.startsWith('spotify:') || (!rawId.startsWith('itunes_') && !rawId.startsWith('dz_') && rawId.length >= 16))) {
+        if (!fetchedArtist && (rawId.startsWith('spotify:') || (!rawId.startsWith('jio_') && !rawId.startsWith('itunes_') && !rawId.startsWith('dz_') && rawId.length >= 16))) {
           fetchedArtist = await spotifyProvider.getArtist(rawId);
           if (fetchedArtist) {
             fetchedTracks = await spotifyProvider.getArtistTopTracks(fetchedArtist.sourceId || rawId);

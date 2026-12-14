@@ -84,8 +84,8 @@ export default function SingleAlbumPage() {
           } catch { }
         }
 
-        // 1b. Resolve iTunes / Deezer Album IDs directly
-        if (!fetchedAlbum && (rawId.startsWith('itunes_alb_') || rawId.startsWith('dz_') || /^\d+$/.test(rawId))) {
+        // 1b. Resolve JioSaavn / iTunes / Deezer Album IDs directly
+        if (!fetchedAlbum && (rawId.startsWith('jio_alb_') || rawId.startsWith('jio_') || rawId.startsWith('itunes_alb_') || rawId.startsWith('dz_') || /^\d+$/.test(rawId))) {
           try {
             const res = await fetch(`/api/ytmusic?action=catalog_album&id=${encodeURIComponent(rawId)}`);
             if (res.ok) {
@@ -94,7 +94,7 @@ export default function SingleAlbumPage() {
                 fetchedAlbum = {
                   id: rawId,
                   canonicalId: rawId,
-                  source: rawId.startsWith('itunes_') ? 'itunes' : 'deezer',
+                  source: rawId.startsWith('jio_') ? 'jiosaavn' : rawId.startsWith('itunes_') ? 'itunes' : 'deezer',
                   sourceId: rawId,
                   title: data.album.title,
                   name: data.album.name,
@@ -112,7 +112,7 @@ export default function SingleAlbumPage() {
         }
 
         // 2. Fallback to Spotify / Search
-        if (!fetchedAlbum && (rawId.startsWith('spotify:') || (!rawId.startsWith('itunes_') && !rawId.startsWith('dz_') && !/^\d+$/.test(rawId) && rawId.length >= 16))) {
+        if (!fetchedAlbum && (rawId.startsWith('spotify:') || (!rawId.startsWith('jio_') && !rawId.startsWith('itunes_') && !rawId.startsWith('dz_') && !/^\d+$/.test(rawId) && rawId.length >= 16))) {
           fetchedAlbum = await spotifyProvider.getAlbum(rawId);
           if (fetchedAlbum) {
             fetchedTracks = await spotifyProvider.getAlbumTracks(fetchedAlbum.sourceId || rawId);

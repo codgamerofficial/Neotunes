@@ -321,27 +321,27 @@ function SearchContent() {
         ]);
         const ytmItems: AutocompleteSuggestion[] = Array.isArray(ytmSugRes?.suggestions)
           ? ytmSugRes.suggestions
-              .slice(0, 4)
-              .map((rawItem: unknown, idx: number): AutocompleteSuggestion | null => {
-                const label =
-                  typeof rawItem === 'string'
-                    ? rawItem
-                    : rawItem && typeof rawItem === 'object'
-                      ? String(
-                          (rawItem as { text?: string; typed?: string; rest?: string }).text ||
-                            `${(rawItem as { typed?: string }).typed || ''}${(rawItem as { rest?: string }).rest || ''}`
-                        ).trim()
-                      : '';
-                if (!label) return null;
-                return {
-                  id: `ytm_sug_${idx}_${label}`,
-                  type: 'song',
-                  title: label,
-                  name: label,
-                  artist: 'YouTube Music',
-                };
-              })
-              .filter((x: AutocompleteSuggestion | null): x is AutocompleteSuggestion => x !== null)
+            .slice(0, 4)
+            .map((rawItem: unknown, idx: number): AutocompleteSuggestion | null => {
+              const label =
+                typeof rawItem === 'string'
+                  ? rawItem
+                  : rawItem && typeof rawItem === 'object'
+                    ? String(
+                      (rawItem as { text?: string; typed?: string; rest?: string }).text ||
+                      `${(rawItem as { typed?: string }).typed || ''}${(rawItem as { rest?: string }).rest || ''}`
+                    ).trim()
+                    : '';
+              if (!label) return null;
+              return {
+                id: `ytm_sug_${idx}_${label}`,
+                type: 'song',
+                title: label,
+                name: label,
+                artist: 'YouTube Music',
+              };
+            })
+            .filter((x: AutocompleteSuggestion | null): x is AutocompleteSuggestion => x !== null)
           : [];
         const base = [...(sug.artists || []), ...(sug.songs || []), ...(sug.albums || [])];
         const seen = new Set(base.map((b) => (b.name || b.title || '').toLowerCase()));
@@ -357,12 +357,12 @@ function SearchContent() {
           setSuggestions([]);
         }
       }
-    }, 150);
+    }, 120);
 
     return () => clearTimeout(timer);
   }, [inputQuery]);
 
-  // Main search debounce (280ms)
+  // Main search debounce (180ms)
   useEffect(() => {
     const trimmedInput = inputQuery.trim();
     const normInput = normalizeString(trimmedInput);
@@ -385,7 +385,7 @@ function SearchContent() {
 
     const timer = setTimeout(() => {
       performSearch(trimmedInput);
-    }, 280);
+    }, 180);
 
     return () => clearTimeout(timer);
   }, [inputQuery, performSearch, resolvedQuery]);
@@ -597,9 +597,8 @@ function SearchContent() {
                 key={item.id}
                 type="button"
                 onClick={() => handleScopeChange(item.id)}
-                className={`relative py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                  active ? 'text-[var(--systemPrimary)]' : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
-                }`}
+                className={`relative py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${active ? 'text-[var(--systemPrimary)]' : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+                  }`}
               >
                 {active && (
                   <motion.span
@@ -725,11 +724,10 @@ function SearchContent() {
               onClick={() => setShowMobileFilters((v) => !v)}
               aria-expanded={showMobileFilters || activeFilterCount > 0}
               aria-label="Toggle language and mood filters"
-              className={`md:hidden shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
-                showMobileFilters || activeFilterCount > 0
-                  ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] border-transparent shadow-sm'
-                  : 'bg-[var(--surface-glass)] text-[var(--systemSecondary)] border-[var(--border-subtle)]'
-              }`}
+              className={`md:hidden shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${showMobileFilters || activeFilterCount > 0
+                ? 'bg-[var(--keyColorBG)] text-[var(--keyColorText)] border-transparent shadow-sm'
+                : 'bg-[var(--surface-glass)] text-[var(--systemSecondary)] border-[var(--border-subtle)]'
+                }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               <span>{activeFilterCount > 0 ? `Filters (${activeFilterCount})` : 'Filters'}</span>
@@ -754,8 +752,8 @@ function SearchContent() {
                       aria-selected={isSelected}
                       onClick={() => setSelectedLanguage(lang.id)}
                       className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all duration-150 shrink-0 cursor-pointer border ${isSelected
-                          ? 'shadow-sm'
-                          : 'border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+                        ? 'shadow-sm'
+                        : 'border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
                         }`}
                       style={
                         isSelected
@@ -788,8 +786,8 @@ function SearchContent() {
                       aria-selected={isSelected}
                       onClick={() => setSelectedMood(m.id)}
                       className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-all duration-150 shrink-0 cursor-pointer border ${isSelected
-                          ? 'shadow-sm'
-                          : 'border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+                        ? 'shadow-sm'
+                        : 'border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
                         }`}
                       style={
                         isSelected
@@ -812,8 +810,8 @@ function SearchContent() {
                       aria-selected={isSelected}
                       onClick={() => setSelectedVersion(v.id)}
                       className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-all duration-150 shrink-0 cursor-pointer border ${isSelected
-                          ? 'shadow-sm'
-                          : 'border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+                        ? 'shadow-sm'
+                        : 'border-[var(--border-subtle)] text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
                         }`}
                       style={
                         isSelected

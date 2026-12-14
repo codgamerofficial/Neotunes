@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
 import { ACCENT_PRESETS, COLORS } from '@/constants/design';
-import { normalizeYtmItem, searchMusic } from '@/services/api';
+import { normalizeYtmItem } from '@/services/api';
 import { usePlayerStore } from '@/store/playerStore';
+import { pushAlbumScreen, pushArtistScreen, pushPlaylistScreen } from '@/utils/navigation';
 import type { YtmShelf, YtmShelfItem } from '@/types/music';
 
 interface ShelfSectionProps {
@@ -13,18 +15,17 @@ interface ShelfSectionProps {
 }
 
 export function ShelfSection({ shelf }: ShelfSectionProps) {
+  const router = useRouter();
   const playTrack = usePlayerStore((s) => s.playTrack);
   const openTrackActions = usePlayerStore((s) => s.openTrackActions);
-  const showToast = usePlayerStore((s) => s.showToast);
   const currentTrack = usePlayerStore((s) => s.currentTrack);
   const accentKey = usePlayerStore((s) => s.accentKey);
   const accent = ACCENT_PRESETS[accentKey];
-  const [loadingKey, setLoadingKey] = useState<string | null>(null);
 
   const items = shelf.items || [];
   if (items.length === 0) return null;
 
-  const handleItemPress = async (item: YtmShelfItem, key: string) => {
+  const handleItemPress = async (item: YtmShelfItem) => {
     Haptics.selectionAsync().catch(() => {});
     if (item.kind === 'song' || item.kind === 'video') {
       const queueTracks = items
@@ -35,21 +36,19 @@ export function ShelfSection({ shelf }: ShelfSectionProps) {
       return;
     }
 
-    // Albums, playlists, artists resolve playable tracks seamlessly via search API
-    setLoadingKey(key);
-    try {
-      const q = `${item.title} ${item.subtitle || ''}`.trim();
-      const res = await searchMusic(q);
-      if (res.songs.length > 0) {
-        await playTrack(res.songs[0], res.songs);
-      } else {
-        showToast(`No playable tracks found for "${item.title}"`);
-      }
-    } catch {
-      showToast('Failed to load collection');
-    } finally {
-      setLoadingKey(null);
+    if (item.kind === 'artist') {
+      pushArtistScreen(router, item.id, item.title);
+      return;
     }
+
+    if (item.kind === 'album') {
+      const artistHint =
+        item.artists?.map((a) => a.name).filter(Boolean).join(', ') || item.subtitle || '';
+      pushAlbumScreen(router, item.id, item.title, artistHint);
+      return;
+    }
+
+    pushPlaylistScreen(router, item.id, item.title);
   };
 
   if (shelf.layout === 'tracks') {
@@ -111,7 +110,7 @@ export function ShelfSection({ shelf }: ShelfSectionProps) {
             <TouchableOpacity
               key={itemKey}
               activeOpacity={0.85}
-              onPress={() => handleItemPress(item, itemKey)}
+              onPress={() => handleItemPress(item)}
               style={[
                 styles.card,
                 isWide ? styles.cardWide : isCircle ? styles.cardCircleWrap : styles.cardSquareWrap,
@@ -123,12 +122,7 @@ export function ShelfSection({ shelf }: ShelfSectionProps) {
                   isWide ? styles.artWide : isCircle ? styles.artCircle : styles.artSquare,
                 ]}
               >
-                <Image source={{ uri: fallbackImg }} style={styles.artImg} contentFit="cover" transition={200} />
-                {loadingKey === itemKey && (
-                  <View style={styles.loadingCardOverlay}>
-                    <ActivityIndicator size="small" color={accent.primary} />
-                  </View>
-                )}
+                <Image source={{ uri: fallbackImg }} style={styles.artImg} contentFit="cover" transition={150} />
               </View>
               <Text
                 style={[styles.cardTitle, isCircle && { textAlign: 'center' }]}

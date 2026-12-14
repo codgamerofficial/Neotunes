@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { getSpotifyAccessToken } from '@/services/spotify';
-import { sql } from '@/lib/db';
+import { getSpotifyAccessToken, isSpotifyApiAvailable } from '@/services/spotify';
+import { sql, isDbAvailable, markDbUnavailable } from '@/lib/db';
+import { fetchJioSaavnAutocomplete } from '@/services/jiosaavn';
 import {
   normalizeString,
   correctSpelling,
@@ -51,68 +52,93 @@ export async function GET(request: Request) {
   let playlists: any[] = [];
   const genresSet = new Set<string>();
 
-  // 1. Try Spotify API
+  // 1. Try Spotify API only if available
   let spotifySuccess = false;
-  try {
-    const token = await getSpotifyAccessToken();
-    const spotifyUrl = `https://api.spotify.com/v1/search?q=${encodeURIComponent(spellChecked)}&type=track,artist,album,playlist&limit=5`;
-    const spotifyRes = await fetch(spotifyUrl, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-
-    if (spotifyRes.ok) {
-      const data = await spotifyRes.json();
-      spotifySuccess = true;
-
-      songs = (data.tracks?.items || []).filter(Boolean).map((t: any) => ({
-        id: t.id,
-        title: t.name,
-        artist: t.artists?.[0]?.name || 'Unknown Artist',
-        coverUrl: t.album?.images?.[0]?.url || '',
-        type: 'song',
-      }));
-
-      artists = (data.artists?.items || []).filter(Boolean).map((a: any) => {
-        a.genres?.slice(0, 2).forEach((g: string) => genresSet.add(g));
-        return {
-          id: a.id,
-          name: a.name,
-          coverUrl: a.images?.[0]?.url || '',
-          type: 'artist',
-        };
+  if (isSpotifyApiAvailable()) {
+    try {
+      const token = await getSpotifyAccessToken();
+      const spotifyUrl = `https://api.spotify.com/v1/search?q=${encodeURIComponent(spellChecked)}&type=track,artist,album,playlist&limit=5`;
+      const spotifyRes = await fetch(spotifyUrl, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(2000),
       });
 
-      albums = (data.albums?.items || []).filter(Boolean).map((a: any) => ({
-        id: a.id,
-        name: a.name,
-        artist: a.artists?.[0]?.name || 'Unknown Artist',
-        coverUrl: a.images?.[0]?.url || '',
-        type: 'album',
-      }));
+      if (spotifyRes.ok) {
+        const data = await spotifyRes.json();
+        spotifySuccess = true;
 
-      playlists = (data.playlists?.items || []).filter(Boolean).map((p: any) => ({
-        id: p.id,
-        name: p.name,
-        coverUrl: p.images?.[0]?.url || '',
-        type: 'playlist',
-      }));
+        songs = (data.tracks?.items || []).filter(Boolean).map((t: any) => ({
+          id: t.id,
+          title: t.name,
+          artist: t.artists?.[0]?.name || 'Unknown Artist',
+          coverUrl: t.album?.images?.[0]?.url || '',
+          type: 'song',
+        }));
+
+        artists = (data.artists?.items || []).filter(Boolean).map((a: any) => {
+          a.genres?.slice(0, 2).forEach((g: string) => genresSet.add(g));
+          return {
+            id: a.id,
+            name: a.name,
+            coverUrl: a.images?.[0]?.url || '',
+            type: 'artist',
+          };
+        });
+
+        albums = (data.albums?.items || []).filter(Boolean).map((a: any) => ({
+          id: a.id,
+          name: a.name,
+          artist: a.artists?.[0]?.name || 'Unknown Artist',
+          coverUrl: a.images?.[0]?.url || '',
+          type: 'album',
+        }));
+
+        playlists = (data.playlists?.items || []).filter(Boolean).map((p: any) => ({
+          id: p.id,
+          name: p.name,
+          coverUrl: p.images?.[0]?.url || '',
+          type: 'playlist',
+        }));
+      }
+    } catch {
+      spotifySuccess = false;
     }
-  } catch {
-    spotifySuccess = false;
   }
 
-  // 2. If Spotify failed (or returned 0 results), fallback to iTunes IN+US Search API for fast suggestions
+  // 2. If Spotify failed or incomplete, query fast JioSaavn Autocomplete + iTunes IN/US in parallel
   if (!spotifySuccess || (songs.length === 0 && artists.length === 0)) {
     try {
-      const [inRes, usRes] = await Promise.allSettled([
-        fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(spellChecked)}&country=IN&media=music&entity=song,musicArtist&limit=6`, { signal: AbortSignal.timeout(3000) }),
-        fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(spellChecked)}&country=US&media=music&entity=song,musicArtist&limit=4`, { signal: AbortSignal.timeout(3000) }),
+      const [jioAutoRes, inRes, usRes] = await Promise.allSettled([
+        fetchJioSaavnAutocomplete(spellChecked),
+        fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(spellChecked)}&country=IN&media=music&entity=song,musicArtist&limit=6`, { signal: AbortSignal.timeout(2000) }),
+        fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(spellChecked)}&country=US&media=music&entity=song,musicArtist&limit=4`, { signal: AbortSignal.timeout(2000) }),
       ]);
+
+      const seenSongs = new Set<string>();
+      const seenArtists = new Set<string>();
+
+      if (jioAutoRes.status === 'fulfilled' && jioAutoRes.value) {
+        jioAutoRes.value.artists.forEach((a: any) => {
+          const ak = String(a.name || '').toLowerCase();
+          if (ak && !seenArtists.has(ak)) {
+            seenArtists.add(ak);
+            artists.push(a);
+          }
+        });
+        jioAutoRes.value.songs.forEach((s: any) => {
+          const k = `${String(s.title || '').toLowerCase()}::${String(s.artist || '').toLowerCase()}`;
+          if (s.title && !seenSongs.has(k)) {
+            seenSongs.add(k);
+            songs.push(s);
+          }
+        });
+        albums.push(...jioAutoRes.value.albums);
+        playlists.push(...jioAutoRes.value.playlists);
+      }
+
       const inData = inRes.status === 'fulfilled' && inRes.value.ok ? await inRes.value.json() : { results: [] };
       const usData = usRes.status === 'fulfilled' && usRes.value.ok ? await usRes.value.json() : { results: [] };
       const results = [...(inData.results || []), ...(usData.results || [])];
-      const seenSongs = new Set<string>();
-      const seenArtists = new Set<string>();
 
       results.forEach((item: any) => {
         if (item.wrapperType === 'track') {
@@ -140,43 +166,48 @@ export async function GET(request: Request) {
           });
         }
       });
-    } catch (itunesErr) {
-      console.warn('iTunes suggestions fallback error:', itunesErr);
+    } catch (fallbackErr) {
+      console.warn('Fast suggestions fallback error:', fallbackErr);
     }
   }
 
-  // 3. Query Local Database for Trigram / Script Matches
-  try {
-    const localMatches = await sql`
-      SELECT t.id, t.title, a.name as artist_name, al.images as album_images
-      FROM public.tracks t
-      JOIN public.artists a ON t.artist_id = a.id
-      LEFT JOIN public.albums al ON t.album_id = al.id
-      WHERE similarity(t.title, ${spellChecked}) > 0.12
-         OR similarity(a.name, ${spellChecked}) > 0.12
-      LIMIT 4
-    `;
-    localMatches.forEach((row: any) => {
-      let coverUrl = '';
-      if (row.album_images) {
-        try {
-          const imgs = typeof row.album_images === 'string' ? JSON.parse(row.album_images) : row.album_images;
-          coverUrl = imgs?.[0]?.url || '';
-        } catch {}
-      }
-      const isDuplicate = songs.some(s => s.title.toLowerCase() === row.title.toLowerCase());
-      if (!isDuplicate) {
-        songs.push({
-          id: row.id,
-          title: row.title,
-          artist: row.artist_name,
-          coverUrl,
-          type: 'song',
-        });
-      }
-    });
-  } catch {
-    // Graceful fallback
+  // 3. Query Local Database ONLY when DB is healthy, capped at 800ms
+  if (isDbAvailable()) {
+    try {
+      const localMatches = await Promise.race([
+        sql`
+          SELECT t.id, t.title, a.name as artist_name, al.images as album_images
+          FROM public.tracks t
+          JOIN public.artists a ON t.artist_id = a.id
+          LEFT JOIN public.albums al ON t.album_id = al.id
+          WHERE similarity(t.title, ${spellChecked}) > 0.12
+             OR similarity(a.name, ${spellChecked}) > 0.12
+          LIMIT 4
+        `,
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error('DB suggestion timeout')), 800)),
+      ]);
+      (localMatches as any[]).forEach((row: any) => {
+        let coverUrl = '';
+        if (row.album_images) {
+          try {
+            const imgs = typeof row.album_images === 'string' ? JSON.parse(row.album_images) : row.album_images;
+            coverUrl = imgs?.[0]?.url || '';
+          } catch {}
+        }
+        const isDuplicate = songs.some(s => s.title.toLowerCase() === row.title.toLowerCase());
+        if (!isDuplicate) {
+          songs.push({
+            id: row.id,
+            title: row.title,
+            artist: row.artist_name,
+            coverUrl,
+            type: 'song',
+          });
+        }
+      });
+    } catch (dbErr) {
+      markDbUnavailable(dbErr);
+    }
   }
 
   // Filter genres matching query

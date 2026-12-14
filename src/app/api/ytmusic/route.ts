@@ -11,6 +11,11 @@ import {
   fetchYtmBrowse,
   getInnertube,
 } from '@/services/ytmusic/innertubeService';
+import {
+  fetchJioSaavnAlbum,
+  fetchJioSaavnArtist,
+  fetchJioSaavnPlaylist,
+} from '@/services/jiosaavn';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -91,16 +96,28 @@ export async function GET(request: Request) {
       }
       case 'catalog_artist': {
         if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+        if (id.startsWith('jio_')) {
+          const jio = await fetchJioSaavnArtist(id);
+          return NextResponse.json(jio || { artist: null, tracks: [], albums: [] });
+        }
         if (id.startsWith('itunes_')) {
           const cleanId = id.replace(/^itunes_/, '');
-          const res = await fetch(`https://itunes.apple.com/lookup?id=${encodeURIComponent(cleanId)}&entity=song&limit=25`, {
-            signal: AbortSignal.timeout(5000),
-          });
-          if (!res.ok) return NextResponse.json({ artist: null, tracks: [] });
-          const data = await res.json();
+          const [songsRes, albumsRes] = await Promise.allSettled([
+            fetch(`https://itunes.apple.com/lookup?id=${encodeURIComponent(cleanId)}&entity=song&limit=25`, {
+              signal: AbortSignal.timeout(4000),
+            }),
+            fetch(`https://itunes.apple.com/lookup?id=${encodeURIComponent(cleanId)}&entity=album&limit=12`, {
+              signal: AbortSignal.timeout(4000),
+            }),
+          ]);
+          const data = songsRes.status === 'fulfilled' && songsRes.value.ok ? await songsRes.value.json() : { results: [] };
+          const albData = albumsRes.status === 'fulfilled' && albumsRes.value.ok ? await albumsRes.value.json() : { results: [] };
           const list = Array.isArray(data?.results) ? data.results : [];
           const artistEntry = list.find((r: any) => r.wrapperType === 'artist');
           const trackEntries = list.filter((r: any) => r.wrapperType === 'track');
+          const albEntries = (Array.isArray(albData?.results) ? albData.results : []).filter(
+            (r: any) => r.wrapperType === 'collection' || r.collectionType === 'Album'
+          );
           const heroImg = trackEntries[0]?.artworkUrl100?.replace('100x100bb', '600x600bb') || '';
           return NextResponse.json({
             artist: artistEntry
@@ -134,16 +151,24 @@ export async function GET(request: Request) {
               durationMs: t.trackTimeMillis || 200000,
               playable: true,
             })),
+            albums: albEntries.map((al: any) => ({
+              id: `itunes_alb_${al.collectionId}`,
+              title: al.collectionName,
+              subtitle: al.releaseDate ? String(al.releaseDate).slice(0, 4) : 'Album',
+              thumbnail: (al.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
+            })),
           });
         }
         if (id.startsWith('dz_')) {
           const cleanId = id.replace(/^dz_/, '');
-          const [artRes, topRes] = await Promise.allSettled([
-            fetch(`https://api.deezer.com/artist/${encodeURIComponent(cleanId)}`, { signal: AbortSignal.timeout(4500) }),
-            fetch(`https://api.deezer.com/artist/${encodeURIComponent(cleanId)}/top?limit=25`, { signal: AbortSignal.timeout(4500) }),
+          const [artRes, topRes, albRes] = await Promise.allSettled([
+            fetch(`https://api.deezer.com/artist/${encodeURIComponent(cleanId)}`, { signal: AbortSignal.timeout(4000) }),
+            fetch(`https://api.deezer.com/artist/${encodeURIComponent(cleanId)}/top?limit=25`, { signal: AbortSignal.timeout(4000) }),
+            fetch(`https://api.deezer.com/artist/${encodeURIComponent(cleanId)}/albums?limit=12`, { signal: AbortSignal.timeout(4000) }),
           ]);
           const art = artRes.status === 'fulfilled' && artRes.value.ok ? await artRes.value.json() : null;
           const top = topRes.status === 'fulfilled' && topRes.value.ok ? await topRes.value.json() : { data: [] };
+          const albs = albRes.status === 'fulfilled' && albRes.value.ok ? await albRes.value.json() : { data: [] };
           const tracks = (top.data || []).map((t: any) => ({
             id: `dz_${t.id}`,
             canonicalId: `dz_${t.id}`,
@@ -158,6 +183,12 @@ export async function GET(request: Request) {
             durationMs: (t.duration || 200) * 1000,
             playable: true,
           }));
+          const albums = (albs.data || []).map((al: any) => ({
+            id: `dz_${al.id}`,
+            title: al.title,
+            subtitle: al.release_date ? String(al.release_date).slice(0, 4) : 'Album',
+            thumbnail: al.cover_xl || al.cover_big || al.cover_medium || '',
+          }));
           return NextResponse.json({
             artist: art?.name
               ? {
@@ -170,12 +201,17 @@ export async function GET(request: Request) {
                 }
               : null,
             tracks,
+            albums,
           });
         }
-        return NextResponse.json({ artist: null, tracks: [] });
+        return NextResponse.json({ artist: null, tracks: [], albums: [] });
       }
       case 'catalog_album': {
         if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+        if (id.startsWith('jio_alb_') || id.startsWith('jio_')) {
+          const jioAlb = await fetchJioSaavnAlbum(id);
+          return NextResponse.json(jioAlb || { album: null, tracks: [] });
+        }
         if (id.startsWith('itunes_alb_')) {
           const cleanId = id.replace(/^itunes_alb_/, '');
           const res = await fetch(`https://itunes.apple.com/lookup?id=${encodeURIComponent(cleanId)}&entity=song`, {
@@ -256,6 +292,50 @@ export async function GET(request: Request) {
           });
         }
         return NextResponse.json({ album: null, tracks: [] });
+      }
+      case 'catalog_playlist': {
+        if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+        if (id.startsWith('jio_pl_') || id.startsWith('jio_')) {
+          const jioPl = await fetchJioSaavnPlaylist(id);
+          return NextResponse.json(jioPl || { playlist: null, tracks: [] });
+        }
+        if (id.startsWith('dz_pl_') || /^\d+$/.test(id)) {
+          const cleanId = id.replace(/^dz_pl_/, '');
+          const res = await fetch(`https://api.deezer.com/playlist/${encodeURIComponent(cleanId)}`, {
+            signal: AbortSignal.timeout(4000),
+          });
+          if (!res.ok) return NextResponse.json({ playlist: null, tracks: [] });
+          const pl = await res.json();
+          const cover = pl.picture_xl || pl.picture_big || '';
+          return NextResponse.json({
+            playlist: pl?.title
+              ? {
+                  id,
+                  title: pl.title,
+                  name: pl.title,
+                  owner: pl.creator?.name || 'Deezer',
+                  artworkUrl: cover,
+                  coverUrl: cover,
+                  totalTracks: pl.nb_tracks || pl.tracks?.data?.length || 0,
+                }
+              : null,
+            tracks: (pl.tracks?.data || []).map((t: any) => ({
+              id: `dz_${t.id}`,
+              canonicalId: `dz_${t.id}`,
+              source: 'deezer',
+              title: t.title,
+              artists: [t.artist?.name || 'Artist'],
+              artist: t.artist?.name || 'Artist',
+              album: t.album?.title || 'Single',
+              artworkUrl: t.album?.cover_xl || t.album?.cover_big || cover,
+              coverUrl: t.album?.cover_xl || t.album?.cover_big || cover,
+              duration: t.duration || 200,
+              durationMs: (t.duration || 200) * 1000,
+              playable: true,
+            })),
+          });
+        }
+        return NextResponse.json({ playlist: null, tracks: [] });
       }
       default:
         return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
