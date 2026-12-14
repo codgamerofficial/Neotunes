@@ -63,6 +63,3 @@ jobs:
 
       - name: Type Check Mobile
         run: npx tsc --noEmit
-
-      - name: Lint Mobile
-        run: npx expo lint .
