@@ -1,0 +1,79 @@
+{
+  "name": "neotunes-desktop",
+  "version": "1.0.0",
+  "description": "NeoTunes Studio Desktop for Windows 7, 8, 8.1, 10, and 11 (x64, x86 32-bit, ARM64)",
+  "main": "main.js",
+  "author": "Saswata Dey (codgamerofficial)",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:modern": "electron-builder --win",
+    "dist:legacy": "electron-builder --win --config electron-builder.win7.json",
+    "dist:all": "npm run dist:modern && npm run dist:legacy"
+  },
+  "devDependencies": {
+    "electron": "^35.7.5",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.neotunes.desktop",
+    "productName": "NeoTunes",
+    "copyright": "Copyright © 2026 Saswata Dey (NeoTunes)",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "splash.html",
+      "offline.html",
+      "assets/**/*",
+      "build/icon.ico",
+      "package.json"
+    ],
+    "protocols": [
+      {
+        "name": "NeoTunes Protocol",
+        "schemes": [
+          "neotunes"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "artifactName": "NeoTunes-${version}-${arch}-${target}.${ext}",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "ia32",
+            "arm64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64",
+            "ia32",
+            "arm64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "NeoTunes-Setup-${version}-Win10-11-Universal.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "NeoTunes"
+    },
+    "portable": {
+      "artifactName": "NeoTunes-Portable-${version}-Win10-11-${arch}.${ext}"
+    }
+  }
+}

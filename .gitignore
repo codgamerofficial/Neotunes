@@ -70,3 +70,15 @@ NeoTunes/.expo/
 NeoTunes/dist/
 NeoTunes/web-build/
 
+# windows desktop & build outputs
+windows/node_modules/
+windows/dist/
+windows/dist-legacy/
+*.exe
+*.msi
+*.blockmap
+*.apk
+tsconfig.tsbuildinfo
+dev*.log
+
+

@@ -1,0 +1,59 @@
+{
+  "appId": "com.neotunes.desktop",
+  "productName": "NeoTunes",
+  "copyright": "Copyright © 2026 Saswata Dey (NeoTunes)",
+  "electronVersion": "22.3.27",
+  "directories": {
+    "buildResources": "build",
+    "output": "dist-legacy"
+  },
+  "files": [
+    "main.js",
+    "preload.js",
+    "splash.html",
+    "offline.html",
+    "assets/**/*",
+    "build/icon.ico",
+    "package.json"
+  ],
+  "protocols": [
+    {
+      "name": "NeoTunes Protocol",
+      "schemes": [
+        "neotunes"
+      ]
+    }
+  ],
+  "win": {
+    "icon": "build/icon.ico",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64",
+          "ia32"
+        ]
+      },
+      {
+        "target": "portable",
+        "arch": [
+          "x64",
+          "ia32"
+        ]
+      }
+    ]
+  },
+  "nsis": {
+    "artifactName": "NeoTunes-Setup-1.0.0-Win7-8-Universal.${ext}",
+    "oneClick": false,
+    "perMachine": false,
+    "allowElevation": true,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "NeoTunes"
+  },
+  "portable": {
+    "artifactName": "NeoTunes-Portable-1.0.0-Win7-8-${arch}.${ext}"
+  }
+}

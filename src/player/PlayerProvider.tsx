@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { usePlaybackStore } from '@/store/playback-store';
 import { useSettingsStore } from '@/store/settings-store';
 import { mediaSession } from './MediaSession';
+import { getArtistName } from '@/types';
 import { neoAudioGraph } from '@/services/neocore/audioGraph';
 import { AutoplayCoordinator } from '@/services/AutoplayCoordinator';
 import {
@@ -48,7 +49,7 @@ export default function PlayerProvider({ children }: PlayerProviderProps) {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      navigator.serviceWorker.register('/sw.js').catch(() => { });
     }
 
     const unlock = () => {
@@ -82,14 +83,14 @@ export default function PlayerProvider({ children }: PlayerProviderProps) {
         .request('screen')
         .then((s: any) => {
           if (active) sentinel = s;
-          else s?.release?.().catch(() => {});
+          else s?.release?.().catch(() => { });
         })
-        .catch(() => {});
+        .catch(() => { });
     }
 
     return () => {
       active = false;
-      sentinel?.release?.().catch(() => {});
+      sentinel?.release?.().catch(() => { });
     };
   }, [isPlaying]);
 
@@ -276,12 +277,33 @@ export default function PlayerProvider({ children }: PlayerProviderProps) {
     return () => clearInterval(interval);
   }, []);
 
-  // Sync MediaSession metadata whenever track/play state changes
+  // Sync MediaSession metadata & Windows Desktop bridge whenever track/play state changes
   useEffect(() => {
     mediaSession.updateMetadata(currentTrack);
     if (currentTrack) {
       mediaSession.updatePlaybackState(isPlaying ? 'playing' : 'paused');
     }
+
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+    const title = currentTrack?.title || '';
+    const artist = currentTrack ? getArtistName(currentTrack.artists || currentTrack.artist) : '';
+    if (currentTrack && title) {
+      document.title = isPlaying
+        ? `${title}${artist ? ` — ${artist}` : ''} · NeoTunes`
+        : `${title}${artist ? ` — ${artist}` : ''} (Paused) · NeoTunes`;
+    } else {
+      document.title = 'NeoTunes — Liquid Glass Music Universe';
+    }
+
+    const desktopPayload = { isPlaying, title, artist };
+    const win = window as Window & {
+      neotunesDesktop?: {
+        notifyPlaybackState?: (payload: { isPlaying: boolean; title: string; artist: string }) => void;
+      };
+    };
+    win.neotunesDesktop?.notifyPlaybackState?.(desktopPayload);
+    window.dispatchEvent(new CustomEvent('neotunes:desktop-playback', { detail: desktopPayload }));
   }, [currentTrack, isPlaying]);
 
   // Broadcast live playback state to any popped-out /lyrics/stage Second-Screen windows
