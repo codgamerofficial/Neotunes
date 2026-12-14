@@ -48,6 +48,9 @@
     --selectionColor: #c11b2e;
 
     --labelDivider: rgba(255, 255, 255, 0.08);
+    --desktop-caption-right: 0px;
+    --desktop-caption-top: 0px;
+    --desktop-caption-height: 0px;
     --glassMaterialBackground: rgba(24, 24, 28, 0.78);
     --glassMaterialShadowColor: rgba(0, 0, 0, 0.62);
     --glassMaterialInnerStroke: #ffffff;
@@ -211,6 +214,20 @@
   * {
     border-color: var(--labelDivider);
     -webkit-tap-highlight-color: transparent;
+  }
+
+  html[data-desktop-overlay="true"] {
+    --desktop-caption-right: 148px;
+    --desktop-caption-top: 6px;
+    --desktop-caption-height: 36px;
+  }
+
+  .desktop-drag-region {
+    -webkit-app-region: drag;
+  }
+
+  .desktop-no-drag {
+    -webkit-app-region: no-drag;
   }
 
   html {

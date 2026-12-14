@@ -29,8 +29,10 @@ export interface KineticFrame {
   prevWords: KineticClusterWord[];
   heroWord: KineticClusterWord | null;
   nextWords: KineticClusterWord[];
+  prevLineText: string | null;
   subtitleText: string | null;
   upcomingLineText: string | null;
+  upcomingLines: string[];
 }
 
 const WORD_GLYPH_MAP: Record<string, string> = {
@@ -141,12 +143,64 @@ const WORD_GLYPH_MAP: Record<string, string> = {
   diamonds: '💎',
   gold: '✦',
   golden: '✦',
+  // Hindi & Hinglish expressive glyphs
+  dil: '❤️',
+  pyar: '♥',
+  pyaar: '♥',
+  ishq: '♥',
+  mohabbat: '♥',
+  chaand: '🌙',
+  chand: '🌙',
+  raat: '🌙',
+  sapna: '☁️',
+  sapne: '☁️',
+  khwab: '☁️',
+  aankhon: '👀',
+  naina: '👀',
+  barish: '🌧️',
+  baarish: '🌧️',
+  aag: '🔥',
+  taare: '✦',
+  sitare: '✦',
+  roshni: '✨',
+  'दिल': '❤️',
+  'प्यार': '♥',
+  'मोहब्बत': '♥',
+  'इश्क़': '♥',
+  'चाँद': '🌙',
+  'रात': '🌙',
+  'सपना': '☁️',
+  'सपने': '☁️',
+  'आँखें': '👀',
+  'बारिश': '🌧️',
+  'आग': '🔥',
+  'तारे': '✦',
+  // Bengali expressive glyphs
+  'ভালোবাসা': '♥',
+  'প্রেম': '♥',
+  'মন': '❤️',
+  'হৃদয়': '💓',
+  'চাঁদ': '🌙',
+  'রাত': '🌙',
+  'রাত্রি': '🌙',
+  'স্বপ্ন': '☁️',
+  'আলো': '✨',
+  'বৃষ্টি': '🌧️',
+  'তারা': '✦',
+  'ফুল': '🌹',
+  'আকাশ': '☁️',
+  'গান': '♪',
+  'সুর': '♪',
+  'চোখ': '👀',
+  'আগুন': '🔥',
+  'কান্না': '💧',
+  'অশ্রু': '💧',
 };
 
 function normalizeGlyphToken(raw: string): string {
   return raw
     .toLowerCase()
-    .replace(/^[^a-z0-9']+|[^a-z0-9']+$/gi, '');
+    .replace(/^[^\p{L}\p{M}\p{N}']+|[^\p{L}\p{M}\p{N}']+$/gu, '');
 }
 
 /**
@@ -290,8 +344,10 @@ export function computeKineticFrame(
       prevWords: [],
       heroWord: null,
       nextWords: [],
+      prevLineText: null,
       subtitleText: null,
       upcomingLineText: null,
+      upcomingLines: [],
     };
   }
 
@@ -300,6 +356,11 @@ export function computeKineticFrame(
     const first = lines[0] ?? null;
     const tokens = (first?.text || '').split(/\s+/).filter(Boolean);
     const mid = Math.floor(tokens.length / 2);
+    const upcomingPlain = lines
+      .slice(1)
+      .filter((l) => !l.isGap && l.text.trim())
+      .slice(0, 2)
+      .map((l) => l.text);
     return {
       hasLyrics: true,
       timingKind: 'plain',
@@ -353,8 +414,10 @@ export function computeKineticFrame(
         offsetX: 0,
         offsetY: 0,
       })),
+      prevLineText: null,
       subtitleText: options.translatedLines?.[0] || null,
-      upcomingLineText: lines[1]?.text || null,
+      upcomingLineText: upcomingPlain[0] || null,
+      upcomingLines: upcomingPlain,
     };
   }
 
@@ -366,6 +429,11 @@ export function computeKineticFrame(
     const firstStart = lines[firstVocalIdx]!.timeMs;
     if (firstStart > 1800) {
       const gapProgress = clamp(nowMs / Math.max(1, firstStart), 0, 1);
+      const upcomingIntro = lines
+        .slice(firstVocalIdx)
+        .filter((l) => !l.isGap && l.text.trim())
+        .slice(0, 2)
+        .map((l) => l.text);
       return {
         hasLyrics: true,
         timingKind,
@@ -381,8 +449,10 @@ export function computeKineticFrame(
         prevWords: [],
         heroWord: null,
         nextWords: [],
+        prevLineText: null,
         subtitleText: null,
-        upcomingLineText: lines[firstVocalIdx]!.text,
+        upcomingLineText: upcomingIntro[0] || null,
+        upcomingLines: upcomingIntro,
       };
     }
   }
@@ -394,7 +464,10 @@ export function computeKineticFrame(
   }
 
   const activeLine = lines[activeIdx] ?? null;
-  const nextVocal = lines.slice(activeIdx + 1).find((l) => !l.isGap) ?? null;
+  const prevVocal = [...lines.slice(0, activeIdx)].reverse().find((l) => !l.isGap) ?? null;
+  const nextVocals = lines.slice(activeIdx + 1).filter((l) => !l.isGap && l.text.trim());
+  const nextVocal = nextVocals[0] ?? null;
+  const upcomingLines = nextVocals.slice(0, 2).map((l) => l.text);
 
   // Explicit instrumental gap line OR natural dead-air instrumental break between sung phrases
   if (activeLine?.isGap) {
@@ -416,8 +489,10 @@ export function computeKineticFrame(
       prevWords: [],
       heroWord: null,
       nextWords: [],
+      prevLineText: prevVocal?.text || null,
       subtitleText: null,
-      upcomingLineText: nextVocal?.text || null,
+      upcomingLineText: upcomingLines[0] || null,
+      upcomingLines,
     };
   }
 
@@ -441,8 +516,10 @@ export function computeKineticFrame(
       prevWords: [],
       heroWord: null,
       nextWords: [],
+      prevLineText: activeLine.text || prevVocal?.text || null,
       subtitleText: null,
-      upcomingLineText: nextVocal.text,
+      upcomingLineText: upcomingLines[0] || null,
+      upcomingLines,
     };
   }
 
@@ -560,7 +637,9 @@ export function computeKineticFrame(
     prevWords,
     heroWord,
     nextWords,
+    prevLineText: prevVocal?.text || null,
     subtitleText,
-    upcomingLineText: nextVocal?.text || null,
+    upcomingLineText: upcomingLines[0] || null,
+    upcomingLines,
   };
 }

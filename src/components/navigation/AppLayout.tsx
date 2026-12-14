@@ -78,6 +78,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     root.setAttribute('data-oled', String(Boolean(oledDarkMode && effective === 'dark')));
     root.setAttribute('data-reduce-motion', String(Boolean(reduceMotion)));
     root.setAttribute('data-reduce-blur', String(Boolean(reduceBlur)));
+    const desktop = (window as Window & {
+      neotunesDesktop?: { hasTitleBarOverlay?: boolean; notifyTheme?: (theme: 'dark' | 'light') => void };
+    }).neotunesDesktop;
+    if (desktop?.hasTitleBarOverlay) {
+      root.setAttribute('data-desktop-overlay', 'true');
+    }
+    desktop?.notifyTheme?.(effective);
   }, [themeMode, accentColor, oledDarkMode, reduceMotion, reduceBlur]);
 
   // Initialize global audio coordinator events once

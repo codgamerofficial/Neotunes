@@ -359,11 +359,20 @@ export class MusicSearchService {
             const artistName = typeof s.artist === 'string' ? s.artist : (s.artist?.name || s.artists?.join(', ') || 'Unknown Artist');
             const artistArr = Array.isArray(s.artists) ? s.artists : [artistName];
             const artworkUrl = s.artworkUrl || s.coverUrl || s.album?.coverUrl || '';
+            const inferredSource =
+              s.source ||
+              (canonicalId.startsWith('jio_')
+                ? 'jiosaavn'
+                : canonicalId.startsWith('ytm_') || canonicalId.startsWith('yt_')
+                  ? 'youtube'
+                  : canonicalId.startsWith('dz_')
+                    ? 'deezer'
+                    : 'itunes');
 
             return {
               id: canonicalId,
               canonicalId,
-              source: s.source || (canonicalId.startsWith('ytm_') || canonicalId.startsWith('yt_') ? 'youtube' : 'itunes'),
+              source: inferredSource,
               sourceId: s.sourceId && /^[a-zA-Z0-9_-]{11}$/.test(s.sourceId) ? s.sourceId : undefined,
               title: s.title,
               artists: artistArr,
@@ -377,6 +386,8 @@ export class MusicSearchService {
               releaseDate: s.releaseDate,
               popularity: s.popularity || 50,
               score: s.score,
+              streamUrl: s.streamUrl || undefined,
+              previewUrl: s.previewUrl || undefined,
               playable: true,
               sourceType: s.sourceType || 'stream',
             } as Track;

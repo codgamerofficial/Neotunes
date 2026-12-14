@@ -19,7 +19,7 @@ import NeoTuneLogo from '@/components/navigation/NeoTuneLogo';
 import { Artwork } from '@/components/ui/Artwork';
 import { createClientBrowser } from '@/lib/supabase-browser';
 
-type PlatformTab = 'all' | 'android' | 'ios' | 'web';
+type PlatformTab = 'all' | 'android' | 'ios' | 'windows' | 'web';
 
 const PLATFORM_INFO: Record<
   PlatformTab,
@@ -33,9 +33,9 @@ const PLATFORM_INFO: Record<
 > = {
   all: {
     label: 'All Platforms',
-    badge: 'ANDROID • iOS • WEB UNIFIED',
+    badge: 'ANDROID • iOS • WINDOWS • WEB',
     title: 'One Sound Universe Everywhere',
-    desc: 'Your library, queues, kinetic lyrics, and listening stats move effortlessly across Android phones, iPhones, iPads, and Desktop browsers.',
+    desc: 'Your library, queues, kinetic lyrics, and listening stats move effortlessly across Android phones, iPhones, Windows PCs, and Desktop browsers.',
     cover: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=700&q=80',
   },
   android: {
@@ -52,10 +52,17 @@ const PLATFORM_INFO: Record<
     desc: 'Buttery Reanimated springs, Dynamic Lockscreen media controls, AirPlay fidelity, and haptic transport tuned for iOS.',
     cover: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/c3/97/35/c39735d1-9252-09fb-628d-19446d1490ee/8902894354222.jpg/600x600bb.jpg',
   },
+  windows: {
+    label: 'Windows Desktop',
+    badge: 'WIN 7 / 8 / 10 / 11 • MULTI-SCREEN',
+    title: 'Native Windows Studio & 2nd Screen',
+    desc: 'System tray player, Taskbar ThumbBar transport, global media keys, and dedicated 2nd-screen Kinetic Lyrics Stage for every Windows PC.',
+    cover: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=700&q=80',
+  },
   web: {
     label: 'Web Studio',
     badge: 'DUAL-DECK DSP & POP-OUT STAGE',
-    title: 'Desktop Audio Lab & 2nd Screen',
+    title: 'Browser Audio Lab & 2nd Screen',
     desc: 'Dual-Deck AutoMix transitions, 7-band Tone Pad EQ, Whisper/Karaoke vocal focus, Live Jam rooms, and a synced 2nd-screen Lyrics Stage.',
     cover: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=700&q=80',
   },
@@ -86,12 +93,12 @@ export default function WelcomePage() {
       </div>
 
       {/* Top Cross-Platform Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 w-full max-w-5xl mx-auto pt-1 z-10">
+      <header className="flex flex-wrap items-center justify-between gap-3 w-full max-w-5xl mx-auto pt-[max(0.25rem,var(--desktop-caption-top,0px))] pr-[var(--desktop-caption-right,0px)] z-10 desktop-drag-region">
         <NeoTuneLogo size="md" showText onClick={() => router.push('/')} />
 
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-mono text-[var(--keyColor)] font-bold shadow-sm backdrop-blur-xl">
           <Sparkles className="h-3 w-3 shrink-0" />
-          <span>ANDROID • iOS • WEB • HI-RES STUDIO</span>
+          <span>ANDROID • iOS • WINDOWS • WEB</span>
         </div>
       </header>
 
@@ -104,6 +111,7 @@ export default function WelcomePage() {
               { id: 'all', label: 'All Platforms', icon: Sparkles },
               { id: 'android', label: 'Android', icon: Smartphone },
               { id: 'ios', label: 'iOS', icon: Tablet },
+              { id: 'windows', label: 'Windows', icon: Monitor },
               { id: 'web', label: 'Web Studio', icon: Monitor },
             ] as const
           ).map((item) => {
@@ -196,7 +204,7 @@ export default function WelcomePage() {
               </div>
               <div className="text-left">
                 <div className="text-[9px] font-mono font-bold text-white/60 uppercase">Ecosystem</div>
-                <div className="text-[11px] font-extrabold text-white">Android · iOS · Web</div>
+                <div className="text-[11px] font-extrabold text-white">Android · iOS · Windows · Web</div>
               </div>
             </motion.div>
           </div>
@@ -271,7 +279,7 @@ export default function WelcomePage() {
 
       {/* Footer */}
       <footer className="text-center text-[11px] text-[var(--systemSecondary)] pt-4 border-t border-white/5 max-w-5xl mx-auto w-full z-10">
-        Available seamlessly on Android, iOS, and Web. By continuing, you agree to our{' '}
+        Available seamlessly on Android, iOS, Windows Desktop, and Web. By continuing, you agree to our{' '}
         <button
           type="button"
           onClick={() => router.push('/terms')}

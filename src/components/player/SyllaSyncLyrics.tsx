@@ -595,18 +595,30 @@ export default function SyllaSyncLyrics({ track, compact = false, onOpenStage }:
         /* Inline Kinetic Hero Word Spotlight Mode */
         <div className="relative flex-1 flex flex-col items-center justify-center text-center px-3 py-6 overflow-hidden">
           {kineticFrame.isInstrumentalGap ? (
-            <div className="space-y-3">
+            <div className="w-full max-w-sm px-4 py-3.5 rounded-2xl bg-black/35 border border-white/10 backdrop-blur-xl space-y-2.5">
               <div className="flex items-center justify-center gap-2">
-                {[0, 1, 2].map((dot) => (
+                {[0, 1, 2, 3].map((dot) => (
                   <span
                     key={dot}
-                    className="w-2.5 h-2.5 rounded-full bg-white animate-pulse"
-                    style={{ animationDelay: `${dot * 180}ms` }}
+                    className="w-1.5 h-4 rounded-full bg-[var(--keyColor,#fa586a)] animate-pulse"
+                    style={{ animationDelay: `${dot * 160}ms` }}
                   />
                 ))}
               </div>
-              {kineticFrame.upcomingLineText && (
-                <p className="text-xs text-white/55 italic max-w-xs">Next: “{kineticFrame.upcomingLineText}”</p>
+              {kineticFrame.upcomingLines.length > 0 && (
+                <div className="space-y-1">
+                  <div className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-[var(--keyColor,#fa586a)]">
+                    Coming Up
+                  </div>
+                  {kineticFrame.upcomingLines.map((lineTxt, i) => (
+                    <p
+                      key={i}
+                      className={`${i === 0 ? 'text-xs font-bold text-white/90' : 'text-[11px] text-white/50'} line-clamp-1`}
+                    >
+                      {lineTxt}
+                    </p>
+                  ))}
+                </div>
               )}
             </div>
           ) : (
@@ -788,7 +800,7 @@ export default function SyllaSyncLyrics({ track, compact = false, onOpenStage }:
               }`}
             >
               <div
-                className={`font-sans font-bold leading-[1.2] tracking-tight ${
+                className={`font-sans font-bold leading-[1.34] py-0.5 tracking-tight ${
                   compact ? 'text-xl sm:text-2xl' : 'text-[26px] sm:text-[32px] lg:text-[36px]'
                 }`}
               >

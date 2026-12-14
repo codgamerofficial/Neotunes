@@ -18,7 +18,7 @@ export default function PlayerHeader({
   const router = useRouter();
 
   return (
-    <header className="w-full shrink-0 z-20 select-none px-4 sm:px-6 pt-[clamp(4px,1vh,12px)] pb-[clamp(2px,0.5vh,6px)]">
+    <header className="w-full shrink-0 z-20 select-none pl-4 sm:pl-6 pr-[calc(1rem+var(--desktop-caption-right,0px))] sm:pr-[calc(1.5rem+var(--desktop-caption-right,0px))] pt-[max(clamp(4px,1vh,12px),var(--desktop-caption-top,0px))] pb-[clamp(2px,0.5vh,6px)] desktop-drag-region">
       {/* Mobile Dismiss Pill Handle */}
       {!isDesktop && (
         <div

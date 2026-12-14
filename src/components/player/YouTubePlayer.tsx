@@ -655,7 +655,9 @@ export default function YouTubePlayer() {
         }
       }
 
-      // 3. Extract same-origin HTTP Range Audio stream (/api/stream?videoId=) so HTML5 <audio> plays seamlessly in background when screen turns off
+      // 3. Fast CDN / Stream JSON fast-path + same-origin /api/stream proxy
+      let directIsCorsSafe = true;
+      let directFallbackProxyUrl: string | null = null;
       if (!directUrl) {
         if (currentTrack.sourceId && currentTrack.sourceId.length === 11) {
           resolvedYoutubeId = currentTrack.sourceId;
@@ -667,16 +669,48 @@ export default function YouTubePlayer() {
           resolvedYoutubeId = store.streamCache[currentTrack.id];
         }
 
-        if (!resolvedYoutubeId && currentTrack.source !== 'local') {
+        const artistForQuery = getArtistName(currentTrack.artists || currentTrack.artist);
+        const buildProxyUrl = (vid?: string) => {
+          const qp = new URLSearchParams();
+          if (vid) qp.set('videoId', vid);
+          if (currentTrack.title) qp.set('title', currentTrack.title);
+          if (artistForQuery) qp.set('artist', artistForQuery);
+          return `/api/stream?${qp.toString()}`;
+        };
+
+        // Try direct public CDN audio first on non-Android desktop/web so track loads & seeks without serverless proxy overhead
+        if (currentTrack.source !== 'local' && !(typeof window !== 'undefined' && (window as any).Capacitor?.Plugins?.AudioDevice)) {
+          try {
+            const jsonUrl = `${buildProxyUrl(resolvedYoutubeId)}&mode=json`;
+            const jsonRes = await fetch(jsonUrl, { signal: AbortSignal.timeout(2600) });
+            if (activeTrackIdRef.current !== requestTrackId) return;
+            if (jsonRes.ok) {
+              const meta = await jsonRes.json();
+              if (meta?.url && meta?.directSafe) {
+                directUrl = meta.url;
+                directFallbackProxyUrl = buildProxyUrl(resolvedYoutubeId);
+                directIsCorsSafe = false; // Play cleanly on bypassDeck if public CDN lacks CORS headers, avoiding proxy bottlenecks
+                directSourceName = 'NeoTunes 320k CDN';
+                directCodec = meta.mimeType?.includes('mp4') ? 'AAC 320 • Direct CDN' : 'MP3 / AAC • Direct CDN';
+                directContainer = 'High-Speed Audio CDN';
+                directBitrate = 320;
+                directSampleRate = neoAudioGraph.getSampleRate() ?? 48000;
+                directBitDepth = 16;
+                directLossless = false;
+              }
+            }
+          } catch { }
+        }
+
+        if (!directUrl && !resolvedYoutubeId && currentTrack.source !== 'local') {
           if (resolvingIdRef.current !== currentTrack.id) {
             resolvingIdRef.current = currentTrack.id;
             store.setIsLoadingStream(true);
             store.setPlaybackStatus('connecting');
             try {
-              const artistName = getArtistName(currentTrack.artists || currentTrack.artist);
-              const q = `${currentTrack.title} ${artistName}`.trim();
+              const q = `${currentTrack.title} ${artistForQuery}`.trim();
               const res = await fetch(
-                `/api/youtube/search?q=${encodeURIComponent(q)}&title=${encodeURIComponent(currentTrack.title)}&artist=${encodeURIComponent(artistName)}&trackId=${encodeURIComponent(currentTrack.id)}`
+                `/api/youtube/search?q=${encodeURIComponent(q)}&title=${encodeURIComponent(currentTrack.title)}&artist=${encodeURIComponent(artistForQuery)}&trackId=${encodeURIComponent(currentTrack.id)}`
               );
               if (activeTrackIdRef.current !== requestTrackId) return;
               const data = await res.json();
@@ -695,7 +729,7 @@ export default function YouTubePlayer() {
 
         if (activeTrackIdRef.current !== requestTrackId) return;
 
-        if (resolvedYoutubeId) {
+        if (!directUrl && resolvedYoutubeId) {
           const nativeHit = await resolveNativeAndroidStream(resolvedYoutubeId);
           if (activeTrackIdRef.current !== requestTrackId) return;
           if (nativeHit?.url) {
@@ -708,8 +742,7 @@ export default function YouTubePlayer() {
             directBitDepth = 16;
             directLossless = false;
           } else {
-            const artistForQuery = getArtistName(currentTrack.artists || currentTrack.artist);
-            directUrl = `/api/stream?videoId=${encodeURIComponent(resolvedYoutubeId)}&title=${encodeURIComponent(currentTrack.title)}&artist=${encodeURIComponent(artistForQuery)}`;
+            directUrl = buildProxyUrl(resolvedYoutubeId);
             directSourceName = 'NeoTunes Direct Audio';
             directCodec = 'AAC-LC • Background Safe';
             directContainer = 'MP4 Audio Stream';
@@ -731,7 +764,7 @@ export default function YouTubePlayer() {
         const fadeSec = settings.crossfadeEnabled ? store.crossfade || settings.crossfadeDuration : 0;
         const prevMix = estimateTrackMixProfile(currentTrack.id, currentTrack.duration || 200, currentTrack.genre || '');
         const nextPlan = planDjTransition(prevMix, prevMix, settings.automixMode, fadeSec, currentTrack.duration || 200);
-        const isCorsSafe = true;
+        const isCorsSafe = directIsCorsSafe;
 
         store.setNerdStats({
           sourceName: directSourceName,
@@ -757,10 +790,9 @@ export default function YouTubePlayer() {
 
         if (activeTrackIdRef.current !== requestTrackId) return;
 
-        // If Android /_native_audio proxy failed during load, cascade cleanly to /api/stream
-        if (!playOutcome.ok && directUrl.includes('/_native_audio') && resolvedYoutubeId) {
-          const artistForQuery = getArtistName(currentTrack.artists || currentTrack.artist);
-          const fallbackProxyUrl = `/api/stream?videoId=${encodeURIComponent(resolvedYoutubeId)}&title=${encodeURIComponent(currentTrack.title)}&artist=${encodeURIComponent(artistForQuery)}`;
+        // If CDN direct stream or Android /_native_audio proxy failed during load, cascade cleanly to /api/stream
+        if (!playOutcome.ok && (directFallbackProxyUrl || (directUrl.includes('/_native_audio') && resolvedYoutubeId))) {
+          const fallbackProxyUrl = directFallbackProxyUrl || `/api/stream?videoId=${encodeURIComponent(resolvedYoutubeId || '')}&title=${encodeURIComponent(currentTrack.title)}&artist=${encodeURIComponent(getArtistName(currentTrack.artists || currentTrack.artist))}`;
           playOutcome = await neoAudioGraph.loadAndPlay(fallbackProxyUrl, {
             crossfadeSec: fadeSec,
             playbackRate: store.playbackRate,

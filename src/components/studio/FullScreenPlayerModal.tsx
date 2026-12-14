@@ -198,7 +198,7 @@ export default function FullScreenPlayerModal() {
         <>
 
       {/* Top Chrome Bar */}
-      <div className="flex items-center justify-between gap-2 px-3 sm:px-8 pt-[max(env(safe-area-inset-top,14px),14px)] sm:pt-5 pb-2 z-10 shrink-0">
+      <div className="flex items-center justify-between gap-2 pl-3 sm:pl-8 pr-[calc(0.75rem+var(--desktop-caption-right,0px))] sm:pr-[calc(2rem+var(--desktop-caption-right,0px))] pt-[max(env(safe-area-inset-top,14px),14px,var(--desktop-caption-top,0px))] sm:pt-[max(1.25rem,var(--desktop-caption-top,0px))] pb-2 z-10 shrink-0 desktop-drag-region">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"

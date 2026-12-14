@@ -290,8 +290,33 @@ function buildAppMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+function parseStartupIntent(argv) {
+  const args = Array.isArray(argv) ? argv : [];
+  let targetPath = '/';
+  let openStage = args.includes('--lyrics-stage');
+
+  if (args.includes('--search')) {
+    targetPath = '/search';
+  }
+  const deepLink = args.find((a) => typeof a === 'string' && a.startsWith('neotunes://'));
+  if (deepLink) {
+    try {
+      const cleaned = deepLink.replace(/^neotunes:\/\//i, '');
+      if (cleaned.startsWith('lyrics/stage')) {
+        openStage = true;
+      } else if (cleaned) {
+        targetPath = cleaned.startsWith('/') ? cleaned : `/${cleaned}`;
+      }
+    } catch {
+      // Ignore malformed deep link
+    }
+  }
+  return { targetPath, openStage };
+}
+
 function openLyricsStageWindow() {
   if (stageWindow && !stageWindow.isDestroyed()) {
+    if (stageWindow.isMinimized()) stageWindow.restore();
     stageWindow.show();
     stageWindow.focus();
     return;
@@ -299,8 +324,8 @@ function openLyricsStageWindow() {
 
   const winInfo = getWindowsVersionInfo();
   const stageOpts = {
-    width: 960,
-    height: 620,
+    width: 1020,
+    height: 660,
     minWidth: 480,
     minHeight: 360,
     title: 'NeoTunes — Kinetic Lyrics Stage',
@@ -309,17 +334,41 @@ function openLyricsStageWindow() {
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
+      additionalArguments: winInfo.isWin10OrNewer ? ['--neotunes-caption-overlay=1'] : [],
       contextIsolation: true,
       nodeIntegration: false,
+      backgroundThrottling: false,
     },
   };
 
   if (winInfo.isWin10OrNewer) {
     stageOpts.titleBarStyle = 'hidden';
-    stageOpts.titleBarOverlay = { color: '#05070b', symbolColor: '#f5f5f7', height: 32 };
+    stageOpts.titleBarOverlay = { color: '#00000000', symbolColor: '#f5f5f7', height: 34 };
   }
 
   stageWindow = new BrowserWindow(stageOpts);
+  stageWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      shell.openExternal(url).catch(() => {});
+    }
+    return { action: 'deny' };
+  });
+  stageWindow.webContents.on('did-finish-load', () => {
+    if (stageWindow && !stageWindow.isDestroyed()) {
+      injectCompatibilityStyles(stageWindow.webContents);
+    }
+  });
+  stageWindow.webContents.on('did-navigate-in-page', () => {
+    if (stageWindow && !stageWindow.isDestroyed()) {
+      injectCompatibilityStyles(stageWindow.webContents);
+    }
+  });
+  stageWindow.webContents.on('did-fail-load', (_event, errorCode, _desc, validatedUrl, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3) return;
+    if (validatedUrl && !validatedUrl.startsWith('file://') && stageWindow && !stageWindow.isDestroyed()) {
+      stageWindow.loadFile(path.join(__dirname, 'offline.html'));
+    }
+  });
   stageWindow.loadURL(`${currentBaseUrl}/lyrics/stage`);
   stageWindow.on('closed', () => {
     stageWindow = null;
@@ -350,16 +399,30 @@ function injectCompatibilityStyles(wc) {
   const winInfo = getWindowsVersionInfo();
   const chromeMajor = getChromiumMajor();
 
-  // Add subtle drag strip on Win 10/11 hidden titlebar without blocking clicks on buttons/inputs
+  // Add subtle drag strip on Win 10/11 hidden titlebar & enforce safe right caption inset without blocking buttons
   if (winInfo.isWin10OrNewer) {
+    wc.executeJavaScript(`
+      try {
+        document.documentElement.setAttribute('data-desktop-overlay', 'true');
+        document.documentElement.style.setProperty('--desktop-caption-right', '148px');
+        document.documentElement.style.setProperty('--desktop-caption-top', '6px');
+        document.documentElement.style.setProperty('--desktop-caption-height', '36px');
+      } catch {}
+    `).catch(() => {});
+
     wc.insertCSS(`
+      :root {
+        --desktop-caption-right: 148px !important;
+        --desktop-caption-top: 6px !important;
+        --desktop-caption-height: 36px !important;
+      }
       body::before {
         content: "";
         position: fixed;
         top: 0;
         left: 0;
-        right: 140px;
-        height: 22px;
+        right: 152px;
+        height: 26px;
         -webkit-app-region: drag;
         z-index: 9998;
         pointer-events: none;
@@ -380,7 +443,7 @@ function injectCompatibilityStyles(wc) {
   }
 }
 
-async function createWindows() {
+async function createWindows(startupIntent = { targetPath: '/', openStage: false }) {
   const winInfo = getWindowsVersionInfo();
   const iconPath = resolveAppIconPath();
 
@@ -412,6 +475,7 @@ async function createWindows() {
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
+      additionalArguments: winInfo.isWin10OrNewer ? ['--neotunes-caption-overlay=1'] : [],
       contextIsolation: true,
       nodeIntegration: false,
       backgroundThrottling: false, // Keep audio clock + lyrics smooth when minimized to tray
@@ -421,7 +485,7 @@ async function createWindows() {
   if (winInfo.isWin10OrNewer) {
     mainOpts.titleBarStyle = 'hidden';
     mainOpts.titleBarOverlay = {
-      color: '#090b10',
+      color: '#00000000',
       symbolColor: '#f5f5f7',
       height: 34,
     };
@@ -456,6 +520,12 @@ async function createWindows() {
     }
   });
 
+  mainWindow.webContents.on('did-navigate-in-page', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      injectCompatibilityStyles(mainWindow.webContents);
+    }
+  });
+
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, _desc, validatedUrl, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return;
     if (validatedUrl && !validatedUrl.startsWith('file://')) {
@@ -479,7 +549,11 @@ async function createWindows() {
     }
   });
 
-  mainWindow.loadURL(currentBaseUrl);
+  const initialPath = startupIntent?.targetPath && startupIntent.targetPath !== '/' ? startupIntent.targetPath : '';
+  mainWindow.loadURL(`${currentBaseUrl}${initialPath}`);
+  if (startupIntent?.openStage) {
+    openLyricsStageWindow();
+  }
 
   // Fallback splash timeout if network takes long
   setTimeout(() => {
@@ -568,15 +642,16 @@ if (!app.isDefaultProtocolClient('neotunes')) {
 }
 
 app.on('second-instance', (_event, argv) => {
-  if (mainWindow) {
+  const intent = parseStartupIntent(argv);
+  if (mainWindow && !mainWindow.isDestroyed()) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     mainWindow.focus();
-    if (argv.includes('--search')) {
-      mainWindow.loadURL(`${currentBaseUrl}/search`);
+    if (intent.targetPath && intent.targetPath !== '/') {
+      mainWindow.loadURL(`${currentBaseUrl}${intent.targetPath}`);
     }
   }
-  if (argv.includes('--lyrics-stage')) {
+  if (intent.openStage) {
     openLyricsStageWindow();
   }
 });
@@ -599,6 +674,23 @@ ipcMain.on('desktop:playback-state', (_event, payload) => {
   updateTrayMenu();
 });
 
+ipcMain.on('desktop:media-command', (_event, cmd) => {
+  if (typeof cmd === 'string' && cmd) {
+    sendMediaCommandToRenderer(cmd);
+  }
+});
+
+ipcMain.on('desktop:theme-changed', (_event, theme) => {
+  if (!getWindowsVersionInfo().isWin10OrNewer) return;
+  const symbolColor = theme === 'light' ? '#111827' : '#f5f5f7';
+  try {
+    mainWindow?.setTitleBarOverlay?.({ color: '#00000000', symbolColor, height: 34 });
+    stageWindow?.setTitleBarOverlay?.({ color: '#00000000', symbolColor: '#f5f5f7', height: 34 });
+  } catch {
+    // Graceful skip if Electron 22 legacy environment lacks dynamic setTitleBarOverlay
+  }
+});
+
 ipcMain.on('desktop:open-lyrics-stage', () => openLyricsStageWindow());
 
 ipcMain.on('desktop:retry-connect', async () => {
@@ -614,13 +706,15 @@ ipcMain.on('desktop:switch-server', (_event, mode) => {
   }
 });
 
-app.whenReady().then(async () => {
-  buildAppMenu();
-  await createWindows();
-  registerSystemTray();
-  registerGlobalMediaKeys();
-  registerTaskbarJumpList();
-});
+if (gotLock) {
+  app.whenReady().then(async () => {
+    buildAppMenu();
+    await createWindows(parseStartupIntent(process.argv));
+    registerSystemTray();
+    registerGlobalMediaKeys();
+    registerTaskbarJumpList();
+  });
+}
 
 app.on('before-quit', () => {
   isQuitting = true;

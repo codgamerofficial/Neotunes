@@ -137,7 +137,26 @@ describe('NeoTunes SyllaSync Lyrics & Clock', () => {
     expect(frame.heroWord?.text).toBe('home');
     expect(frame.heroWord?.glyph).toBe('🏠');
     expect(frame.prevWords.length).toBeGreaterThan(0);
+    expect(frame.upcomingLines).toContain('You set me free');
     expect(getWordAccentGlyph('love,')).toBe('♥');
     expect(getWordAccentGlyph('glove')).toBeNull();
+    expect(getWordAccentGlyph('ভালোবাসা!')).toBe('♥');
+    expect(getWordAccentGlyph('दिल')).toBe('❤️');
+  });
+
+  it('handles Bengali and Hindi Unicode syllable weighting cleanly across instrumental gaps and line transitions', () => {
+    const indicLines = parseLrcLyrics('[00:08.00]ফুলে কাঁটা সয় যদি\n[00:12.00]মনে কেন সয় না\n[00:20.00]बेसबर हैं दिल की सारी ख्वाहिशें');
+    const enriched = ensureLineWords(indicLines, 'line');
+    expect(enriched[0]?.words.map((w) => w.text)).toEqual(['ফুলে', 'কাঁটা', 'সয়', 'যদি']);
+
+    const introGap = computeKineticFrame(enriched, 2500, { timingKind: 'line' });
+    expect(introGap.isInstrumentalGap).toBe(true);
+    expect(introGap.upcomingLines).toEqual(['ফুলে কাঁটা সয় যদি', 'মনে কেন সয় না']);
+
+    const secondLineStart = enriched[1]?.words[0]?.startMs ?? 12000;
+    const activeFrame = computeKineticFrame(enriched, secondLineStart + 10, { timingKind: 'line' });
+    expect(activeFrame.isInstrumentalGap).toBe(false);
+    expect(activeFrame.prevLineText).toBe('ফুলে কাঁটা সয় যদি');
+    expect(activeFrame.upcomingLines).toEqual(['মনে কেন সয় না', 'बेसबर हैं दिल की सारी ख्वाहिशें'].slice(1));
   });
 });

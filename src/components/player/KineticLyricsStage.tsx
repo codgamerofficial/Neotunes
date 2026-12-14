@@ -667,21 +667,21 @@ export default function KineticLyricsStage({
         showEdgeGlow={lyricsShowEdgeGlow}
       />
 
-      {/* Poster Split Giant Editorial Watermark (Video 2 left-screen vibe) */}
+      {/* Poster Split Giant Editorial Watermark */}
       {lyricsVisualStyle === 'poster' && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-3 sm:top-6 flex justify-center overflow-hidden z-[1] opacity-40"
+          className="pointer-events-none absolute inset-x-0 top-14 sm:top-16 flex justify-center overflow-hidden z-[1] opacity-28"
         >
-          <span className="text-[14vw] sm:text-[11vw] font-black uppercase tracking-tighter leading-none text-transparent bg-clip-text bg-gradient-to-b from-amber-300/70 via-rose-400/50 to-transparent whitespace-nowrap">
+          <span className="text-[12vw] sm:text-[9.5vw] font-black uppercase tracking-tighter leading-none text-transparent bg-clip-text bg-gradient-to-b from-amber-300/75 via-rose-400/50 to-transparent whitespace-nowrap">
             {displayTitle}
           </span>
         </div>
       )}
 
-      {/* Auto-Hiding Top Bar */}
+      {/* Auto-Hiding Top Bar (reserves space for Windows Desktop titleBarOverlay caption controls) */}
       <header
-        className={`relative z-30 flex items-center justify-between gap-3 px-4 sm:px-8 pt-[max(env(safe-area-inset-top,14px),14px)] sm:pt-5 transition-opacity duration-500 ${
+        className={`relative z-30 flex items-center justify-between gap-3 pl-4 sm:pl-8 pr-[calc(1rem+var(--desktop-caption-right,0px))] sm:pr-[calc(2rem+var(--desktop-caption-right,0px))] pt-[max(env(safe-area-inset-top,14px),14px,var(--desktop-caption-top,0px))] sm:pt-[max(1.25rem,var(--desktop-caption-top,0px))] transition-opacity duration-500 desktop-drag-region ${
           hudVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       >
@@ -731,7 +731,7 @@ export default function KineticLyricsStage({
               title={opt.hint}
               className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
                 lyricsVisualStyle === opt.id
-                  ? 'bg-white text-black shadow-md'
+                  ? 'bg-white/95 text-black shadow-md'
                   : 'text-white/75 hover:text-white hover:bg-white/10'
               }`}
             >
@@ -741,12 +741,12 @@ export default function KineticLyricsStage({
         </div>
 
         {/* Right Quick Stage Controls */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0 desktop-no-drag">
           {!isSecondScreen && (
             <button
               type="button"
               onClick={handlePopOutSecondScreen}
-              className="h-9 px-3 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold flex items-center gap-1.5 backdrop-blur-xl cursor-pointer transition-colors"
+              className="h-9 px-3 rounded-full bg-black/40 hover:bg-white/15 border border-white/15 text-[11px] font-semibold flex items-center gap-1.5 backdrop-blur-xl cursor-pointer transition-colors"
               title="Open Synced Second-Screen Stage"
             >
               <Monitor className="h-3.5 w-3.5 text-[var(--keyColor,#fa586a)]" />
@@ -758,8 +758,8 @@ export default function KineticLyricsStage({
             onClick={() => setShowToolsTray((v) => !v)}
             className={`h-9 w-9 rounded-full border flex items-center justify-center backdrop-blur-xl cursor-pointer transition-colors ${
               showToolsTray
-                ? 'bg-white text-black border-white'
-                : 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+                ? 'bg-[var(--keyColorBG,#fa233b)] text-white border-[var(--keyColor,#fa586a)] shadow-[0_0_16px_rgba(var(--keyColor-rgb),0.45)]'
+                : 'bg-black/40 hover:bg-white/15 border-white/15 text-white'
             }`}
             title="Lyrics & Stage Settings"
             aria-label="Lyrics and Stage Settings"
@@ -769,7 +769,7 @@ export default function KineticLyricsStage({
           <button
             type="button"
             onClick={toggleBrowserFs}
-            className="h-9 w-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center backdrop-blur-xl cursor-pointer transition-colors"
+            className="h-9 w-9 rounded-full bg-black/40 hover:bg-white/15 border border-white/15 flex items-center justify-center backdrop-blur-xl cursor-pointer transition-colors"
             title="Toggle Fullscreen (F)"
             aria-label="Toggle Fullscreen"
           >
@@ -934,14 +934,14 @@ export default function KineticLyricsStage({
         )}
       </AnimatePresence>
 
-      {/* Ambient Lock-Screen Date & Clock (Video 1 & Video 2 signature) */}
-      {lyricsShowClock && lyricsVisualStyle !== 'sing' && (
-        <div className="relative z-10 flex flex-col items-center justify-center pt-2 sm:pt-4 pointer-events-none select-none">
-          <span className="text-[11px] sm:text-xs font-semibold tracking-wide text-white/75 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
+      {/* Ambient Lock-Screen Date & Clock */}
+      {lyricsShowClock && lyricsVisualStyle !== 'sing' && lyricsVisualStyle !== 'poster' && (
+        <div className="relative z-10 flex flex-col items-center justify-center pt-1.5 sm:pt-3 pointer-events-none select-none shrink-0">
+          <span className="text-[11px] sm:text-xs font-semibold tracking-wider text-white/70 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
             {dateLabel}
           </span>
           <span
-            className="text-[48px] sm:text-[68px] lg:text-[84px] font-bold leading-none tracking-tight text-white/80 tabular-nums drop-shadow-[0_6px_28px_rgba(0,0,0,0.45)]"
+            className="text-[36px] sm:text-[48px] lg:text-[58px] font-bold leading-none tracking-tight text-white/80 tabular-nums drop-shadow-[0_6px_28px_rgba(0,0,0,0.45)]"
             style={{ fontVariantNumeric: 'tabular-nums' }}
           >
             {timeLabel}
@@ -1029,7 +1029,7 @@ export default function KineticLyricsStage({
                     line.alignment === 'end' ? 'text-right' : 'text-left'
                   }`}
                 >
-                  <div className="font-bold leading-[1.18] tracking-tight text-2xl sm:text-4xl lg:text-[44px]">
+                  <div className="font-bold leading-[1.35] py-0.5 tracking-tight text-2xl sm:text-4xl lg:text-[44px]">
                     {timingKind !== 'plain' && line.words.length > 0 ? (
                       <span className="inline-flex flex-wrap gap-x-3 gap-y-1">
                         {line.words.map((w, wi) => {
@@ -1077,35 +1077,69 @@ export default function KineticLyricsStage({
             })}
           </div>
         ) : frame.isInstrumentalGap ? (
-          /* INSTRUMENTAL INTERLUDE / INTRO WARP STATE */
-          <div className="flex flex-col items-center justify-center text-center space-y-5 max-w-2xl">
-            <div className="flex items-center gap-3">
-              {[0, 1, 2].map((dot) => (
+          /* INSTRUMENTAL INTERLUDE / INTRO SHOWCASE */
+          <div className="w-full max-w-xl flex flex-col items-center justify-center text-center gap-4 px-4">
+            <motion.div
+              animate={{ scale: isPlaying ? [1, 1.03, 1] : 0.96 }}
+              transition={{ repeat: Infinity, duration: 3.2, ease: 'easeInOut' }}
+              className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.75)] ring-1 ring-white/25"
+            >
+              <Artwork source={artUrl || undefined} variant="hero" className="w-full h-full object-cover" alt={displayTitle} />
+            </motion.div>
+
+            <div className="space-y-0.5 max-w-md">
+              <p className="text-base sm:text-lg font-extrabold text-white tracking-tight truncate">{displayTitle}</p>
+              <p className="text-xs sm:text-sm font-medium text-white/65 truncate">{trackArtist}</p>
+            </div>
+
+            <div className="flex items-center gap-2.5 pt-1">
+              {[0, 1, 2, 3].map((dot) => (
                 <motion.span
                   key={dot}
-                  animate={{ scale: [0.85, 1.35, 0.85], opacity: [0.45, 1, 0.45] }}
-                  transition={{ repeat: Infinity, duration: 1.5, delay: dot * 0.22 }}
-                  className="w-3.5 h-3.5 rounded-full bg-white shadow-[0_0_20px_rgba(255,255,255,0.8)]"
+                  animate={
+                    isPlaying
+                      ? { scaleY: [0.45, 1.25, 0.55], opacity: [0.55, 1, 0.55] }
+                      : { scaleY: 0.5, opacity: 0.45 }
+                  }
+                  transition={{ repeat: Infinity, duration: 1.15, delay: dot * 0.16 }}
+                  className="w-1.5 h-5 rounded-full bg-[var(--keyColor,#fa586a)] shadow-[0_0_14px_rgba(var(--keyColor-rgb),0.75)]"
                 />
               ))}
+              <span className="ml-1 text-[10px] font-bold uppercase tracking-[0.2em] text-white/65">
+                {frame.nextCueInSec > 1 ? `Vocals in ${frame.nextCueInSec}s` : 'Instrumental'}
+              </span>
             </div>
-            <div className="w-40 h-1 rounded-full bg-white/15 overflow-hidden">
+
+            <div className="w-48 h-1.5 rounded-full bg-white/15 overflow-hidden">
               <div
-                className="h-full bg-white rounded-full transition-all duration-150"
+                className="h-full bg-[var(--keyColor,#fa586a)] rounded-full transition-all duration-150"
                 style={{ width: `${Math.round(frame.gapProgress * 100)}%` }}
               />
             </div>
-            {frame.upcomingLineText && (
-              <p className="text-sm sm:text-base font-medium text-white/55 italic line-clamp-2 px-4">
-                Next: “{frame.upcomingLineText}”
-              </p>
+
+            {frame.upcomingLines.length > 0 && (
+              <div className="w-full max-w-lg px-5 py-3.5 rounded-2xl bg-black/40 border border-white/12 backdrop-blur-2xl shadow-xl space-y-1">
+                <div className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-[var(--keyColor,#fa586a)]">
+                  Coming Up
+                </div>
+                {frame.upcomingLines.map((lineTxt, idx) => (
+                  <p
+                    key={idx}
+                    className={`${
+                      idx === 0 ? 'text-sm sm:text-base font-bold text-white/92' : 'text-xs sm:text-sm font-medium text-white/55'
+                    } line-clamp-2 leading-relaxed`}
+                  >
+                    {lineTxt}
+                  </p>
+                ))}
+              </div>
             )}
           </div>
         ) : lyricsVisualStyle === 'minimal' ? (
           /* STYLE 4: GLASS MINIMAL */
           <div className="max-w-3xl w-full flex flex-col items-center text-center space-y-4">
             <div className="px-6 py-7 sm:px-10 sm:py-9 rounded-[32px] bg-white/[0.06] border border-white/12 backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.45)] space-y-3">
-              <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-2xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-snug">
+              <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-2xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-[1.35] py-0.5">
                 {(frame.activeLine?.words || []).map((w, wi) => {
                   const isActive = wi === frame.activeWordIndex;
                   const isDone = wi < frame.activeWordIndex;
@@ -1134,31 +1168,85 @@ export default function KineticLyricsStage({
               </p>
             )}
           </div>
-        ) : (
-          /* STYLE 1 & 3: SPOTLIGHT / POSTER SPLIT KINETIC WORD CLUSTER (VIDEOS 1 & 2 SIGNATURE) */
-          <div
-            className={`w-full max-w-5xl flex ${
-              lyricsVisualStyle === 'poster'
-                ? 'flex-col lg:flex-row items-center justify-center gap-8 lg:gap-14'
-                : 'flex-col items-center justify-center'
-            }`}
-          >
-            {/* Poster Split floating cover card */}
-            {lyricsVisualStyle === 'poster' && (
+        ) : lyricsVisualStyle === 'poster' ? (
+          /* STYLE 3: EDITORIAL POSTER SPLIT (Cohesive Phrase-Sync beside Floating Artwork Card) */
+          <div className="w-full max-w-5xl flex flex-col lg:flex-row items-center justify-center gap-7 lg:gap-14">
+            <div className="flex flex-col items-center text-center gap-3 shrink-0">
               <motion.div
                 initial={{ opacity: 0, scale: 0.94 }}
                 animate={{ opacity: 1, scale: isPlaying ? 1 : 0.96 }}
                 transition={{ type: 'spring', stiffness: 220, damping: 24 }}
-                className="relative w-40 h-40 sm:w-56 sm:h-56 lg:w-64 lg:h-64 rounded-3xl overflow-hidden shadow-[0_28px_80px_rgba(0,0,0,0.75)] ring-1 ring-white/25 shrink-0"
+                className="relative w-40 h-40 sm:w-52 sm:h-52 lg:w-64 lg:h-64 rounded-3xl overflow-hidden shadow-[0_28px_80px_rgba(0,0,0,0.75)] ring-1 ring-white/25"
               >
                 <Artwork source={artUrl || undefined} variant="hero" className="w-full h-full object-cover" alt={displayTitle} />
               </motion.div>
-            )}
+              <div className="max-w-[260px]">
+                <p className="text-sm sm:text-base font-extrabold text-white truncate">{displayTitle}</p>
+                <p className="text-xs text-white/60 truncate">{trackArtist}</p>
+              </div>
+            </div>
 
-            {/* Kinetic Word Spotlight Cluster */}
-            <div className="flex flex-col items-center justify-center text-center min-h-[220px] sm:min-h-[280px] max-w-4xl w-full">
-              {/* Preceding phrase words drifting softly above */}
-              <div className="min-h-[48px] sm:min-h-[64px] flex flex-wrap items-end justify-center gap-x-3.5 gap-y-1 mb-2 sm:mb-3 px-2">
+            <div className="flex-1 min-w-0 max-w-2xl flex flex-col items-center lg:items-start text-center lg:text-left gap-3.5 px-2">
+              {frame.prevLineText && (
+                <p className="text-sm sm:text-base font-semibold text-white/35 line-clamp-1 leading-relaxed">
+                  {frame.prevLineText}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-3 gap-y-1.5 text-2xl sm:text-4xl lg:text-[42px] font-black tracking-tight leading-[1.36] py-0.5">
+                {frame.activeLine?.words?.length ? (
+                  frame.activeLine.words.map((w, wi) => {
+                    const isActive = wi === frame.activeWordIndex;
+                    const isDone = wi < frame.activeWordIndex;
+                    return (
+                      <span
+                        key={`${frame.activeLineIndex}-${wi}`}
+                        className="transition-all duration-150 inline-block"
+                        style={{
+                          color: isActive ? '#ffffff' : isDone ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.36)',
+                          textShadow: isActive ? '0 0 28px rgba(255,255,255,0.75)' : undefined,
+                          transform: isActive ? 'scale(1.06) translateY(-1px)' : 'scale(1)',
+                        }}
+                      >
+                        {w.text}
+                      </span>
+                    );
+                  })
+                ) : (
+                  <span className="text-white drop-shadow-[0_4px_24px_rgba(255,255,255,0.35)]">
+                    {frame.activeLine?.text || ''}
+                  </span>
+                )}
+              </div>
+
+              {frame.subtitleText && (
+                <p className="px-3.5 py-1 rounded-full bg-white/[0.08] border border-white/12 backdrop-blur-md text-xs sm:text-sm font-medium text-white/85 max-w-xl">
+                  {frame.subtitleText}
+                </p>
+              )}
+
+              {frame.upcomingLines.length > 0 && (
+                <div className="pt-1 space-y-1 max-w-xl">
+                  {frame.upcomingLines.map((nextTxt, idx) => (
+                    <p
+                      key={idx}
+                      className={`${
+                        idx === 0 ? 'text-sm sm:text-base font-semibold text-white/50' : 'text-xs sm:text-sm font-medium text-white/28'
+                      } line-clamp-1 leading-relaxed`}
+                    >
+                      {nextTxt}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          /* STYLE 1: SPOTLIGHT KINETIC WORD CLUSTER */
+          <div className="w-full max-w-5xl flex flex-col items-center justify-center">
+            <div className="flex flex-col items-center justify-center text-center min-h-[210px] sm:min-h-[260px] max-w-4xl w-full">
+              {/* Preceding phrase words tightly cascading upward */}
+              <div className="min-h-[44px] sm:min-h-[58px] flex flex-wrap items-end justify-center gap-x-3 gap-y-1 mb-2 px-2">
                 {frame.prevWords.map((pw) => (
                   <motion.span
                     key={`prev-${frame.activeLineIndex}-${pw.index}`}
@@ -1166,14 +1254,14 @@ export default function KineticLyricsStage({
                     animate={{
                       opacity: pw.opacity,
                       y: pw.offsetY,
-                      x: pw.offsetX * 0.45,
+                      x: pw.offsetX * 0.4,
                       scale: pw.scale,
                     }}
                     transition={{ type: 'spring', stiffness: 320, damping: 28 }}
                     style={{
                       filter: pw.blurPx > 0 ? `blur(${pw.blurPx}px)` : undefined,
                     }}
-                    className="inline-flex items-center gap-1 text-xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white/90"
+                    className="inline-flex items-center gap-1 text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-white/90 leading-[1.3]"
                   >
                     <span>{pw.text}</span>
                     {pw.glyph && <span className="text-[0.8em]">{pw.glyph}</span>}
@@ -1181,78 +1269,90 @@ export default function KineticLyricsStage({
                 ))}
               </div>
 
-              {/* HERO ACTIVE WORD with Elastic Pop + Directional Velocity Motion-Blur Snap */}
-              <div className="relative flex items-center justify-center py-1 sm:py-2 min-h-[76px] sm:min-h-[116px]">
+              {/* HERO ACTIVE WORD with Length-Adaptive Scale + Motion-Blur Snap */}
+              <div className="relative flex items-center justify-center py-1 sm:py-2 min-h-[76px] sm:min-h-[112px] w-full">
                 <AnimatePresence mode="popLayout">
-                  {frame.heroWord && (
-                    <motion.div
-                      key={heroKey}
-                      initial={{ opacity: 0.25, scale: 0.82, y: 16, filter: 'blur(9px)' }}
-                      animate={{
-                        opacity: 1,
-                        scale: frame.heroWord.scale,
-                        y: 0,
-                        filter: `blur(${(frame.heroWord.blurPx * 0.35).toFixed(2)}px)`,
-                      }}
-                      exit={{ opacity: 0, scale: 1.08, y: -18, filter: 'blur(7px)' }}
-                      transition={{
-                        type: 'spring',
-                        stiffness: 420,
-                        damping: 26,
-                        mass: 0.72,
-                      }}
-                      className="inline-flex items-center justify-center gap-2.5 sm:gap-4 px-3"
-                    >
-                      <span
-                        className="font-black tracking-tight leading-none text-white text-center max-w-full break-words"
-                        style={{
-                          fontSize: 'clamp(2.85rem, 9.5vw, 7.2rem)',
-                          textShadow:
-                            '0 10px 42px rgba(255,255,255,0.42), 0 4px 18px rgba(0,0,0,0.55)',
+                  {frame.heroWord && (() => {
+                    const charLen = frame.heroWord.text.length;
+                    const heroSize =
+                      charLen > 13
+                        ? 'clamp(1.85rem, 5.2vw, 3.85rem)'
+                        : charLen > 8
+                          ? 'clamp(2.3rem, 6.8vw, 5.15rem)'
+                          : 'clamp(2.85rem, 9vw, 6.75rem)';
+                    return (
+                      <motion.div
+                        key={heroKey}
+                        initial={{ opacity: 0.25, scale: 0.82, y: 16, filter: 'blur(9px)' }}
+                        animate={{
+                          opacity: 1,
+                          scale: frame.heroWord.scale,
+                          y: 0,
+                          filter: `blur(${(frame.heroWord.blurPx * 0.35).toFixed(2)}px)`,
                         }}
+                        exit={{ opacity: 0, scale: 1.08, y: -18, filter: 'blur(7px)' }}
+                        transition={{
+                          type: 'spring',
+                          stiffness: 420,
+                          damping: 26,
+                          mass: 0.72,
+                        }}
+                        className="inline-flex items-center justify-center gap-2.5 sm:gap-4 px-3 max-w-full"
                       >
-                        {frame.heroWord.text}
-                      </span>
-                      {frame.heroWord.glyph && (
-                        <motion.span
-                          initial={{ scale: 0.5, rotate: -14, opacity: 0 }}
-                          animate={{ scale: 1, rotate: 0, opacity: 1 }}
-                          transition={{ type: 'spring', stiffness: 460, damping: 18 }}
-                          style={{ fontSize: 'clamp(2rem, 6.2vw, 4.4rem)' }}
-                          className="drop-shadow-[0_6px_22px_rgba(255,255,255,0.45)]"
+                        <span
+                          className="font-black tracking-tight leading-[1.2] py-0.5 text-white text-center max-w-full break-words"
+                          style={{
+                            fontSize: heroSize,
+                            textShadow:
+                              '0 10px 42px rgba(255,255,255,0.42), 0 4px 18px rgba(0,0,0,0.55)',
+                          }}
                         >
-                          {frame.heroWord.glyph}
-                        </motion.span>
-                      )}
-                    </motion.div>
-                  )}
+                          {frame.heroWord.text}
+                        </span>
+                        {frame.heroWord.glyph && (
+                          <motion.span
+                            initial={{ scale: 0.5, rotate: -14, opacity: 0 }}
+                            animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                            transition={{ type: 'spring', stiffness: 460, damping: 18 }}
+                            style={{ fontSize: 'clamp(1.85rem, 5.8vw, 4rem)' }}
+                            className="drop-shadow-[0_6px_22px_rgba(255,255,255,0.45)]"
+                          >
+                            {frame.heroWord.glyph}
+                          </motion.span>
+                        )}
+                      </motion.div>
+                    );
+                  })()}
                 </AnimatePresence>
               </div>
 
-              {/* Upcoming words softly peeking below */}
-              <div className="min-h-[34px] flex flex-wrap items-start justify-center gap-x-3 mt-1 sm:mt-2 px-2">
-                {frame.nextWords.map((nw) => (
-                  <span
-                    key={`next-${frame.activeLineIndex}-${nw.index}`}
-                    style={{
-                      opacity: nw.opacity,
-                      filter: nw.blurPx > 0 ? `blur(${nw.blurPx}px)` : undefined,
-                      transform: `scale(${nw.scale})`,
-                    }}
-                    className="text-base sm:text-xl lg:text-2xl font-semibold tracking-tight text-white/80 transition-all duration-200"
-                  >
-                    {nw.text}
-                  </span>
-                ))}
-              </div>
+              {/* Active Line Context Capsule (keeps full multi-word Hindi/Bengali meaning clear) */}
+              {frame.activeLine && frame.activeLine.words.length > 1 && (
+                <div className="mt-2 px-4 py-1.5 rounded-full bg-white/[0.06] border border-white/10 backdrop-blur-md flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 max-w-2xl">
+                  {frame.activeLine.words.map((w, wi) => (
+                    <span
+                      key={`ctx-${frame.activeLineIndex}-${wi}`}
+                      className={`text-xs sm:text-sm leading-relaxed transition-colors ${
+                        wi === frame.activeWordIndex
+                          ? 'font-bold text-white'
+                          : wi < frame.activeWordIndex
+                            ? 'font-medium text-white/65'
+                            : 'font-medium text-white/35'
+                      }`}
+                    >
+                      {w.text}
+                    </span>
+                  ))}
+                </div>
+              )}
 
               {/* Translation / Romanization / Backing Vocal Subtitle */}
               {frame.subtitleText && (
                 <motion.p
                   key={frame.subtitleText}
                   initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 0.82, y: 0 }}
-                  className="mt-4 px-4 py-1.5 rounded-full bg-white/[0.07] border border-white/10 backdrop-blur-md text-xs sm:text-sm font-medium text-white/90 max-w-2xl"
+                  animate={{ opacity: 0.86, y: 0 }}
+                  className="mt-3 px-4 py-1.5 rounded-full bg-white/[0.08] border border-white/12 backdrop-blur-md text-xs sm:text-sm font-medium text-white/90 max-w-2xl"
                 >
                   {frame.subtitleText}
                 </motion.p>
@@ -1260,7 +1360,7 @@ export default function KineticLyricsStage({
 
               {/* Subtle Next-Line Preview */}
               {frame.upcomingLineText && (
-                <p className="mt-4 text-xs sm:text-sm font-medium text-white/35 truncate max-w-xl px-4">
+                <p className="mt-3 text-xs sm:text-sm font-medium text-white/38 truncate max-w-xl px-4">
                   {frame.upcomingLineText}
                 </p>
               )}
