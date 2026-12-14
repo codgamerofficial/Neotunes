@@ -24,6 +24,7 @@ import Animated, {
 import { COLORS } from '@/constants/design';
 import {
   computeExpoKineticFrame,
+  getWordAccentGlyph,
   prepareExpoLyricLines,
 } from '@/services/kineticLyrics';
 import { usePlayerStore } from '@/store/playerStore';
@@ -88,26 +89,26 @@ function FloatingBokehDot({
   active: boolean;
 }) {
   const ty = useSharedValue(0);
-  const op = useSharedValue(0.25);
+  const op = useSharedValue(0.2);
 
   useEffect(() => {
     if (!active) {
       ty.value = withTiming(0, { duration: 400 });
-      op.value = withTiming(0.2, { duration: 400 });
+      op.value = withTiming(0.16, { duration: 400 });
       return;
     }
     ty.value = withRepeat(
       withSequence(
-        withTiming(-22, { duration: dur, easing: Easing.inOut(Easing.sin) }),
-        withTiming(12, { duration: dur, easing: Easing.inOut(Easing.sin) })
+        withTiming(-24, { duration: dur, easing: Easing.inOut(Easing.sin) }),
+        withTiming(14, { duration: dur, easing: Easing.inOut(Easing.sin) })
       ),
       -1,
       true
     );
     op.value = withRepeat(
       withSequence(
-        withTiming(0.65, { duration: dur * 0.6 }),
-        withTiming(0.18, { duration: dur * 0.6 })
+        withTiming(0.58, { duration: dur * 0.6 }),
+        withTiming(0.14, { duration: dur * 0.6 })
       ),
       -1,
       true
@@ -172,13 +173,11 @@ export function KineticLyricsStage({
   const userScrollUntilRef = useRef(0);
   const anchorRef = useRef({ sec: progressSec, atMs: Date.now() });
 
-  // Keep clock updated
   useEffect(() => {
     const id = setInterval(() => setClockDate(new Date()), 10_000);
     return () => clearInterval(id);
   }, []);
 
-  // Anchor progress readings for smooth 60fps word transitions
   useEffect(() => {
     anchorRef.current = { sec: progressSec, atMs: Date.now() };
     if (!isPlaying) setSmoothSec(progressSec);
@@ -212,7 +211,6 @@ export function KineticLyricsStage({
     [preparedLines, syncedTimeSec, lyricsSynced, showEmojis]
   );
 
-  // Subtle breathing artwork scale & smooth hero word entrance physics
   const artScale = useSharedValue(1.06);
   const wordScale = useSharedValue(1);
   const wordTranslateY = useSharedValue(0);
@@ -222,8 +220,8 @@ export function KineticLyricsStage({
     if (isPlaying) {
       artScale.value = withRepeat(
         withSequence(
-          withTiming(1.11, { duration: 3600, easing: Easing.inOut(Easing.sin) }),
-          withTiming(1.04, { duration: 3600, easing: Easing.inOut(Easing.sin) })
+          withTiming(1.13, { duration: 4000, easing: Easing.inOut(Easing.sin) }),
+          withTiming(1.05, { duration: 4000, easing: Easing.inOut(Easing.sin) })
         ),
         -1,
         true
@@ -235,11 +233,11 @@ export function KineticLyricsStage({
 
   useEffect(() => {
     wordOpacity.value = 0.28;
-    wordTranslateY.value = 12;
-    wordScale.value = 0.86;
-    wordOpacity.value = withTiming(1, { duration: 180 });
-    wordTranslateY.value = withSpring(0, { damping: 16, stiffness: 280, mass: 0.7 });
-    wordScale.value = withSpring(1, { damping: 14, stiffness: 260, mass: 0.7 });
+    wordTranslateY.value = 14;
+    wordScale.value = 0.88;
+    wordOpacity.value = withTiming(1, { duration: 170 });
+    wordTranslateY.value = withSpring(0, { damping: 16, stiffness: 300, mass: 0.68 });
+    wordScale.value = withSpring(1, { damping: 14, stiffness: 270, mass: 0.68 });
   }, [frame.activeLineIndex, frame.activeWordIndex, wordOpacity, wordScale, wordTranslateY]);
 
   const artAnimStyle = useAnimatedStyle(() => ({
@@ -251,14 +249,13 @@ export function KineticLyricsStage({
     transform: [{ translateY: wordTranslateY.value }, { scale: wordScale.value }],
   }));
 
-  // Auto-scroll Sing mode
   useEffect(() => {
     if (styleMode !== 'sing' || frame.activeLineIndex < 0) return;
     if (Date.now() < userScrollUntilRef.current) return;
     const y = lineOffsetsRef.current[frame.activeLineIndex];
     if (typeof y === 'number' && scrollRef.current) {
       scrollRef.current.scrollTo({
-        y: Math.max(0, y - height * 0.22),
+        y: Math.max(0, y - height * 0.24),
         animated: true,
       });
     }
@@ -266,32 +263,51 @@ export function KineticLyricsStage({
 
   const { dateStr, timeStr } = formatClock(clockDate);
   const pct = durationSec > 0 ? Math.min(100, Math.max(0, (smoothSec / durationSec) * 100)) : 0;
-  const heroFontSize = Math.min(54, Math.max(36, Math.round(width * 0.115)));
+
+  // Responsive hero typography scaled smoothly by screen width and word length
+  const heroLen = frame.heroWord?.text?.length || 0;
+  const baseHeroSize = Math.min(54, Math.max(38, Math.round(width * 0.12)));
+  const heroFontSize =
+    heroLen >= 13
+      ? Math.round(baseHeroSize * 0.66)
+      : heroLen >= 9
+        ? Math.round(baseHeroSize * 0.8)
+        : baseHeroSize;
+  const posterCoverSize = Math.min(182, Math.max(132, Math.round(width * 0.42)));
 
   return (
     <View style={styles.container}>
-      {/* Breathing Full-Bleed Artwork Atmosphere */}
+      {/* Full-Bleed Dynamic Artwork Atmosphere */}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, artAnimStyle]}>
         <Image
           source={{ uri: track.coverUrl }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
-          blurRadius={styleMode === 'poster' ? 14 : styleMode === 'spotlight' ? 24 : 50}
+          blurRadius={styleMode === 'poster' ? 24 : styleMode === 'spotlight' ? 32 : 48}
         />
       </Animated.View>
 
       <LinearGradient
         colors={[
-          'rgba(5, 7, 11, 0.45)',
-          'rgba(5, 7, 11, 0.62)',
-          'rgba(5, 7, 11, 0.88)',
+          'rgba(5, 7, 11, 0.34)',
+          'rgba(5, 7, 11, 0.56)',
+          'rgba(5, 7, 11, 0.90)',
         ]}
-        locations={[0, 0.48, 1]}
+        locations={[0, 0.46, 1]}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
 
-      {/* Floating Bokeh Particles */}
+      {/* Poster Subtle Giant Editorial Title Watermark */}
+      {styleMode === 'poster' && (
+        <View style={styles.posterWatermarkWrap} pointerEvents="none">
+          <Text style={styles.posterWatermarkText} numberOfLines={1}>
+            {track.title.toUpperCase()}
+          </Text>
+        </View>
+      )}
+
+      {/* Floating Bokeh Ambient Particles */}
       {BOKEH_SEEDS.map((b, i) => (
         <FloatingBokehDot
           key={i}
@@ -303,16 +319,15 @@ export function KineticLyricsStage({
         />
       ))}
 
-      {/* Subtle Liquid Rim Glow Frame */}
-      <View
-        pointerEvents="none"
-        style={[
-          styles.rimGlow,
-          { borderColor: fullStage ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.12)' },
-        ]}
-      />
+      {/* Subtle Fullscreen Edge Luminance */}
+      {fullStage && (
+        <View
+          pointerEvents="none"
+          style={[styles.rimGlow, { borderColor: 'rgba(255,255,255,0.22)' }]}
+        />
+      )}
 
-      {/* Compact Stage Toolbar */}
+      {/* Compact Liquid Glass Toolbar */}
       {showChrome && (
         <View style={styles.toolbar}>
           <View style={styles.modePills}>
@@ -337,19 +352,45 @@ export function KineticLyricsStage({
 
           <View style={styles.iconActions}>
             <TouchableOpacity
-              onPress={() => setShowClock((v) => !v)}
-              style={[styles.miniBtn, showClock && styles.miniBtnActive]}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                setShowClock((v) => !v);
+              }}
+              style={[
+                styles.miniBtn,
+                showClock && {
+                  backgroundColor: accentColor + '38',
+                  borderColor: accentColor + '90',
+                },
+              ]}
               accessibilityLabel="Toggle Clock"
             >
-              <Ionicons name="time-outline" size={16} color={showClock ? '#05070B' : '#FFF'} />
+              <Ionicons
+                name="time-outline"
+                size={16}
+                color={showClock ? '#FFFFFF' : 'rgba(255,255,255,0.6)'}
+              />
             </TouchableOpacity>
 
             <TouchableOpacity
-              onPress={() => setShowEmojis((v) => !v)}
-              style={[styles.miniBtn, showEmojis && styles.miniBtnActive]}
-              accessibilityLabel="Toggle Lyric Emojis"
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                setShowEmojis((v) => !v);
+              }}
+              style={[
+                styles.miniBtn,
+                showEmojis && {
+                  backgroundColor: accentColor + '38',
+                  borderColor: accentColor + '90',
+                },
+              ]}
+              accessibilityLabel="Toggle Lyric Accents"
             >
-              <Ionicons name="happy-outline" size={16} color={showEmojis ? '#05070B' : '#FFF'} />
+              <Ionicons
+                name="sparkles-outline"
+                size={15}
+                color={showEmojis ? '#FFFFFF' : 'rgba(255,255,255,0.6)'}
+              />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -357,28 +398,34 @@ export function KineticLyricsStage({
                 Haptics.selectionAsync().catch(() => {});
                 onToggleFullStage();
               }}
-              style={[styles.miniBtn, fullStage && { backgroundColor: accentColor }]}
+              style={[
+                styles.miniBtn,
+                fullStage && {
+                  backgroundColor: accentColor + '50',
+                  borderColor: accentColor,
+                },
+              ]}
               accessibilityLabel="Toggle Full Stage"
             >
               <Ionicons
                 name={fullStage ? 'contract-outline' : 'expand-outline'}
-                size={16}
-                color="#FFF"
+                size={15}
+                color="#FFFFFF"
               />
             </TouchableOpacity>
           </View>
         </View>
       )}
 
-      {/* Lock-Screen Style Date & Clock */}
-      {showClock && styleMode !== 'sing' && (
+      {/* Subtle Ambient Lockscreen Clock (Spotlight & optionally compact on Poster) */}
+      {showClock && styleMode === 'spotlight' && (
         <View style={styles.clockWrap} pointerEvents="none">
           <Text style={styles.clockDate}>{dateStr}</Text>
           <Text style={styles.clockTime}>{timeStr}</Text>
         </View>
       )}
 
-      {/* Main Stage Body */}
+      {/* Main Stage Content */}
       <TouchableOpacity
         activeOpacity={1}
         onPress={() => {
@@ -393,9 +440,14 @@ export function KineticLyricsStage({
           </View>
         ) : preparedLines.length === 0 ? (
           <View style={styles.centerState}>
-            <Ionicons name="musical-notes-outline" size={40} color={COLORS.textMuted} />
-            <Text style={styles.emptyTitle}>{track.title}</Text>
-            <Text style={styles.mutedText}>Lyrics unavailable for this track.</Text>
+            <Image source={{ uri: track.coverUrl }} style={styles.gapArtwork} contentFit="cover" />
+            <Text style={styles.emptyTitle} numberOfLines={2}>
+              {track.title}
+            </Text>
+            <Text style={styles.mutedText}>{track.artist}</Text>
+            <Text style={[styles.mutedText, { marginTop: 6, opacity: 0.7 }]}>
+              Synced lyrics unavailable for this track.
+            </Text>
           </View>
         ) : styleMode === 'sing' ? (
           <ScrollView
@@ -433,7 +485,7 @@ export function KineticLyricsStage({
                                 ? '#FFFFFF'
                                 : isDone
                                   ? 'rgba(255,255,255,0.92)'
-                                  : 'rgba(255,255,255,0.45)',
+                                  : 'rgba(255,255,255,0.44)',
                               textShadowColor: isCurWord ? 'rgba(255,255,255,0.65)' : 'transparent',
                               textShadowRadius: isCurWord ? 14 : 0,
                             }}
@@ -459,59 +511,158 @@ export function KineticLyricsStage({
               );
             })}
           </ScrollView>
+        ) : styleMode === 'poster' ? (
+          /* POSTER SPLIT VIEW: Hero Album Art + Song Identity + Cohesive Stanza Karaoke */
+          <View style={styles.posterContainer}>
+            <View style={[styles.posterArtShadow, { shadowColor: accentColor }]}>
+              <Image
+                source={{ uri: track.coverUrl }}
+                style={[styles.posterArt, { width: posterCoverSize, height: posterCoverSize }]}
+                contentFit="cover"
+              />
+            </View>
+
+            <View style={styles.posterSongMeta}>
+              <Text style={styles.posterTitle} numberOfLines={1}>
+                {track.title}
+              </Text>
+              <Text style={styles.posterArtist} numberOfLines={1}>
+                {track.artist}
+              </Text>
+            </View>
+
+            {frame.isInstrumentalGap ? (
+              <View style={styles.posterGapCard}>
+                <View style={styles.gapDots}>
+                  <View style={[styles.gapDot, { backgroundColor: accentColor }]} />
+                  <View style={[styles.gapDot, { backgroundColor: '#FFF', opacity: 0.7 }]} />
+                  <View style={[styles.gapDot, { backgroundColor: '#FFF', opacity: 0.4 }]} />
+                </View>
+                <View style={styles.gapTrack}>
+                  <View
+                    style={[
+                      styles.gapFill,
+                      { width: `${Math.round(frame.gapProgress * 100)}%`, backgroundColor: accentColor },
+                    ]}
+                  />
+                </View>
+                {frame.upcomingLines[0] && (
+                  <Text style={styles.posterUpcomingHero} numberOfLines={2}>
+                    “{frame.upcomingLines[0]}”
+                  </Text>
+                )}
+              </View>
+            ) : (
+              <View style={styles.posterStanzaWrap}>
+                {!!frame.prevLineText && (
+                  <Text style={styles.posterPrevLine} numberOfLines={1}>
+                    {frame.prevLineText}
+                  </Text>
+                )}
+
+                {frame.activeLine && (
+                  <Text style={styles.posterActiveLine}>
+                    {frame.activeLine.words.length > 0
+                      ? frame.activeLine.words.map((w, wi) => {
+                          const isSpoken = wi <= frame.activeWordIndex;
+                          const isCurrent = wi === frame.activeWordIndex;
+                          const glyph = showEmojis && isCurrent ? getWordAccentGlyph(w.text) : null;
+                          return (
+                            <Text
+                              key={`${frame.activeLineIndex}_pw_${wi}`}
+                              style={{
+                                color: isSpoken ? '#FFFFFF' : 'rgba(255,255,255,0.44)',
+                                textShadowColor: isCurrent ? 'rgba(255,255,255,0.55)' : 'transparent',
+                                textShadowRadius: isCurrent ? 14 : 0,
+                              }}
+                            >
+                              {w.text}
+                              {glyph ? ` ${glyph}` : ''}
+                              {wi < frame.activeLine!.words.length - 1 ? ' ' : ''}
+                            </Text>
+                          );
+                        })
+                      : frame.activeLine.text}
+                  </Text>
+                )}
+
+                {!!frame.upcomingLineText && (
+                  <Text style={styles.posterNextLine} numberOfLines={2}>
+                    {frame.upcomingLineText}
+                  </Text>
+                )}
+              </View>
+            )}
+          </View>
         ) : frame.isInstrumentalGap ? (
+          /* SPOTLIGHT INTRO / INSTRUMENTAL GAP: Rich Artwork + Equalizer Pulse + Upcoming Cue Card */
           <View style={styles.centerState}>
-            <View style={styles.gapDots}>
-              <View style={[styles.gapDot, { backgroundColor: '#FFF', opacity: 0.9 }]} />
-              <View style={[styles.gapDot, { backgroundColor: '#FFF', opacity: 0.65 }]} />
-              <View style={[styles.gapDot, { backgroundColor: '#FFF', opacity: 0.4 }]} />
+            <View style={[styles.posterArtShadow, { shadowColor: accentColor }]}>
+              <Image source={{ uri: track.coverUrl }} style={styles.gapArtwork} contentFit="cover" />
+            </View>
+            <Text style={styles.gapTrackTitle} numberOfLines={1}>
+              {track.title}
+            </Text>
+            <Text style={styles.gapTrackArtist} numberOfLines={1}>
+              {track.artist}
+            </Text>
+
+            <View style={[styles.gapDots, { marginTop: 10 }]}>
+              <View style={[styles.gapDot, { backgroundColor: accentColor, opacity: 0.95 }]} />
+              <View style={[styles.gapDot, { backgroundColor: '#FFF', opacity: 0.72 }]} />
+              <View style={[styles.gapDot, { backgroundColor: '#FFF', opacity: 0.44 }]} />
             </View>
             <View style={styles.gapTrack}>
               <View
-                style={[styles.gapFill, { width: `${Math.round(frame.gapProgress * 100)}%` }]}
+                style={[
+                  styles.gapFill,
+                  { width: `${Math.round(frame.gapProgress * 100)}%`, backgroundColor: accentColor },
+                ]}
               />
             </View>
-            {frame.upcomingLineText && (
-              <Text style={styles.nextCueText} numberOfLines={2}>
-                Next: “{frame.upcomingLineText}”
-              </Text>
+
+            {frame.upcomingLines.length > 0 && (
+              <View style={styles.upNextBox}>
+                <Text style={[styles.upNextKicker, { color: accentColor }]}>COMING UP</Text>
+                {frame.upcomingLines.map((line, i) => (
+                  <Text
+                    key={i}
+                    style={[styles.upNextLine, i === 1 && { opacity: 0.48, fontSize: 13 }]}
+                    numberOfLines={2}
+                  >
+                    {line}
+                  </Text>
+                ))}
+              </View>
             )}
           </View>
         ) : (
+          /* SPOTLIGHT KINETIC WORD CASCADE (Matches Reference Videos 1 & 2!) */
           <View style={styles.spotlightWrap}>
-            {styleMode === 'poster' && (
-              <View style={styles.posterArtWrap}>
-                <Image
-                  source={{ uri: track.coverUrl }}
-                  style={styles.posterArt}
-                  contentFit="cover"
-                />
-                <Text style={styles.posterTitle} numberOfLines={1}>
-                  {track.title}
-                </Text>
-              </View>
-            )}
-
-            {/* Preceding Context Words */}
-            <View style={styles.prevRow}>
-              {frame.prevWords.map((pw) => (
-                <Text
-                  key={`eprev_${frame.activeLineIndex}_${pw.index}`}
-                  style={[
-                    styles.prevWord,
-                    {
-                      opacity: pw.opacity,
-                      fontSize: Math.round(22 * pw.scale),
-                    },
-                  ]}
-                >
-                  {pw.text}
-                  {pw.glyph ? ` ${pw.glyph}` : ''}
-                </Text>
-              ))}
+            {/* Cascading Prior Words Trailing Tightly Above Hero Word */}
+            <View style={styles.prevCascade}>
+              {frame.prevWords.map((pw, idx) => {
+                const depth = frame.prevWords.length - 1 - idx;
+                return (
+                  <Text
+                    key={`eprev_${frame.activeLineIndex}_${pw.index}`}
+                    style={[
+                      styles.prevCascadeWord,
+                      {
+                        opacity: pw.opacity,
+                        fontSize: depth === 0 ? 25 : depth === 1 ? 20 : 16,
+                        transform: [{ translateX: pw.offsetX * 0.65 }],
+                      },
+                    ]}
+                  >
+                    {pw.text}
+                    {pw.glyph ? ` ${pw.glyph}` : ''}
+                  </Text>
+                );
+              })}
             </View>
 
-            {/* HERO WORD */}
+            {/* HERO ACTIVE WORD */}
             {frame.heroWord && (
               <Animated.View style={[styles.heroRow, heroWordAnimStyle]}>
                 <Text style={[styles.heroWordText, { fontSize: heroFontSize }]}>
@@ -521,17 +672,29 @@ export function KineticLyricsStage({
               </Animated.View>
             )}
 
-            {/* Upcoming Words */}
-            <View style={styles.nextRow}>
-              {frame.nextWords.map((nw) => (
-                <Text
-                  key={`enext_${frame.activeLineIndex}_${nw.index}`}
-                  style={[styles.nextWord, { opacity: nw.opacity }]}
-                >
-                  {nw.text}
+            {/* Full Line Glass Pill Context + Subtle Next Line */}
+            {frame.activeLine && (
+              <View style={styles.fullLineChip}>
+                <Text style={styles.fullLineChipText} numberOfLines={2}>
+                  {frame.activeLine.words.length > 0
+                    ? frame.activeLine.words.map((w, wi) => (
+                        <Text
+                          key={wi}
+                          style={{
+                            color:
+                              wi <= frame.activeWordIndex
+                                ? 'rgba(255,255,255,0.92)'
+                                : 'rgba(255,255,255,0.42)',
+                          }}
+                        >
+                          {w.text}
+                          {wi < frame.activeLine!.words.length - 1 ? ' ' : ''}
+                        </Text>
+                      ))
+                    : frame.activeLine.text}
                 </Text>
-              ))}
-            </View>
+              </View>
+            )}
 
             {frame.upcomingLineText && (
               <Text style={styles.upcomingLine} numberOfLines={1}>
@@ -557,10 +720,7 @@ export function KineticLyricsStage({
                 style={!isPlaying ? { marginLeft: 2 } : undefined}
               />
             </TouchableOpacity>
-            <TouchableOpacity
-              onPress={onNext}
-              style={styles.ctrlIcon}
-            >
+            <TouchableOpacity onPress={onNext} style={styles.ctrlIcon}>
               <Ionicons name="play-skip-forward" size={18} color="#FFF" />
             </TouchableOpacity>
             <TouchableOpacity
@@ -575,7 +735,7 @@ export function KineticLyricsStage({
               style={styles.miniTrackHit}
             >
               <View style={styles.miniTrack}>
-                <View style={[styles.miniFill, { width: `${pct}%` }]} />
+                <View style={[styles.miniFill, { width: `${pct}%`, backgroundColor: accentColor }]} />
               </View>
             </TouchableOpacity>
             {lyricsSynced && (
@@ -591,7 +751,9 @@ export function KineticLyricsStage({
                 </TouchableOpacity>
                 <TouchableOpacity onPress={resetLyricsOffset}>
                   <Text style={styles.syncVal}>
-                    {lyricsOffsetMs === 0 ? 'Sync' : `${lyricsOffsetMs > 0 ? '+' : ''}${(lyricsOffsetMs / 1000).toFixed(2)}s`}
+                    {lyricsOffsetMs === 0
+                      ? 'Sync'
+                      : `${lyricsOffsetMs > 0 ? '+' : ''}${(lyricsOffsetMs / 1000).toFixed(2)}s`}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -621,95 +783,148 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     overflow: 'hidden',
-    borderRadius: 24,
-    marginHorizontal: 10,
-    marginBottom: 10,
     backgroundColor: '#05070B',
   },
   rimGlow: {
     ...StyleSheet.absoluteFill,
-    borderRadius: 24,
     borderWidth: 1.5,
+  },
+  posterWatermarkWrap: {
+    position: 'absolute',
+    top: 52,
+    left: -16,
+    right: -16,
+    alignItems: 'center',
+    opacity: 0.14,
+  },
+  posterWatermarkText: {
+    color: '#FFFFFF',
+    fontSize: 64,
+    fontWeight: '900',
+    letterSpacing: -2,
   },
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 14,
-    paddingTop: 12,
+    paddingTop: 8,
     zIndex: 20,
   },
   modePills: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(0,0,0,0.42)',
+    backgroundColor: 'rgba(12, 14, 20, 0.56)',
     borderRadius: 999,
     padding: 3,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    borderColor: 'rgba(255,255,255,0.16)',
     gap: 2,
   },
   modePill: {
-    paddingHorizontal: 11,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 5.5,
     borderRadius: 999,
   },
   modePillActive: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'rgba(255,255,255,0.92)',
   },
   modeText: {
-    color: 'rgba(255,255,255,0.75)',
-    fontSize: 11,
+    color: 'rgba(255,255,255,0.78)',
+    fontSize: 11.5,
     fontWeight: '700',
   },
   modeTextActive: {
     color: '#05070B',
+    fontWeight: '800',
   },
   iconActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
   },
   miniBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(0,0,0,0.42)',
+    backgroundColor: 'rgba(12, 14, 20, 0.52)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    borderColor: 'rgba(255,255,255,0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  miniBtnActive: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
-  },
   clockWrap: {
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: 6,
     zIndex: 10,
   },
   clockDate: {
-    color: 'rgba(255,255,255,0.75)',
+    color: 'rgba(255,255,255,0.72)',
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.4,
   },
   clockTime: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: 44,
-    fontWeight: '800',
-    lineHeight: 48,
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 36,
+    fontWeight: '700',
+    lineHeight: 40,
     fontVariant: ['tabular-nums'],
+    textShadowColor: 'rgba(0,0,0,0.45)',
+    textShadowRadius: 12,
   },
   stageBody: {
     flex: 1,
     justifyContent: 'center',
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
   },
   centerState: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    paddingHorizontal: 20,
+    gap: 8,
+    paddingHorizontal: 16,
+  },
+  gapArtwork: {
+    width: 96,
+    height: 96,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.26)',
+    marginBottom: 4,
+  },
+  gapTrackTitle: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '800',
+    textAlign: 'center',
+    maxWidth: 260,
+  },
+  gapTrackArtist: {
+    color: 'rgba(255,255,255,0.68)',
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  upNextBox: {
+    marginTop: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+    alignItems: 'center',
+    gap: 4,
+    maxWidth: '94%',
+  },
+  upNextKicker: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1.2,
+  },
+  upNextLine: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
   },
   emptyTitle: {
     color: '#FFFFFF',
@@ -723,9 +938,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   singScroll: {
-    paddingVertical: 32,
+    paddingVertical: 28,
     paddingHorizontal: 8,
-    gap: 16,
+    gap: 18,
   },
   singLineBtn: {
     paddingVertical: 4,
@@ -739,19 +954,19 @@ const styles = StyleSheet.create({
   singActiveLine: {
     fontSize: 26,
     fontWeight: '900',
-    lineHeight: 34,
+    lineHeight: 35,
   },
   gapDots: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   gapDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   gapTrack: {
-    width: 130,
+    width: 140,
     height: 4,
     borderRadius: 2,
     backgroundColor: 'rgba(255,255,255,0.18)',
@@ -761,79 +976,132 @@ const styles = StyleSheet.create({
     height: '100%',
     backgroundColor: '#FFFFFF',
   },
-  nextCueText: {
-    color: 'rgba(255,255,255,0.58)',
-    fontSize: 13,
-    fontStyle: 'italic',
-    textAlign: 'center',
-  },
   spotlightWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-  },
-  posterArtWrap: {
-    alignItems: 'center',
     gap: 6,
-    marginBottom: 8,
   },
-  posterArt: {
-    width: 112,
-    height: 112,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
+  prevCascade: {
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 1,
+    marginBottom: -4,
+    minHeight: 54,
   },
-  posterTitle: {
-    color: 'rgba(255,255,255,0.75)',
-    fontSize: 12,
-    fontWeight: '700',
-    maxWidth: 220,
-  },
-  prevRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    alignItems: 'flex-end',
-    gap: 8,
-    minHeight: 32,
-  },
-  prevWord: {
+  prevCascadeWord: {
     color: '#FFFFFF',
     fontWeight: '700',
+    textAlign: 'center',
+    textShadowColor: 'rgba(0,0,0,0.45)',
+    textShadowRadius: 8,
   },
   heroRow: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
+    paddingVertical: 2,
   },
   heroWordText: {
     color: '#FFFFFF',
     fontWeight: '900',
     textAlign: 'center',
-    letterSpacing: -1,
-    textShadowColor: 'rgba(255, 255, 255, 0.45)',
+    letterSpacing: -0.6,
+    textShadowColor: 'rgba(255, 255, 255, 0.5)',
     textShadowOffset: { width: 0, height: 4 },
-    textShadowRadius: 18,
+    textShadowRadius: 20,
   },
-  nextRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 8,
-    minHeight: 24,
+  fullLineChip: {
+    marginTop: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    maxWidth: '94%',
   },
-  nextWord: {
-    color: '#FFFFFF',
-    fontSize: 16,
+  fullLineChipText: {
+    fontSize: 13.5,
     fontWeight: '600',
+    textAlign: 'center',
+    lineHeight: 19,
   },
   upcomingLine: {
-    marginTop: 12,
-    color: 'rgba(255,255,255,0.38)',
+    marginTop: 6,
+    color: 'rgba(255,255,255,0.42)',
     fontSize: 12.5,
     fontWeight: '500',
-    maxWidth: '90%',
+    maxWidth: '88%',
+    textAlign: 'center',
+  },
+  posterContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  posterArtShadow: {
+    shadowOpacity: 0.45,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 16,
+  },
+  posterArt: {
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+  },
+  posterSongMeta: {
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 16,
+  },
+  posterTitle: {
+    color: '#FFFFFF',
+    fontSize: 16.5,
+    fontWeight: '800',
+    maxWidth: 280,
+    textAlign: 'center',
+  },
+  posterArtist: {
+    color: 'rgba(255,255,255,0.68)',
+    fontSize: 12.5,
+    fontWeight: '600',
+    maxWidth: 250,
+  },
+  posterStanzaWrap: {
+    marginTop: 4,
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+  },
+  posterPrevLine: {
+    color: 'rgba(255,255,255,0.34)',
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  posterActiveLine: {
+    fontSize: 23,
+    fontWeight: '900',
+    lineHeight: 32,
+    textAlign: 'center',
+  },
+  posterNextLine: {
+    color: 'rgba(255,255,255,0.38)',
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  posterGapCard: {
+    marginTop: 8,
+    alignItems: 'center',
+    gap: 8,
+  },
+  posterUpcomingHero: {
+    color: 'rgba(255,255,255,0.82)',
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+    maxWidth: 270,
   },
   bottomCapsuleWrap: {
     paddingHorizontal: 14,
@@ -844,12 +1112,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(0,0,0,0.52)',
+    backgroundColor: 'rgba(8, 10, 16, 0.62)',
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    borderColor: 'rgba(255,255,255,0.16)',
   },
   ctrlIcon: {
     padding: 4,
@@ -873,6 +1141,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.2)',
     overflow: 'hidden',
   },
+  miniFill: {
+    height: '100%',
+    backgroundColor: '#FFFFFF',
+  },
   syncCtrl: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -892,10 +1164,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
-  },
-  miniFill: {
-    height: '100%',
-    backgroundColor: '#FFFFFF',
   },
   providerTag: {
     color: 'rgba(255,255,255,0.6)',

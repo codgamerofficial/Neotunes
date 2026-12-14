@@ -19,6 +19,7 @@ export interface ExpoClusterWord {
   glyph: string | null;
   opacity: number;
   scale: number;
+  offsetX: number;
 }
 
 export interface ExpoKineticFrame {
@@ -27,12 +28,14 @@ export interface ExpoKineticFrame {
   gapProgress: number;
   activeLineIndex: number;
   activeLine: ExpoPreparedLyricLine | null;
+  prevLineText: string | null;
   activeWordIndex: number;
   wordProgress: number;
   prevWords: ExpoClusterWord[];
   heroWord: ExpoClusterWord | null;
   nextWords: ExpoClusterWord[];
   upcomingLineText: string | null;
+  upcomingLines: string[];
 }
 
 const WORD_GLYPH_MAP: Record<string, string> = {
@@ -94,28 +97,70 @@ const WORD_GLYPH_MAP: Record<string, string> = {
   ocean: '🌊',
   kiss: '💋',
   rose: '🌹',
+  // Bengali & Hindi lyrical imagery
+  ভালোবাসা: '♥',
+  ভালবাসা: '♥',
+  প্রেম: '♥',
+  মন: '💭',
+  মনে: '💭',
+  হৃদয়: '❤️',
+  হৃদয়ে: '❤️',
+  চোখ: '👀',
+  চোখে: '👀',
+  রাত: '🌙',
+  রাতে: '🌙',
+  চাঁদ: '🌙',
+  স্বপ্ন: '☁️',
+  আকাশ: '☁️',
+  তারা: '✦',
+  ফুল: '🌹',
+  ফুলে: '🌹',
+  বৃষ্টি: '🌧️',
+  আগুন: '🔥',
+  গান: '♪',
+  সময়: '⏳',
+  কথা: '💭',
+  dil: '❤️',
+  pyaar: '♥',
+  ishq: '♥',
+  mohabbat: '♥',
+  raat: '🌙',
+  chaand: '🌙',
+  khwab: '☁️',
+  sapna: '☁️',
+  baarish: '🌧️',
+  naina: '👀',
+  aankhein: '👀',
+  aag: '🔥',
+  geet: '♪',
 };
 
 export function getWordAccentGlyph(rawWord: string): string | null {
   const clean = rawWord
     .toLowerCase()
-    .replace(/^[^a-z0-9']+|[^a-z0-9']+$/gi, '');
+    .replace(/^[\s.,!?;:"'“”‘’()[\]—–-]+|[\s.,!?;:"'“”‘’()[\]—–-]+$/g, '');
   if (!clean) return null;
   return WORD_GLYPH_MAP[clean] ?? WORD_GLYPH_MAP[clean.replace(/'$/g, '')] ?? null;
 }
 
 function estimateSyllables(word: string): number {
-  const clean = word.toLowerCase().replace(/[^a-z\u00c0-\u024f]/gi, '');
-  if (!clean) return Math.max(1, Math.ceil(word.trim().length / 2.8));
-  const groups = clean.match(/[aeiouy\u00e0-\u00ff]+/gi);
-  return Math.max(1, Math.min(6, groups ? groups.length : 1));
+  const latin = word.toLowerCase().replace(/[^a-z\u00c0-\u024f]/gi, '');
+  if (latin.length > 0) {
+    const groups = latin.match(/[aeiouy\u00e0-\u00ff]+/gi);
+    return Math.max(1, Math.min(6, groups ? groups.length : 1));
+  }
+  const indic = word.match(/[\u0980-\u09FF][\u0981-\u09CD]?|[\u0900-\u097F][\u0901-\u094D]?/g);
+  if (indic && indic.length > 0) {
+    return Math.max(1, Math.min(6, Math.ceil(indic.length * 0.75)));
+  }
+  return Math.max(1, Math.ceil(word.trim().length / 2.6));
 }
 
 function tokenWeight(word: string): number {
   const syl = estimateSyllables(word);
-  const len = Math.max(1, word.replace(/[^a-z0-9\u00c0-\u024f]/gi, '').length);
-  const pause = /[,;:]$/.test(word) ? 0.55 : /[.!?…—]$/.test(word) ? 0.9 : 0;
-  return syl * 0.85 + Math.min(3.5, len * 0.24) + pause;
+  const len = Math.max(1, word.replace(/[\s.,!?;:"'()[\]—–-]+/g, '').length);
+  const pause = /[,;:]$/.test(word) ? 0.55 : /[.!?…—।]$/.test(word) ? 0.9 : 0;
+  return syl * 0.85 + Math.min(3.5, len * 0.22) + pause;
 }
 
 export function prepareExpoLyricLines(
@@ -156,7 +201,7 @@ export function prepareExpoLyricLines(
     }
 
     const hardLimit = Math.max(line.timeSec + 0.42, nextStart - 0.11);
-    const naturalCap = Math.max(1.4, tokens.length * 0.64 + 0.7);
+    const naturalCap = Math.max(1.5, tokens.length * 0.68 + 0.75);
     const span = Math.max(0.42, Math.min(hardLimit - line.timeSec, naturalCap));
     const weights = tokens.map(tokenWeight);
     const totalWeight = weights.reduce((a, b) => a + b, 0) || tokens.length;
@@ -186,6 +231,11 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
+function staggerOffset(lineIdx: number, wordIdx: number): number {
+  const x = Math.sin((lineIdx + 1) * 19.31 + (wordIdx + 1) * 47.17) * 43758.5453;
+  return ((x - Math.floor(x)) * 2 - 1) * 16;
+}
+
 export function computeExpoKineticFrame(
   lines: ExpoPreparedLyricLine[],
   nowSec: number,
@@ -198,12 +248,14 @@ export function computeExpoKineticFrame(
       gapProgress: 0,
       activeLineIndex: -1,
       activeLine: null,
+      prevLineText: null,
       activeWordIndex: -1,
       wordProgress: 0,
       prevWords: [],
       heroWord: null,
       nextWords: [],
       upcomingLineText: null,
+      upcomingLines: [],
     };
   }
 
@@ -217,6 +269,7 @@ export function computeExpoKineticFrame(
       gapProgress: 0,
       activeLineIndex: 0,
       activeLine: first,
+      prevLineText: null,
       activeWordIndex: mid,
       wordProgress: 1,
       prevWords: tokens.slice(0, mid).map((t, i) => ({
@@ -225,6 +278,7 @@ export function computeExpoKineticFrame(
         glyph: null,
         opacity: 0.65,
         scale: 0.85,
+        offsetX: 0,
       })),
       heroWord: tokens[mid]
         ? {
@@ -233,6 +287,7 @@ export function computeExpoKineticFrame(
             glyph: options.showEmojis ? getWordAccentGlyph(tokens[mid]!) : null,
             opacity: 1,
             scale: 1,
+            offsetX: 0,
           }
         : null,
       nextWords: tokens.slice(mid + 1).map((t, i) => ({
@@ -241,8 +296,10 @@ export function computeExpoKineticFrame(
         glyph: null,
         opacity: 0.5,
         scale: 0.85,
+        offsetX: 0,
       })),
       upcomingLineText: lines[1]?.text || null,
+      upcomingLines: lines.slice(1, 3).map((l) => l.text).filter(Boolean),
     };
   }
 
@@ -254,12 +311,14 @@ export function computeExpoKineticFrame(
       gapProgress: clamp(nowSec / Math.max(0.1, lines[0]!.timeSec), 0, 1),
       activeLineIndex: -1,
       activeLine: null,
+      prevLineText: null,
       activeWordIndex: -1,
       wordProgress: 0,
       prevWords: [],
       heroWord: null,
       nextWords: [],
       upcomingLineText: lines[0]!.text,
+      upcomingLines: lines.slice(0, 2).map((l) => l.text).filter(Boolean),
     };
   }
 
@@ -269,8 +328,14 @@ export function computeExpoKineticFrame(
     else break;
   }
 
+  const prevLineText = activeIdx > 0 ? lines[activeIdx - 1]?.text || null : null;
   const activeLine = lines[activeIdx] ?? null;
   const nextLine = lines[activeIdx + 1] ?? null;
+  const upcomingLines = lines
+    .slice(activeIdx + 1, activeIdx + 3)
+    .map((l) => l.text)
+    .filter(Boolean);
+
   const lastEnd =
     activeLine?.words.length
       ? activeLine.words[activeLine.words.length - 1]!.endSec
@@ -279,23 +344,25 @@ export function computeExpoKineticFrame(
   if (
     activeLine &&
     nextLine &&
-    nowSec > lastEnd + 1.15 &&
-    nextLine.timeSec - lastEnd > 2.8 &&
-    nowSec < nextLine.timeSec - 0.4
+    nowSec > lastEnd + 1.25 &&
+    nextLine.timeSec - lastEnd > 3.0 &&
+    nowSec < nextLine.timeSec - 0.45
   ) {
-    const gapStart = lastEnd + 0.8;
+    const gapStart = lastEnd + 0.85;
     return {
       hasLyrics: true,
       isInstrumentalGap: true,
       gapProgress: clamp((nowSec - gapStart) / Math.max(0.1, nextLine.timeSec - gapStart), 0, 1),
       activeLineIndex: activeIdx,
       activeLine,
+      prevLineText,
       activeWordIndex: -1,
       wordProgress: 0,
       prevWords: [],
       heroWord: null,
       nextWords: [],
       upcomingLineText: nextLine.text,
+      upcomingLines,
     };
   }
 
@@ -326,6 +393,7 @@ export function computeExpoKineticFrame(
         glyph: pickGlyph(activeWord.text),
         opacity: 1,
         scale: 1 + Math.sin(wordProgress * Math.PI) * 0.04,
+        offsetX: 0,
       }
     : null;
 
@@ -337,8 +405,9 @@ export function computeExpoKineticFrame(
       index: abs,
       text: w.text,
       glyph: stepsBack <= 2 ? pickGlyph(w.text) : null,
-      opacity: stepsBack === 1 ? 0.72 : stepsBack === 2 ? 0.48 : 0.28,
-      scale: stepsBack === 1 ? 0.94 : stepsBack === 2 ? 0.84 : 0.75,
+      opacity: stepsBack === 1 ? 0.68 : stepsBack === 2 ? 0.42 : 0.24,
+      scale: stepsBack === 1 ? 0.94 : stepsBack === 2 ? 0.82 : 0.72,
+      offsetX: staggerOffset(activeIdx, abs),
     };
   });
 
@@ -350,8 +419,9 @@ export function computeExpoKineticFrame(
       index: abs,
       text: w.text,
       glyph: null,
-      opacity: stepsAhead === 1 ? 0.45 : 0.24,
+      opacity: stepsAhead === 1 ? 0.48 : 0.26,
       scale: stepsAhead === 1 ? 0.9 : 0.8,
+      offsetX: 0,
     };
   });
 
@@ -361,11 +431,13 @@ export function computeExpoKineticFrame(
     gapProgress: 0,
     activeLineIndex: activeIdx,
     activeLine,
+    prevLineText,
     activeWordIndex,
     wordProgress,
     prevWords,
     heroWord,
     nextWords,
     upcomingLineText: nextLine?.text || null,
+    upcomingLines,
   };
 }

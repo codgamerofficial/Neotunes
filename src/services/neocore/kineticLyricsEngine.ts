@@ -163,19 +163,25 @@ export function getWordAccentGlyph(rawWord: string): string | null {
 
 function estimateSyllables(word: string): number {
   const clean = word.toLowerCase().replace(/[^a-z\u00c0-\u024f]/gi, '');
-  if (!clean) return Math.max(1, Math.ceil(word.trim().length / 2.8));
-  const groups = clean.match(/[aeiouy\u00e0-\u00ff]+/gi);
-  const count = groups ? groups.length : 1;
-  return Math.max(1, Math.min(6, count));
+  if (clean.length > 0) {
+    const groups = clean.match(/[aeiouy\u00e0-\u00ff]+/gi);
+    const count = groups ? groups.length : 1;
+    return Math.max(1, Math.min(6, count));
+  }
+  const indic = word.match(/[\u0980-\u09FF][\u0981-\u09CD]?|[\u0900-\u097F][\u0901-\u094D]?/g);
+  if (indic && indic.length > 0) {
+    return Math.max(1, Math.min(6, Math.ceil(indic.length * 0.75)));
+  }
+  return Math.max(1, Math.ceil(word.trim().length / 2.6));
 }
 
 function tokenWeight(word: string): number {
   const syllables = estimateSyllables(word);
-  const len = Math.max(1, word.replace(/[^a-z0-9\u00c0-\u024f]/gi, '').length);
+  const len = Math.max(1, word.replace(/[\s.,!?;:"'()[\]—–-]+/g, '').length);
   let pauseBonus = 0;
   if (/[,;:]$/.test(word)) pauseBonus = 0.55;
-  else if (/[.!?…—]$/.test(word)) pauseBonus = 0.9;
-  return syllables * 0.85 + Math.min(3.5, len * 0.24) + pauseBonus;
+  else if (/[.!?…—।]$/.test(word)) pauseBonus = 0.9;
+  return syllables * 0.85 + Math.min(3.5, len * 0.22) + pauseBonus;
 }
 
 /**

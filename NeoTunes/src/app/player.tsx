@@ -29,6 +29,7 @@ import { formatDuration, TrackRow } from '@/components/TrackRow';
 import { ACCENT_PRESETS, COLORS } from '@/constants/design';
 import { isLockScreenSupported } from '@/services/audioEngine';
 import { usePlayerStore } from '@/store/playerStore';
+import { pushArtistScreen } from '@/utils/navigation';
 import type { SoundPresetKey } from '@/types/music';
 
 const SLEEP_OPTIONS = [
@@ -324,10 +325,18 @@ export default function PlayerScreen() {
                 <Text style={styles.trackTitle} numberOfLines={1}>
                   {currentTrack.title}
                 </Text>
-                <Text style={styles.trackArtist} numberOfLines={1}>
-                  {currentTrack.artist}
-                  {currentTrack.album && currentTrack.album !== 'Single' ? ` — ${currentTrack.album}` : ''}
-                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => {
+                    const primary = currentTrack.artist.split(/,|&|\bfeat\.?/i)[0]?.trim() || currentTrack.artist;
+                    pushArtistScreen(router, primary, primary);
+                  }}
+                >
+                  <Text style={styles.trackArtist} numberOfLines={1}>
+                    {currentTrack.artist}
+                    {currentTrack.album && currentTrack.album !== 'Single' ? ` — ${currentTrack.album}` : ''}
+                  </Text>
+                </TouchableOpacity>
               </View>
               <TouchableOpacity
                 onPress={() => {
