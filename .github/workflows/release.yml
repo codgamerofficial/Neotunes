@@ -34,10 +34,12 @@ jobs:
           node --check windows/preload.js
 
       - name: Install Windows Desktop Dependencies
-        run: npm --prefix windows ci
+        working-directory: windows
+        run: npm ci
 
       - name: Build Win10/11 & Win7/8/8.1 Installers & Portables
-        run: npm run windows:build
+        working-directory: windows
+        run: npm run dist:all
 
       - name: Publish Windows Binaries to GitHub Release
         uses: softprops/action-gh-release@v2

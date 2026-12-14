@@ -44,6 +44,9 @@ jobs:
 
   verify-mobile:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: NeoTunes
 
     steps:
       - uses: actions/checkout@v4
@@ -56,7 +59,10 @@ jobs:
           cache-dependency-path: NeoTunes/package-lock.json
 
       - name: Install Mobile Dependencies
-        run: npm --prefix NeoTunes ci --legacy-peer-deps
+        run: npm ci
 
       - name: Type Check Mobile
-        run: npm --prefix NeoTunes exec tsc -- --noEmit
+        run: npx tsc --noEmit
+
+      - name: Lint Mobile
+        run: npx expo lint .
