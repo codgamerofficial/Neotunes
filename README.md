@@ -2,13 +2,14 @@
   <img src="public/icon-192.png" alt="NeoTunes Icon" width="96" height="96" />
   <br />
   <img src="public/logo-horizontal.svg" alt="NeoTunes Logo" height="44" />
-  <p><strong>"The Future Sounds Better"</strong> — Ad-free, open-source Hi-Res music streaming &amp; studio audio player for Web, PWA, and Android.</p>
+  <p><strong>"The Future Sounds Better"</strong> — Ad-free, open-source Hi-Res music streaming &amp; studio audio player for Web, PWA, Android, iOS, and Windows Desktop.</p>
 
   <p>
     <a href="https://neotunes.vercel.app"><img src="https://img.shields.io/badge/Live_App-neotunes.vercel.app-00D2FF?style=for-the-badge&logo=vercel&logoColor=white" alt="Live App" /></a>
+    <a href="https://github.com/codgamerofficial/Neotunes/releases"><img src="https://img.shields.io/badge/Downloads-Win_7--11_%7C_Android_APK-FA586A?style=for-the-badge" alt="Multi-Platform Releases" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" alt="MIT License" /></a>
     <a href="https://github.com/codgamerofficial/Neotunes/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/codgamerofficial/Neotunes/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI Status" /></a>
-    <img src="https://img.shields.io/badge/Android-Capacitor_8_(API_35)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android Capacitor 8" />
+    <img src="https://img.shields.io/badge/Android-Expo_57_%2B_Native_Service-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android Native" />
     <img src="https://img.shields.io/badge/Next.js-15_%2B_React_19-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 15 & React 19" />
   </p>
 </div>
@@ -17,9 +18,13 @@
 
 ## ✨ Overview
 
-**NeoTunes** (`com.neotunes.app`) is an open-source, zero-ad music streaming platform and audio DSP studio built by **Saswata Dey (`codgamerofficial`) — NeoTunes Studio**. It unifies global music catalog search, a multi-engine background audio core, word-synced & Romanized lyrics, AI playlist orchestration, a personal cloud/local audio vault, and a native Android Capacitor shell inside one Next.js 15 + React 19 codebase.
+**NeoTunes** (`com.neotunes.app` / `com.neotunes.desktop`) is an open-source, zero-ad cross-platform music streaming studio built by **Saswata Dey (`codgamerofficial`) — NeoTunes Studio**. It spans:
+- **Web Studio & PWA (`src/`)**: Next.js 15 + React 19 live web app with Dual-Deck AutoMix DSP, 10-band EQ + Tone Pad, Karaoke vocal cut, Live Jam rooms, and a synchronized 2nd-Screen Lyrics Stage.
+- **Native Mobile (`NeoTunes/`)**: Expo 57 / React Native (`0.86`) Android & iOS app with foreground background audio, lock-screen media seek scrubber, hybrid multi-source search, and native full-bleed Kinetic Lyrics Stage.
+- **Windows Desktop (`windows/`)**: Universal Electron desktop builds (`Win 10/11` `x64`/`ia32`/`arm64` via Electron 35 + `Win 7/8/8.1` `x64`/`ia32` via Electron 22) featuring system tray controls, Windows Taskbar ThumbBar, global media keys, Jump List tasks, transparent `titleBarOverlay`, and dedicated 2nd-screen Lyrics Stage window.
 
-Live deployment: **[https://neotunes.vercel.app](https://neotunes.vercel.app)**
+Live Web App: **[https://neotunes.vercel.app](https://neotunes.vercel.app)**
+Official Releases: **[GitHub Releases](https://github.com/codgamerofficial/Neotunes/releases)**
 
 ---
 
@@ -68,8 +73,15 @@ Live deployment: **[https://neotunes.vercel.app](https://neotunes.vercel.app)**
 ├── .github/
 │   ├── ISSUE_TEMPLATE/             # Bug report & feature request templates
 │   ├── pull_request_template.md    # Standard PR checklist
-│   └── workflows/ci.yml            # GitHub Actions CI (tsc, vitest, next build)
-├── android/                        # Capacitor 8 Android native project (com.neotunes.app)
+│   └── workflows/
+│       ├── ci.yml                  # CI verification (Web, Mobile TS, Windows syntax)
+│       └── release.yml             # Automated Win7–11 tagged GitHub Releases
+├── NeoTunes/                       # Native Expo 57 / React Native Mobile App (Android & iOS)
+│   └── src/                        # Tabs, Player, Search, Entity screens & Mobile Kinetic Lyrics
+├── windows/                        # Electron Multi-Version Desktop Studio (Win 7–11, x64/ia32/arm64)
+│   ├── main.js                     # System Tray, ThumbBar, Jump List, 2nd Screen Stage, WCO overlay
+│   └── preload.js                  # IPC bridge & caption overlay insets
+├── android/                        # Capacitor 8 Android wrapper project (com.neotunes.app)
 │   └── app/src/main/
 │       ├── AndroidManifest.xml     # Foreground media playback, wake lock & notification permissions
 │       └── java/com/neotunes/app/
@@ -141,25 +153,39 @@ npm run build
 
 ---
 
-## 📱 Building the Android App (APK / Play Store AAB)
+## 📱 Building Android (APK / Play Store AAB), iOS & Windows Desktop
 
-NeoTunes wraps the web studio inside a native Capacitor 8 Android container (`com.neotunes.app`, `minSdkVersion 24`, `targetSdkVersion 35`) with native Bluetooth/USB audio routing, OS audio focus, and a screen-off `MediaPlaybackService` foreground service.
+### Native Mobile (`NeoTunes/` — Android & iOS via Expo SDK 57)
+```powershell
+# Start Metro dev server (Expo Go / Dev Client)
+npm run mobile
 
-```bash
-# Sync Capacitor config & web assets
-npx cap copy android
+# Build signed Android APK (direct sideloading)
+cd NeoTunes/android
+.\gradlew.bat assembleRelease --no-daemon
+# Output: NeoTunes/android/app/build/outputs/apk/release/app-release.apk
 
-# Build Debug APK (for direct device installation)
-cd android
-./gradlew.bat assembleDebug --no-daemon      # Windows PowerShell
-# Output: android/app/build/outputs/apk/debug/app-debug.apk
+# Build signed Android App Bundle (Google Play Console)
+.\gradlew.bat bundleRelease --no-daemon
+# Output: NeoTunes/android/app/build/outputs/bundle/release/app-release.aab
 
-# Build Release AAB (for Google Play Console)
-./gradlew.bat bundleRelease --no-daemon
-# Output: android/app/build/outputs/bundle/release/app-release.aab
+# Verify Mobile TypeScript & Lint
+npm --prefix NeoTunes exec tsc -- --noEmit
+npm --prefix NeoTunes run lint
+```
 
-# Verify Android Lint & Java deprecation checks
-./gradlew.bat :app:compileDebugJavaWithJavac :app:lintDebug --no-daemon
+### Windows Desktop Studio (`windows/` — Windows 7 SP1 through Windows 11)
+```powershell
+# Launch Windows Desktop app in dev
+npm run windows
+
+# Build all Windows Universal Setup (.exe) & Portable executables (Win 10/11 + Win 7/8/8.1)
+npm run windows:build
+# Outputs:
+#   windows/dist/NeoTunes-Setup-1.0.0-Win10-11-Universal.exe (x64, ia32, arm64)
+#   windows/dist/NeoTunes-Portable-1.0.0-Win10-11.exe
+#   windows/dist-legacy/NeoTunes-Setup-1.0.0-Win7-8-Universal.exe (x64, ia32)
+#   windows/dist-legacy/NeoTunes-Portable-1.0.0-Win7-8.exe
 ```
 
 > See [docs/PLAY_STORE_CHECKLIST.md](docs/PLAY_STORE_CHECKLIST.md) and [docs/android-background-playback.md](docs/android-background-playback.md) for signing, Digital Asset Links (`public/.well-known/assetlinks.json`), and Play Console submission instructions.

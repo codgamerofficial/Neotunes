@@ -15,6 +15,10 @@ import {
   HelpCircle,
   ChevronRight,
   ExternalLink,
+  Smartphone,
+  Monitor,
+  Globe,
+  Tablet,
 } from 'lucide-react';
 import { NeoTunesMark } from '@/components/navigation/NeoTuneLogo';
 
@@ -138,6 +142,83 @@ export default function AboutPage() {
           <p className="text-xs text-[var(--systemSecondary)] leading-relaxed">
             No third-party ad trackers or data brokers. Private Session &amp; one-tap account deletion built in.
           </p>
+        </div>
+      </div>
+
+      {/* Multi-Platform Official Releases */}
+      <div className="p-6 rounded-3xl neo-glass border border-[var(--border-subtle)] space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-[10px] font-black uppercase tracking-widest text-[var(--keyColor)]">
+              CROSS-PLATFORM STUDIO
+            </div>
+            <h2 className="text-lg font-extrabold">Available Across Every Device</h2>
+          </div>
+          <a
+            href="https://github.com/codgamerofficial/Neotunes/releases"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] text-xs font-bold hover:brightness-110 transition-all"
+          >
+            Official Releases <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {[
+            {
+              icon: Smartphone,
+              title: 'Android App (APK & AAB)',
+              desc: 'Native foreground DAC playback, lock-screen seek scrubber, and full-bleed Kinetic Lyrics Stage (Android 7–15).',
+              href: 'https://github.com/codgamerofficial/Neotunes/releases',
+              badge: 'v1.0.0 Signed',
+            },
+            {
+              icon: Monitor,
+              title: 'Windows Desktop Studio',
+              desc: 'Universal Installer & Portable builds for Windows 7, 8, 8.1, 10 & 11 (x64, ia32, ARM64) with Tray & 2nd-Screen Stage.',
+              href: 'https://github.com/codgamerofficial/Neotunes/releases',
+              badge: 'Win 7–11',
+            },
+            {
+              icon: Globe,
+              title: 'Web Studio & PWA',
+              desc: 'Dual-Deck AutoMix, 10-band EQ + Tone Pad, Karaoke vocal cut, and BroadcastChannel 2nd-screen Lyrics Stage.',
+              href: 'https://neotunes.vercel.app',
+              badge: 'Live Web',
+            },
+            {
+              icon: Tablet,
+              title: 'iOS App (Expo / App Store)',
+              desc: 'Reanimated Apple Glass gestures, background AVAudio session, and unified mobile Lyrics Stage.',
+              href: 'https://github.com/codgamerofficial/Neotunes',
+              badge: 'Universal iOS',
+            },
+          ].map((platform) => {
+            const PIcon = platform.icon;
+            return (
+              <a
+                key={platform.title}
+                href={platform.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-4 rounded-2xl bg-[var(--systemQuinary)] hover:bg-[var(--systemQuaternary)] border border-[var(--border-subtle)] flex items-start gap-3 transition-colors group"
+              >
+                <div className="w-9 h-9 rounded-xl bg-black/25 border border-[var(--border-subtle)] flex items-center justify-center shrink-0 text-[var(--keyColor)]">
+                  <PIcon className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-[var(--systemPrimary)] truncate">{platform.title}</span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/[0.08] text-[var(--keyColor)] shrink-0">
+                      {platform.badge}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--systemSecondary)] leading-relaxed">{platform.desc}</p>
+                </div>
+              </a>
+            );
+          })}
         </div>
       </div>
 

@@ -3,23 +3,21 @@
 Use this verified checklist when creating and submitting your Android release in Google Play Console so app review proceeds smoothly.
 
 ## 1. Release Bundle Build (`.aab`, NOT `.apk`)
-Google Play requires signed **Android App Bundles (`.aab`)** targeting **API Level 35** (already configured in `android/variables.gradle`):
+Google Play requires signed **Android App Bundles (`.aab`)** built from the native Expo/React Native Android module (`NeoTunes/android`):
 ```powershell
-cd d:\Neotunes\android
-.\gradlew.bat bundleRelease
+cd d:\Neotunes\NeoTunes\android
+.\gradlew.bat bundleRelease --no-daemon
 ```
 Upload the generated file from:
-`android/app/build/outputs/bundle/release/app-release.aab`
+`NeoTunes/android/app/build/outputs/bundle/release/app-release.aab`
 
-*(Before uploading, configure your upload keystore signing in `android/app/build.gradle` or sign via Android Studio -> **Build > Generate Signed Bundle / APK** and store your `.jks` keystore safely offline — never commit it to Git.)*
+*(Ensure upload keystore secrets `MYAPP_RELEASE_STORE_FILE` / `MYAPP_RELEASE_KEY_ALIAS` stay local and are never committed to Git.)*
 
 ---
 
-## 2. Digital Asset Links (If also publishing / linking Web origin)
-1. Copy the **SHA-256 certificate fingerprint** from **Google Play Console -> Setup -> App signing**.
-2. Replace `REPLACE_WITH_GOOGLE_PLAY_APP_SIGNING_SHA256_FINGERPRINT` inside:
-   `public/.well-known/assetlinks.json`
-3. Deploy your Next.js web app over HTTPS (`https://neotunes.vercel.app`) and confirm `https://neotunes.vercel.app/.well-known/assetlinks.json` returns `200 OK`.
+## 2. Digital Asset Links (`public/.well-known/assetlinks.json`)
+- The local upload keystore SHA-256 fingerprint (`BA:64:ED:B4:27:66:CC:04:0B:9D:F6:C5:02:5D:6D:38:39:2B:77:CD:C2:B4:D9:9E:58:57:0E:6A:0D:00:F2:27`) is configured in `public/.well-known/assetlinks.json`.
+- If you enable **Google Play App Signing**, also add Play Console's managed **App signing key SHA-256** (`Setup -> App signing`) to the `sha256_cert_fingerprints` array in `public/.well-known/assetlinks.json` and confirm `https://neotunes.vercel.app/.well-known/assetlinks.json` returns `200 OK`.
 
 ---
 
