@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   Modal,
   PanResponder,
   ScrollView,
@@ -125,6 +126,26 @@ export default function PlayerScreen() {
     const id = setInterval(update, 15_000);
     return () => clearInterval(id);
   }, [sleepTimerEndAt]);
+
+  // Android hardware back exits Fullscreen Lyrics Stage before closing Player
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (soundModalOpen) {
+        setSoundModalOpen(false);
+        return true;
+      }
+      if (sleepModalOpen) {
+        setSleepModalOpen(false);
+        return true;
+      }
+      if (tab === 'lyrics' && fullLyricsStage) {
+        setFullLyricsStage(false);
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [tab, fullLyricsStage, sleepModalOpen, soundModalOpen]);
 
   const durationRef = useRef(durationSec || 180);
   durationRef.current = durationSec || 180;
@@ -456,7 +477,7 @@ export default function PlayerScreen() {
 
               <TouchableOpacity
                 onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
+                  Haptics.selectionAsync().catch(() => { });
                   startTrackRadio(currentTrack);
                 }}
                 style={styles.utilityPill}
@@ -467,7 +488,7 @@ export default function PlayerScreen() {
 
               <TouchableOpacity
                 onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
+                  Haptics.selectionAsync().catch(() => { });
                   setSoundModalOpen(true);
                 }}
                 style={styles.utilityPill}
@@ -603,7 +624,7 @@ export default function PlayerScreen() {
                       <TouchableOpacity
                         key={p.id}
                         onPress={() => {
-                          Haptics.selectionAsync().catch(() => {});
+                          Haptics.selectionAsync().catch(() => { });
                           setSoundPreset(p.id);
                           setSoundModalOpen(false);
                         }}

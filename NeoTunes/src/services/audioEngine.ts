@@ -87,9 +87,7 @@ class NativeAudioEngine {
 
     player.replace({ uri: streamUrl, name: track.title });
     player.volume = Math.max(0, Math.min(1, volume));
-    if (rate !== 1.0) {
-      player.setPlaybackRate(rate, 'high');
-    }
+    player.setPlaybackRate(Math.max(0.5, Math.min(2.0, rate)), 'high');
 
     if (isLockScreenSupported) {
       const metadata = {

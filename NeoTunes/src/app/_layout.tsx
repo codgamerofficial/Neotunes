@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { COLORS } from '@/constants/design';
@@ -16,6 +17,7 @@ export default function RootLayout() {
   const hydrated = usePlayerStore((s) => s.hydrated);
 
   useEffect(() => {
+    SystemUI.setBackgroundColorAsync(COLORS.bg).catch(() => {});
     hydrate();
   }, [hydrate]);
 
