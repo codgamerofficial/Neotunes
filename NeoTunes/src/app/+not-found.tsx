@@ -16,7 +16,7 @@ export default function NotFoundFallbackScreen() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      router.replace(signedIn ? '/(tabs)' : '/');
+      router.replace(signedIn ? '/home' : '/');
     }, 600);
     return () => clearTimeout(timer);
   }, [router, signedIn]);
@@ -36,7 +36,7 @@ export default function NotFoundFallbackScreen() {
         </Text>
         <TouchableOpacity
           activeOpacity={0.9}
-          onPress={() => router.replace(signedIn ? '/(tabs)' : '/')}
+          onPress={() => router.replace(signedIn ? '/home' : '/')}
           style={[styles.btn, { backgroundColor: accent.primary }]}
         >
           <Ionicons name="musical-notes" size={16} color={accent.onPrimary} />

@@ -78,7 +78,7 @@ export default function AuthScreen() {
         if (res.ok && res.profile) {
           updateProfile(res.profile);
           showToast(`Signed in as ${res.profile.name}`);
-          router.replace('/(tabs)');
+          router.replace('/home');
         } else {
           setErrorMsg(res.error || 'Could not verify Google sign-in.');
         }
@@ -112,7 +112,7 @@ export default function AuthScreen() {
       }
       updateProfile(res.profile);
       showToast(`Signed in as ${res.profile.name}`);
-      router.replace('/(tabs)');
+      router.replace('/home');
     } finally {
       setGoogleLoading(false);
     }
@@ -181,7 +181,7 @@ export default function AuthScreen() {
         }
         updateProfile(res.profile);
         showToast(`Welcome back, ${res.profile.name}`);
-        router.replace('/(tabs)');
+        router.replace('/home');
       } else if (mode === 'signup') {
         const res = await signUpWithEmail(name, trimmedEmail, password);
         if (!res.ok) {
@@ -191,7 +191,7 @@ export default function AuthScreen() {
         if (res.profile) {
           updateProfile(res.profile);
           showToast(`Account created — welcome ${res.profile.name}`);
-          router.replace('/(tabs)');
+          router.replace('/home');
           return;
         }
         setPendingVerifyEmail(trimmedEmail);
@@ -493,7 +493,7 @@ export default function AuthScreen() {
           )}
 
           <TouchableOpacity
-            onPress={() => router.replace('/(tabs)')}
+            onPress={() => router.replace('/home')}
             style={styles.guestBtn}
           >
             <Text style={styles.guestText}>Continue listening as Guest →</Text>

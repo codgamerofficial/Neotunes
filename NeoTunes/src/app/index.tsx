@@ -142,7 +142,7 @@ export default function WelcomeScreen() {
 
   const goGuest = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    router.replace('/(tabs)');
+    router.replace('/home');
   };
 
   const goAuth = (mode: 'signin' | 'signup') => {
