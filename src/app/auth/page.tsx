@@ -239,7 +239,7 @@ function AuthContent() {
     }
   };
 
-  const handleAuth = async (e: React.FormEvent) => {
+  const handleAuth = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -554,12 +554,16 @@ function AuthContent() {
           <form onSubmit={handleAuth} className="space-y-4">
             {mode === 'signup' && (
               <div className="space-y-1.5">
-                <label className="text-[11px] font-mono font-bold text-white/60 uppercase tracking-wider ml-1">
+                <label
+                  htmlFor="auth-display-name"
+                  className="text-[11px] font-mono font-bold text-white/60 uppercase tracking-wider ml-1"
+                >
                   Display Name
                 </label>
                 <div className="relative">
                   <UserIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
                   <input
+                    id="auth-display-name"
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -573,12 +577,16 @@ function AuthContent() {
 
             {mode !== 'reset' && (
               <div className="space-y-1.5">
-                <label className="text-[11px] font-mono font-bold text-white/60 uppercase tracking-wider ml-1">
+                <label
+                  htmlFor="auth-email"
+                  className="text-[11px] font-mono font-bold text-white/60 uppercase tracking-wider ml-1"
+                >
                   Email Address
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
                   <input
+                    id="auth-email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -593,7 +601,10 @@ function AuthContent() {
             {mode !== 'forgot' && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between ml-1">
-                  <label className="text-[11px] font-mono font-bold text-white/60 uppercase tracking-wider">
+                  <label
+                    htmlFor="auth-password"
+                    className="text-[11px] font-mono font-bold text-white/60 uppercase tracking-wider"
+                  >
                     {mode === 'reset' ? 'New Password' : 'Password'}
                   </label>
                   {mode === 'signin' && (
@@ -609,6 +620,7 @@ function AuthContent() {
                 <div className="relative">
                   <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
                   <input
+                    id="auth-password"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -630,12 +642,16 @@ function AuthContent() {
 
             {(mode === 'signup' || mode === 'reset') && (
               <div className="space-y-1.5">
-                <label className="text-[11px] font-mono font-bold text-white/60 uppercase tracking-wider ml-1">
+                <label
+                  htmlFor="auth-confirm-password"
+                  className="text-[11px] font-mono font-bold text-white/60 uppercase tracking-wider ml-1"
+                >
                   Confirm Password
                 </label>
                 <div className="relative">
                   <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
                   <input
+                    id="auth-confirm-password"
                     type={showPassword ? 'text' : 'password'}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
