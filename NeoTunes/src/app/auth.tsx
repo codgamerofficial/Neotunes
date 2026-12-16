@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandMark } from '@/components/BrandMark';
 import { ACCENT_PRESETS, COLORS } from '@/constants/design';
 import {
+  completeGoogleOAuthUrl,
   resendSignupVerification,
   sendPasswordReset,
   signInWithEmail,
@@ -32,7 +33,7 @@ const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.
 
 export default function AuthScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ mode?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; oauthCallback?: string }>();
   const accentKey = usePlayerStore((s) => s.accentKey);
   const updateProfile = usePlayerStore((s) => s.updateProfile);
   const showToast = usePlayerStore((s) => s.showToast);
@@ -65,6 +66,30 @@ export default function AuthScreen() {
       setMode(params.mode);
     }
   }, [params.mode]);
+
+  useEffect(() => {
+    const rawCallback = typeof params.oauthCallback === 'string' ? params.oauthCallback : '';
+    if (!rawCallback) return;
+    let alive = true;
+    setGoogleLoading(true);
+    completeGoogleOAuthUrl(rawCallback)
+      .then((res) => {
+        if (!alive) return;
+        if (res.ok && res.profile) {
+          updateProfile(res.profile);
+          showToast(`Signed in as ${res.profile.name}`);
+          router.replace('/(tabs)');
+        } else {
+          setErrorMsg(res.error || 'Could not verify Google sign-in.');
+        }
+      })
+      .finally(() => {
+        if (alive) setGoogleLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [params.oauthCallback, router, showToast, updateProfile]);
 
   const switchMode = (nextMode: AuthMode) => {
     Haptics.selectionAsync().catch(() => {});

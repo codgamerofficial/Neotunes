@@ -363,29 +363,14 @@ function parseOAuthParamsFromUrl(url: string): Record<string, string> {
   return params;
 }
 
-export async function signInWithGoogle(): Promise<AuthActionResult> {
+export async function completeGoogleOAuthUrl(url: string): Promise<AuthActionResult> {
   const cfg = await getSupabaseConfig();
   if (!cfg) {
     return { ok: false, error: 'Authentication server is unreachable. Check your connection.' };
   }
 
   try {
-    const appReturnUrl = Linking.createURL('auth/callback');
-    const bridgeRedirectTo = `${API_BASE_URL}/auth/callback?mobile=1&app_redirect=${encodeURIComponent(appReturnUrl)}`;
-    const authUrl =
-      `${cfg.supabaseUrl}/auth/v1/authorize?provider=google` +
-      `&redirect_to=${encodeURIComponent(bridgeRedirectTo)}` +
-      `&prompt=select_account`;
-
-    const result = await WebBrowser.openAuthSessionAsync(authUrl, appReturnUrl);
-    if (result.type === 'cancel' || result.type === 'dismiss') {
-      return { ok: false, error: 'Google sign-in was cancelled.' };
-    }
-    if (result.type !== 'success' || !result.url) {
-      return { ok: false, error: 'Google sign-in did not complete.' };
-    }
-
-    const params = parseOAuthParamsFromUrl(result.url);
+    const params = parseOAuthParamsFromUrl(url);
     if (params.error || params.error_description) {
       return { ok: false, error: params.error_description || params.error };
     }
@@ -416,8 +401,58 @@ export async function signInWithGoogle(): Promise<AuthActionResult> {
   } catch (err: unknown) {
     return {
       ok: false,
+      error: err instanceof Error ? err.message : 'Google sign-in verification failed.',
+    };
+  }
+}
+
+export async function signInWithGoogle(): Promise<AuthActionResult> {
+  const cfg = await getSupabaseConfig();
+  if (!cfg) {
+    return { ok: false, error: 'Authentication server is unreachable. Check your connection.' };
+  }
+
+  let capturedCallbackUrl: string | null = null;
+  const sub = Linking.addEventListener('url', (event) => {
+    if (event?.url && (event.url.includes('access_token=') || event.url.includes('error='))) {
+      capturedCallbackUrl = event.url;
+    }
+  });
+
+  try {
+    const appReturnUrl = Linking.createURL('auth/callback');
+    const bridgeRedirectTo = `${API_BASE_URL}/auth/callback?mobile=1&app_redirect=${encodeURIComponent(appReturnUrl)}`;
+    const authUrl =
+      `${cfg.supabaseUrl}/auth/v1/authorize?provider=google` +
+      `&redirect_to=${encodeURIComponent(bridgeRedirectTo)}` +
+      `&prompt=select_account`;
+
+    const result = await WebBrowser.openAuthSessionAsync(authUrl, appReturnUrl);
+
+    let resolvedUrl: string | null =
+      result.type === 'success' && result.url ? result.url : capturedCallbackUrl;
+
+    // On some Android OEM browsers, Custom Tabs emits dismiss slightly before Linking delivers the intent URL
+    if (!resolvedUrl && result.type === 'dismiss') {
+      await new Promise((r) => setTimeout(r, 350));
+      resolvedUrl = capturedCallbackUrl;
+    }
+
+    if (!resolvedUrl) {
+      if (result.type === 'cancel' || result.type === 'dismiss') {
+        return { ok: false, error: 'Google sign-in was cancelled.' };
+      }
+      return { ok: false, error: 'Google sign-in did not complete.' };
+    }
+
+    return completeGoogleOAuthUrl(resolvedUrl);
+  } catch (err: unknown) {
+    return {
+      ok: false,
       error: err instanceof Error ? err.message : 'Google sign-in failed.',
     };
+  } finally {
+    sub.remove();
   }
 }
 

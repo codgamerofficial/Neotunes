@@ -159,15 +159,23 @@ export default function WelcomeScreen() {
         style={StyleSheet.absoluteFill}
       />
 
-      <Animated.View
+      <Animated.View pointerEvents="none" style={[styles.auroraWashTop, glowStyle]}>
+        <LinearGradient
+          colors={[`${currentMode.accent}2E`, `${currentMode.accent}0A`, 'transparent']}
+          locations={[0, 0.48, 1]}
+          start={{ x: 0.15, y: 0 }}
+          end={{ x: 0.85, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
+      <LinearGradient
         pointerEvents="none"
-        style={[
-          styles.auroraOrbTop,
-          { backgroundColor: currentMode.accent },
-          glowStyle,
-        ]}
+        colors={['transparent', 'rgba(0, 229, 255, 0.10)']}
+        locations={[0.45, 1]}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
+        style={styles.auroraWashBottom}
       />
-      <View pointerEvents="none" style={styles.auroraOrbBottom} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -392,24 +400,19 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.bg,
   },
-  auroraOrbTop: {
+  auroraWashTop: {
     position: 'absolute',
-    top: -110,
-    left: -60,
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    opacity: 0.25,
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '48%',
   },
-  auroraOrbBottom: {
+  auroraWashBottom: {
     position: 'absolute',
-    bottom: -120,
-    right: -70,
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    backgroundColor: '#00E5FF',
-    opacity: 0.12,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: '42%',
   },
   scrollContent: {
     flexGrow: 1,
