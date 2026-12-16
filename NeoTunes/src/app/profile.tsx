@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Image,
   Platform,
   ScrollView,
   StyleSheet,
@@ -69,13 +70,31 @@ export default function ProfileScreen() {
         {/* Identity Card */}
         <View style={styles.profileCard}>
           <View style={[styles.avatar, { backgroundColor: accent.soft, borderColor: accent.primary }]}>
-            <Text style={[styles.avatarInitial, { color: accent.primary }]}>
-              {(profile.name || 'N').charAt(0).toUpperCase()}
-            </Text>
+            {profile.avatarUrl ? (
+              <Image
+                source={{ uri: profile.avatarUrl }}
+                style={{ width: '100%', height: '100%', borderRadius: 999 }}
+              />
+            ) : (
+              <Text style={[styles.avatarInitial, { color: accent.primary }]}>
+                {(profile.name || 'N').charAt(0).toUpperCase()}
+              </Text>
+            )}
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.userName}>{profile.name}</Text>
-            <Text style={styles.userHandle}>@{profile.handle} • {profile.email}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.userName} numberOfLines={1}>
+                {profile.name}
+              </Text>
+              {profile.signedIn && (
+                <Ionicons name="checkmark-circle" size={16} color="#00E5FF" />
+              )}
+            </View>
+            <Text style={styles.userHandle} numberOfLines={1}>
+              {profile.signedIn && profile.email
+                ? `@${profile.handle} • ${profile.email}`
+                : 'Guest Session • Local Device Only'}
+            </Text>
             <View style={styles.miniStats}>
               <Text style={[styles.miniStatText, { color: accent.primary }]}>
                 {likedTracks.length} Liked • {history.length} Played
@@ -218,18 +237,37 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Sign Out */}
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => {
-            signOut();
-            router.replace('/auth');
-          }}
-          style={styles.signOutBtn}
-        >
-          <Ionicons name="log-out-outline" size={18} color="#FF9F9A" />
-          <Text style={styles.signOutText}>SIGN OUT</Text>
-        </TouchableOpacity>
+        {/* Account Action */}
+        {profile.signedIn ? (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              signOut();
+              router.replace('/auth');
+            }}
+            style={styles.signOutBtn}
+          >
+            <Ionicons name="log-out-outline" size={18} color="#FF9F9A" />
+            <Text style={styles.signOutText}>SIGN OUT</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push('/auth')}
+            style={[
+              styles.signOutBtn,
+              {
+                backgroundColor: accent.soft,
+                borderColor: accent.primary,
+              },
+            ]}
+          >
+            <Ionicons name="person-add-outline" size={18} color={accent.primary} />
+            <Text style={[styles.signOutText, { color: accent.primary }]}>
+              SIGN IN OR CREATE ACCOUNT
+            </Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

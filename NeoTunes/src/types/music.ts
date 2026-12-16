@@ -109,9 +109,14 @@ export interface UserPlaylist {
 }
 
 export interface UserProfile {
+  id?: string;
   name: string;
   handle: string;
   email: string;
   bio: string;
+  avatarUrl?: string;
+  accessToken?: string;
+  refreshToken?: string;
+  provider?: 'email' | 'google' | 'guest';
   signedIn: boolean;
 }

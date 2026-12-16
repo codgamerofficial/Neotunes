@@ -2,300 +2,416 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Sparkles,
   ArrowRight,
+  Sparkles,
+  LogIn,
   Monitor,
   Smartphone,
-  Tablet,
+  Globe,
+  TabletSmartphone,
+  Disc3,
   Radio,
-  Users,
-  Mic2,
-  Sliders,
-  Play,
+  Waves,
+  CheckCircle2,
 } from 'lucide-react';
 import NeoTuneLogo from '@/components/navigation/NeoTuneLogo';
-import { Artwork } from '@/components/ui/Artwork';
 import { createClientBrowser } from '@/lib/supabase-browser';
 
-type PlatformTab = 'all' | 'android' | 'ios' | 'windows' | 'web';
+type PlatformKey = 'windows' | 'web' | 'android' | 'ios';
 
-const PLATFORM_INFO: Record<
-  PlatformTab,
+interface PlatformSpotlight {
+  id: PlatformKey;
+  label: string;
+  tagline: string;
+  track: string;
+  artist: string;
+  lyricPrev: string;
+  lyricActive: string;
+  lyricNext: string;
+  accentHex: string;
+  capability: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const PLATFORMS: PlatformSpotlight[] = [
   {
-    label: string;
-    badge: string;
-    title: string;
-    desc: string;
-    cover: string;
-  }
-> = {
-  all: {
-    label: 'All Platforms',
-    badge: 'ANDROID • iOS • WINDOWS • WEB',
-    title: 'One Sound Universe Everywhere',
-    desc: 'Your library, queues, kinetic lyrics, and listening stats move effortlessly across Android phones, iPhones, Windows PCs, and Desktop browsers.',
-    cover: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=700&q=80',
+    id: 'windows',
+    label: 'Windows App',
+    tagline: 'DESKTOP • 2ND SCREEN',
+    track: 'Glass Horizon',
+    artist: 'NeoTunes Desktop Studio',
+    lyricPrev: 'Synchronized across every monitor',
+    lyricActive: 'Cinema-scale kinetic lyrics live',
+    lyricNext: 'Global media keys & system tray dock',
+    accentHex: '#00E5FF',
+    capability: 'Detachable 2nd-Screen Stage & taskbar media controls',
+    icon: Monitor,
   },
-  android: {
-    label: 'Android App',
-    badge: 'BACKGROUND DAC SERVICE',
-    title: 'Screen-Off Lockscreen Studio',
-    desc: 'Native foreground audio service, drag-to-seek scrubber, song radio, sleep timer, and native Kinetic Lyrics Stage built for Android.',
-    cover: 'https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/bf/25/11/bf251147-9759-994c-83b6-12a819b1f24d/24UMGIM86307.rgb.jpg/600x600bb.jpg',
-  },
-  ios: {
-    label: 'iOS App',
-    badge: 'AVAUDIO • AIRPLAY READY',
-    title: 'Spatial Apple Glass Fluidity',
-    desc: 'Buttery Reanimated springs, Dynamic Lockscreen media controls, AirPlay fidelity, and haptic transport tuned for iOS.',
-    cover: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/c3/97/35/c39735d1-9252-09fb-628d-19446d1490ee/8902894354222.jpg/600x600bb.jpg',
-  },
-  windows: {
-    label: 'Windows Desktop',
-    badge: 'WIN 7 / 8 / 10 / 11 • MULTI-SCREEN',
-    title: 'Native Windows Studio & 2nd Screen',
-    desc: 'System tray player, Taskbar ThumbBar transport, global media keys, and dedicated 2nd-screen Kinetic Lyrics Stage for every Windows PC.',
-    cover: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=700&q=80',
-  },
-  web: {
+  {
+    id: 'web',
     label: 'Web Studio',
-    badge: 'DUAL-DECK DSP & POP-OUT STAGE',
-    title: 'Browser Audio Lab & 2nd Screen',
-    desc: 'Dual-Deck AutoMix transitions, 7-band Tone Pad EQ, Whisper/Karaoke vocal focus, Live Jam rooms, and a synced 2nd-screen Lyrics Stage.',
-    cover: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=700&q=80',
+    tagline: 'BROWSER • 7-BAND DSP',
+    track: 'Aurora Pulse',
+    artist: 'Cloud AutoMix',
+    lyricPrev: 'Lossless playback straight from cloud',
+    lyricActive: 'Real-time Jam rooms with friends',
+    lyricNext: 'Seamless AutoMix transition engine',
+    accentHex: '#FA586A',
+    capability: 'Interactive Tone Pad, AutoMix DJ & live Jam rooms',
+    icon: Globe,
   },
-};
+  {
+    id: 'android',
+    label: 'Android App',
+    tagline: 'MOBILE • HI-RES DAC',
+    track: 'Midnight Mirage',
+    artist: 'NeoTunes Spatial Audio',
+    lyricPrev: 'Neon silhouettes across the skyline',
+    lyricActive: 'Feel every syllable in motion',
+    lyricNext: 'Screen-off background lossless stream',
+    accentHex: '#10B981',
+    capability: 'Foreground media service & native lockscreen controls',
+    icon: Smartphone,
+  },
+  {
+    id: 'ios',
+    label: 'iOS App',
+    tagline: 'IPHONE • LIQUID GLASS',
+    track: 'Silk Reverie',
+    artist: 'Spatial CoreEngine',
+    lyricPrev: 'Fluid tactile gestures on every card',
+    lyricActive: 'Studio depth engineered for clarity',
+    lyricNext: 'Continuous handoff from mobile to desk',
+    accentHex: '#C77DFF',
+    capability: 'AVAudioSession AirPlay & haptic lyric sync',
+    icon: TabletSmartphone,
+  },
+];
+
+const WAVE_HEIGHTS = [32, 68, 48, 92, 62, 100, 56, 84, 42, 74, 52, 88];
 
 export default function WelcomePage() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<PlatformTab>('all');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [signedInName, setSignedInName] = useState<string | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
+    let alive = true;
     const supabase = createClientBrowser();
-    supabase.auth.getUser().then(({ data }) => {
-      if (data?.user) {
-        router.push('/');
-      }
-    });
-  }, [router]);
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (!alive) return;
+        if (data?.user) {
+          const display =
+            data.user.user_metadata?.full_name ||
+            data.user.user_metadata?.name ||
+            data.user.email?.split('@')[0] ||
+            'Member';
+          setSignedInName(display);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setAuthChecked(true);
+      });
 
-  const currentInfo = PLATFORM_INFO[activeTab];
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % PLATFORMS.length);
+    }, 4800);
+    return () => clearInterval(id);
+  }, []);
+
+  const current = PLATFORMS[activeIndex];
 
   return (
-    <div className="relative flex flex-col justify-between min-h-screen w-full bg-[#05070B] text-[#F5F5F7] overflow-hidden select-none font-sans p-4 sm:p-8 md:p-10">
-      {/* Ambient Animated Background Mesh */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-24 left-1/2 -translate-x-1/2 h-[420px] w-[420px] rounded-full bg-[var(--keyColor)]/16 blur-[140px] animate-pulse" />
-        <div className="absolute bottom-10 left-[12%] h-72 w-72 rounded-full bg-[#00E5FF]/12 blur-[120px]" />
-        <div className="absolute top-1/3 right-[8%] h-80 w-80 rounded-full bg-[#8B5CF6]/14 blur-[140px]" />
+    <div className="relative min-h-dvh w-full bg-[#05070B] text-[#F7F8FA] overflow-x-hidden flex flex-col justify-between font-sans select-none">
+      {/* Ambient Liquid Mesh */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
+        <motion.div
+          animate={{
+            backgroundColor: current.accentHex,
+          }}
+          transition={{ duration: 0.9 }}
+          className="absolute -top-40 -left-32 h-[520px] w-[520px] rounded-full opacity-[0.16] blur-[150px]"
+        />
+        <div className="absolute -bottom-44 -right-32 h-[540px] w-[540px] rounded-full bg-[#00E5FF]/14 blur-[160px]" />
+        <div
+          className="absolute inset-0 opacity-[0.045]"
+          style={{
+            backgroundImage:
+              'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.65) 1px, transparent 0)',
+            backgroundSize: '30px 30px',
+          }}
+        />
       </div>
 
-      {/* Top Cross-Platform Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 w-full max-w-5xl mx-auto pt-[max(0.25rem,var(--desktop-caption-top,0px))] pr-[var(--desktop-caption-right,0px)] z-10 desktop-drag-region">
-        <NeoTuneLogo size="md" showText onClick={() => router.push('/')} />
-
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-mono text-[var(--keyColor)] font-bold shadow-sm backdrop-blur-xl">
-          <Sparkles className="h-3 w-3 shrink-0" />
-          <span>ANDROID • iOS • WINDOWS • WEB</span>
+      {/* Top Navigation (Windows Caption-Overlay Safe) */}
+      <header className="w-full max-w-6xl mx-auto px-5 sm:px-8 pt-[max(20px,var(--desktop-caption-top,20px))] pr-[max(20px,var(--desktop-caption-right,20px))] flex items-center justify-between gap-4 z-10">
+        <div className="flex items-center gap-3">
+          <NeoTuneLogo size="md" showText onClick={() => router.push('/welcome')} />
+          <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-mono uppercase tracking-[0.18em] text-white/60">
+            All-Platform Studio
+          </span>
         </div>
-      </header>
 
-      {/* Main Hero Section */}
-      <main className="flex-1 flex flex-col items-center justify-center my-auto py-8 z-10 max-w-4xl mx-auto w-full space-y-8">
-        {/* Interactive Platform Switcher */}
-        <div className="inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-full bg-white/[0.04] border border-white/10 backdrop-blur-xl">
-          {(
-            [
-              { id: 'all', label: 'All Platforms', icon: Sparkles },
-              { id: 'android', label: 'Android', icon: Smartphone },
-              { id: 'ios', label: 'iOS', icon: Tablet },
-              { id: 'windows', label: 'Windows', icon: Monitor },
-              { id: 'web', label: 'Web Studio', icon: Monitor },
-            ] as const
-          ).map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
+        <div className="flex items-center gap-2.5">
+          {authChecked && signedInName ? (
+            <button
+              type="button"
+              onClick={() => router.push('/')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-xs font-bold text-white transition-all cursor-pointer"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+              <span>Open Studio ({signedInName})</span>
+            </button>
+          ) : (
+            <>
               <button
-                key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`relative px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                  active
-                    ? 'text-[var(--keyColorText)]'
-                    : 'text-white/65 hover:text-white'
-                }`}
+                onClick={() => router.push('/auth?mode=signin')}
+                className="px-4 py-2 rounded-full text-xs font-bold text-white/75 hover:text-white hover:bg-white/[0.07] transition-all cursor-pointer"
               >
-                {active && (
-                  <motion.span
-                    layoutId="welcomePlatformPill"
-                    transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-                    className="absolute inset-0 rounded-full bg-[var(--keyColorBG)] shadow-md pointer-events-none"
-                  />
-                )}
-                <Icon className="relative z-10 h-3.5 w-3.5" />
-                <span className="relative z-10">{item.label}</span>
+                Sign In
               </button>
-            );
-          })}
-        </div>
-
-        {/* Tri-Platform Orbital Card Showcase */}
-        <motion.div
-          key={activeTab}
-          initial={{ opacity: 0, y: 12, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-          className="w-full grid grid-cols-1 md:grid-cols-2 gap-6 items-center p-6 sm:p-8 rounded-[32px] bg-white/[0.04] border border-white/12 backdrop-blur-2xl shadow-2xl"
-        >
-          {/* Left: Layered 3-Screen Composition */}
-          <div className="relative h-60 sm:h-64 flex items-center justify-center">
-            {/* Spinning Vinyl Accent Ring */}
-            <motion.div
-              animate={{ rotate: 360 }}
-              transition={{ duration: 20, repeat: Infinity, ease: 'linear' }}
-              className="absolute w-52 h-52 rounded-full border border-dashed border-[var(--keyColor)]/35 flex items-start justify-center"
-            >
-              <span className="w-2.5 h-2.5 -mt-1.5 rounded-full bg-[var(--keyColor)] shadow-[0_0_12px_var(--keyColor)]" />
-            </motion.div>
-
-            {/* Floating Left Device Badge */}
-            <motion.div
-              animate={{ y: [0, -7, 0] }}
-              transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
-              className="absolute left-1 sm:left-3 top-4 px-3 py-2.5 rounded-2xl bg-black/75 border border-white/15 backdrop-blur-xl shadow-xl text-left max-w-[140px] z-20"
-            >
-              <div className="text-[9px] font-mono font-bold text-[var(--keyColor)] uppercase tracking-wider">
-                Kinetic Lyrics
-              </div>
-              <div className="text-xs font-bold text-white leading-snug mt-0.5">
-                Word-level spotlight in sync ✨
-              </div>
-            </motion.div>
-
-            {/* Focal Artwork */}
-            <div className="relative z-10 w-36 h-36 sm:w-44 sm:h-44 rounded-3xl overflow-hidden border-2 border-white/20 shadow-[0_24px_60px_rgba(0,0,0,0.85)] ring-1 ring-[var(--keyColor)]/40">
-              <Artwork
-                source={currentInfo.cover}
-                size="large"
-                canonicalId={`welcome_${activeTab}`}
-                type="album"
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent flex items-end p-2.5">
-                <span className="text-[9px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/65 border border-white/15 text-[var(--keyColor)]">
-                  24-Bit Studio
-                </span>
-              </div>
-            </div>
-
-            {/* Floating Right Cross-Device Pill */}
-            <motion.div
-              animate={{ y: [0, 7, 0] }}
-              transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-              className="absolute right-1 sm:right-3 bottom-4 px-3 py-2.5 rounded-2xl bg-black/75 border border-white/15 backdrop-blur-xl shadow-xl flex items-center gap-2 z-20"
-            >
-              <div className="flex items-end gap-0.5 h-4">
-                <span className="w-1 h-2.5 rounded-full bg-[var(--keyColor)] animate-pulse" />
-                <span className="w-1 h-4 rounded-full bg-[#00E5FF] animate-pulse" />
-                <span className="w-1 h-3 rounded-full bg-[#A855F7] animate-pulse" />
-              </div>
-              <div className="text-left">
-                <div className="text-[9px] font-mono font-bold text-white/60 uppercase">Ecosystem</div>
-                <div className="text-[11px] font-extrabold text-white">Android · iOS · Windows · Web</div>
-              </div>
-            </motion.div>
-          </div>
-
-          {/* Right: Copy & Actions */}
-          <div className="text-center md:text-left space-y-5">
-            <div className="space-y-2">
-              <span className="text-[10px] font-mono font-black tracking-widest uppercase text-[var(--keyColor)]">
-                {currentInfo.badge}
-              </span>
-              <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white leading-[1.08]">
-                {currentInfo.title}
-              </h1>
-              <p className="text-xs sm:text-sm text-[var(--systemSecondary)] leading-relaxed">
-                {currentInfo.desc}
-              </p>
-            </div>
-
-            {/* Platform Highlights */}
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
-              {[
-                { icon: Mic2, text: 'Kinetic Lyrics' },
-                { icon: Sliders, text: 'Dual-Deck DSP' },
-                { icon: Users, text: 'Jam Rooms' },
-                { icon: Radio, text: 'Song Radio' },
-              ].map((feat) => {
-                const FIcon = feat.icon;
-                return (
-                  <span
-                    key={feat.text}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] font-semibold text-white/85"
-                  >
-                    <FIcon className="h-3 w-3 text-[var(--keyColor)]" />
-                    {feat.text}
-                  </span>
-                );
-              })}
-            </div>
-
-            {/* Action Buttons */}
-            <div className="space-y-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => router.push('/')}
-                className="w-full h-12 rounded-2xl bg-[var(--keyColorBG)] text-[var(--keyColorText)] text-xs font-mono font-extrabold uppercase tracking-wider hover:scale-[1.01] active:scale-[0.98] transition-all shadow-lg cursor-pointer flex items-center justify-center gap-2"
+                className="px-4 py-2 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/12 text-xs font-bold text-white transition-all cursor-pointer"
               >
-                <Play className="h-3.5 w-3.5 fill-current" />
-                <span>Start Listening Now</span>
-                <ArrowRight className="h-4 w-4" />
+                Guest Mode →
               </button>
+            </>
+          )}
+        </div>
+      </header>
 
-              <div className="grid grid-cols-2 gap-2.5">
+      {/* Main Split Spatial Hero */}
+      <main className="w-full max-w-6xl mx-auto px-5 sm:px-8 py-8 sm:py-12 my-auto z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Left Column: Editorial Messaging + Real Account CTAs */}
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="lg:col-span-6 space-y-6 text-center lg:text-left"
+          >
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.05] border border-white/12 text-[11px] font-mono uppercase tracking-[0.18em] text-[#00E5FF]">
+              <Waves className="h-3.5 w-3.5" />
+              Android • Windows • iOS • Web
+            </div>
+
+            <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-black tracking-tight leading-[1.04]">
+              Sound, Sculpted <br />
+              <span className="bg-gradient-to-r from-[#FA586A] via-[#FF7A8A] to-[#00E5FF] bg-clip-text text-transparent">
+                For Every Screen.
+              </span>
+            </h1>
+
+            <p className="text-sm sm:text-base text-white/65 leading-relaxed max-w-xl mx-auto lg:mx-0">
+              Experience lossless streaming, syllable-synced lyrics, shared Jam rooms, and
+              a 7-band studio DSP — seamlessly synced under one free NeoTunes account.
+            </p>
+
+            {/* Primary CTAs */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 pt-1">
+              {authChecked && signedInName ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => router.push('/')}
+                    className="min-h-[52px] px-7 py-3.5 rounded-full bg-[var(--keyColor)] hover:brightness-110 text-white font-black text-sm tracking-wide inline-flex items-center justify-center gap-2.5 transition-all active:scale-[0.98] cursor-pointer shadow-[0_14px_38px_rgba(250,88,106,0.35)]"
+                  >
+                    <span>Enter Studio as {signedInName}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => router.push('/auth?mode=signin')}
+                    className="min-h-[52px] px-6 py-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/15 text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  >
+                    Switch Account
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => router.push('/auth?mode=signup')}
+                    className="min-h-[52px] px-7 py-3.5 rounded-full bg-[var(--keyColor)] hover:brightness-110 text-white font-black text-sm tracking-wide inline-flex items-center justify-center gap-2.5 transition-all active:scale-[0.98] cursor-pointer shadow-[0_14px_38px_rgba(250,88,106,0.35)]"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    <span>Create Free Account</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => router.push('/auth?mode=signin')}
+                    className="min-h-[52px] px-6 py-3.5 rounded-full bg-white/[0.07] hover:bg-white/[0.13] border border-white/15 text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                  >
+                    <LogIn className="h-4 w-4" />
+                    <span>Sign In</span>
+                  </button>
+                </>
+              )}
+            </div>
+
+            {/* Guest Link & Quick Capabilities */}
+            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 pt-2 text-xs text-white/50">
+              {!signedInName && (
                 <button
                   type="button"
-                  onClick={() => router.push('/auth?mode=signup')}
-                  className="h-11 rounded-2xl bg-white/[0.07] border border-white/12 hover:bg-white/[0.12] text-xs font-bold text-white transition-all cursor-pointer"
+                  onClick={() => router.push('/')}
+                  className="font-semibold text-white/70 hover:text-white underline underline-offset-4 cursor-pointer"
                 >
-                  Create Account
+                  Continue without signing in →
                 </button>
-                <button
-                  type="button"
-                  onClick={() => router.push('/auth?mode=signin')}
-                  className="h-11 rounded-2xl bg-transparent border border-white/12 hover:bg-white/[0.06] text-xs font-bold text-white/80 hover:text-white transition-all cursor-pointer"
+              )}
+              <span className="inline-flex items-center gap-1.5">
+                <Radio className="h-3.5 w-3.5 text-[#00E5FF]" /> Google &amp; Email Auth
+              </span>
+              <span>Ad-Free Lossless Queue</span>
+            </div>
+          </motion.div>
+
+          {/* Right Column: Holographic Vinyl & Kinetic Lyrics Card */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.55, delay: 0.08 }}
+            className="lg:col-span-6 space-y-4"
+          >
+            <div className="relative rounded-[32px] bg-[#0D1019]/85 border border-white/[0.13] backdrop-blur-2xl p-6 sm:p-7 shadow-[0_32px_90px_rgba(0,0,0,0.65)] overflow-hidden">
+              {/* Top Specular Gradient */}
+              <div
+                className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full blur-[90px] opacity-30 transition-colors duration-700"
+                style={{ backgroundColor: current.accentHex }}
+              />
+
+              {/* Stage Meta Row */}
+              <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.18em] mb-6">
+                <span className="inline-flex items-center gap-2 text-white/75 font-bold">
+                  <span
+                    className="h-2 w-2 rounded-full animate-pulse"
+                    style={{ backgroundColor: current.accentHex }}
+                  />
+                  {current.tagline}
+                </span>
+                <span className="text-[#00E5FF] font-bold">{current.label}</span>
+              </div>
+
+              {/* Rotating Spatial Vinyl + Live EQ */}
+              <div className="flex flex-col items-center justify-center py-2 space-y-4">
+                <div
+                  className="relative h-40 w-40 sm:h-44 sm:w-44 rounded-full p-2 border transition-colors duration-700 flex items-center justify-center"
+                  style={{ borderColor: `${current.accentHex}44` }}
                 >
-                  Sign In
-                </button>
+                  <motion.div
+                    animate={{ rotate: 360 }}
+                    transition={{ repeat: Infinity, duration: 14, ease: 'linear' }}
+                    className="relative h-full w-full rounded-full flex items-center justify-center border border-white/20 overflow-hidden shadow-2xl"
+                    style={{
+                      background: `conic-gradient(from 40deg, ${current.accentHex}, #171A26 32%, #090B12 64%, #00E5FF 88%, ${current.accentHex})`,
+                    }}
+                  >
+                    <div className="absolute inset-3 rounded-full border border-white/15" />
+                    <div className="h-14 w-14 rounded-full bg-[#05070B] border-2 border-white/25 flex items-center justify-center">
+                      <Disc3 className="h-6 w-6 text-white/80" />
+                    </div>
+                  </motion.div>
+                </div>
+
+                {/* Spectrum Visualizer */}
+                <div className="flex items-end justify-center gap-1.5 h-7">
+                  {WAVE_HEIGHTS.map((pct, i) => (
+                    <motion.span
+                      key={i}
+                      animate={{
+                        scaleY: [0.45, pct / 100, 0.55],
+                      }}
+                      transition={{
+                        repeat: Infinity,
+                        duration: 1.1 + (i % 4) * 0.22,
+                        ease: 'easeInOut',
+                      }}
+                      style={{
+                        originY: 1,
+                        backgroundColor: i % 2 === 0 ? current.accentHex : 'rgba(255,255,255,0.42)',
+                      }}
+                      className="w-1 h-7 rounded-full inline-block"
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {/* Animated Kinetic Lyrics Stage */}
+              <div className="mt-4 text-center min-h-[82px] flex flex-col justify-center">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={current.id}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.3 }}
+                    className="space-y-1.5"
+                  >
+                    <p className="text-xs text-white/40 font-medium">{current.lyricPrev}</p>
+                    <p className="text-lg sm:text-xl font-black text-white tracking-tight">
+                      {current.lyricActive}
+                    </p>
+                    <p className="text-xs text-white/40 font-medium">{current.lyricNext}</p>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+
+              {/* Stage Footer */}
+              <div className="mt-5 pt-4 border-t border-white/10 text-center space-y-1">
+                <p className="text-xs font-bold text-white">
+                  {current.track} • {current.artist}
+                </p>
+                <p className="text-[11px] text-white/55">{current.capability}</p>
               </div>
             </div>
-          </div>
-        </motion.div>
+
+            {/* 4-Platform Continuity Switcher */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {PLATFORMS.map((item, idx) => {
+                const Icon = item.icon;
+                const active = idx === activeIndex;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveIndex(idx)}
+                    className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border text-xs font-bold transition-all cursor-pointer ${
+                      active
+                        ? 'bg-white/[0.12] border-white/30 text-white shadow-lg'
+                        : 'bg-white/[0.04] border-white/[0.08] text-white/55 hover:text-white hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{item.label.replace(' App', '').replace(' Studio', '')}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </motion.div>
+        </div>
       </main>
 
-      {/* Footer */}
-      <footer className="text-center text-[11px] text-[var(--systemSecondary)] pt-4 border-t border-white/5 max-w-5xl mx-auto w-full z-10">
-        Available seamlessly on Android, iOS, Windows Desktop, and Web. By continuing, you agree to our{' '}
-        <button
-          type="button"
-          onClick={() => router.push('/terms')}
-          className="text-white underline cursor-pointer hover:text-[var(--keyColor)]"
-        >
-          Terms of Service
-        </button>{' '}
-        and{' '}
-        <button
-          type="button"
-          onClick={() => router.push('/privacy')}
-          className="text-white underline cursor-pointer hover:text-[var(--keyColor)]"
-        >
-          Privacy Policy
-        </button>
-        .
+      {/* Subtle Footer */}
+      <footer className="w-full max-w-6xl mx-auto px-5 sm:px-8 pb-5 text-center text-[11px] font-mono text-white/35">
+        NeoTunes Unified Cloud • Same Account Across Windows, Web, Android &amp; iOS
       </footer>
     </div>
   );

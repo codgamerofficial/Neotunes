@@ -8,6 +8,7 @@ import {
   prefetchTrackStreamUrl,
   resolveTrackStreamUrl,
 } from '@/services/api';
+import { refreshSupabaseSession, signOutSupabase } from '@/services/auth';
 import { nativeAudioEngine } from '@/services/audioEngine';
 import type {
   AccentThemeKey,
@@ -102,11 +103,12 @@ interface PlayerState extends PersistedSlice {
 }
 
 const DEFAULT_PROFILE: UserProfile = {
-  name: 'Neo Member',
-  handle: 'neolistener',
-  email: 'listener@neotunes.app',
-  bio: '24-Bit / 96kHz Spatial Listener',
-  signedIn: true,
+  name: 'Guest Listener',
+  handle: 'guest',
+  email: '',
+  bio: 'Sign in to sync across Android, Windows, iOS & Web',
+  provider: 'guest',
+  signedIn: false,
 };
 
 let engineSubscribed = false;
@@ -223,6 +225,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<PersistedSlice>;
+          const mergedProfile = parsed.profile
+            ? { ...DEFAULT_PROFILE, ...parsed.profile }
+            : DEFAULT_PROFILE;
+          const isLegacyFakeProfile =
+            mergedProfile.email === 'listener@neotunes.app' && !mergedProfile.accessToken;
+          const restoredProfile = isLegacyFakeProfile ? DEFAULT_PROFILE : mergedProfile;
+
           set({
             history: Array.isArray(parsed.history) ? parsed.history : [],
             likedTracks: Array.isArray(parsed.likedTracks) ? parsed.likedTracks : [],
@@ -235,9 +244,22 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
             autoplay: parsed.autoplay ?? true,
             volume: typeof parsed.volume === 'number' ? parsed.volume : 1.0,
             lyricsOffsetMs: typeof parsed.lyricsOffsetMs === 'number' ? parsed.lyricsOffsetMs : 0,
-            profile: parsed.profile ? { ...DEFAULT_PROFILE, ...parsed.profile } : DEFAULT_PROFILE,
+            profile: restoredProfile,
             hydrated: true,
           });
+
+          if (restoredProfile.signedIn && restoredProfile.refreshToken) {
+            const authProvider =
+              restoredProfile.provider === 'google' ? 'google' : 'email';
+            refreshSupabaseSession(restoredProfile.refreshToken, authProvider)
+              .then((refreshed) => {
+                if (refreshed) {
+                  set({ profile: refreshed });
+                  persistSlice(get());
+                }
+              })
+              .catch(() => {});
+          }
           return;
         }
       } catch {
@@ -662,11 +684,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     },
 
     signOut: () => {
+      const accessToken = get().profile.accessToken;
+      if (accessToken) {
+        signOutSupabase(accessToken).catch(() => {});
+      }
       nativeAudioEngine.stopAndClear();
-      set((s) => ({
+      set({
         isPlaying: false,
-        profile: { ...s.profile, signedIn: false },
-      }));
+        profile: DEFAULT_PROFILE,
+      });
       persistSlice(get());
     },
   };

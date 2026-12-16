@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Platform,
+  Dimensions,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,472 +9,419 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import Animated, {
   Easing,
+  FadeInDown,
+  FadeInUp,
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
   withRepeat,
-  withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BrandMark } from '@/components/BrandMark';
 import { ACCENT_PRESETS, COLORS } from '@/constants/design';
 import { usePlayerStore } from '@/store/playerStore';
-import type { AccentThemeKey } from '@/types/music';
 
-type PlatformKey = 'android' | 'ios' | 'web';
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-const PLATFORM_CARDS: Record<
-  PlatformKey,
+type PlatformKey = 'android' | 'windows' | 'ios' | 'web';
+
+const PLATFORM_MODES: Array<{
+  id: PlatformKey;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  accent: string;
+  trackTitle: string;
+  trackArtist: string;
+  lyricPrev: string;
+  lyricActive: string;
+  lyricNext: string;
+  badge: string;
+  capability: string;
+}> = [
   {
-    key: PlatformKey;
-    label: string;
-    icon: keyof typeof Ionicons.glyphMap;
-    badge: string;
-    headline: string;
-    detail: string;
-    cover: string;
-  }
-> = {
-  android: {
-    key: 'android',
+    id: 'android',
     label: 'Android',
     icon: 'logo-android',
-    badge: 'BACKGROUND DAC SERVICE',
-    headline: 'Hi-Res Lockscreen Audio',
-    detail: 'Foreground service playback, kinetic word stage & zero-gap queue',
-    cover: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=700&q=85',
+    accent: '#FA586A',
+    trackTitle: 'Midnight Mirage',
+    trackArtist: 'NeoTunes Spatial Audio',
+    lyricPrev: 'Neon silhouettes across the sky',
+    lyricActive: 'Feel every syllable in motion',
+    lyricNext: 'Lost inside the crystal frequency',
+    badge: 'HI-RES • 24-BIT',
+    capability: 'Background DAC service & lockscreen controls',
   },
-  ios: {
-    key: 'ios',
+  {
+    id: 'windows',
+    label: 'Windows',
+    icon: 'desktop-outline',
+    accent: '#00E5FF',
+    trackTitle: 'Glass Horizon',
+    trackArtist: 'Desktop Studio Mode',
+    lyricPrev: 'Synchronized with your second display',
+    lyricActive: 'Cinema-scale lyrics stage live',
+    lyricNext: 'Instant media keys across every window',
+    badge: 'DESKTOP • STAGE',
+    capability: '2nd-Screen Lyrics Stage & tray controls',
+  },
+  {
+    id: 'ios',
     label: 'iOS',
     icon: 'logo-apple',
-    badge: 'AVAUDIO • AIRPLAY READY',
-    headline: 'Spatial iOS Immersion',
-    detail: 'Dynamic lockscreen controls, frosted Liquid Glass & haptic sync',
-    cover: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=700&q=85',
+    accent: '#C77DFF',
+    trackTitle: 'Silk Reverie',
+    trackArtist: 'Lossless CoreEngine',
+    lyricPrev: 'Handcrafted for tactile fluid glass',
+    lyricActive: 'Breathless depth on every beat',
+    lyricNext: 'Continuity that follows your flow',
+    badge: 'SPATIAL • DOLBY-READY',
+    capability: 'Native AVAudioSession & AirPlay clarity',
   },
-  web: {
-    key: 'web',
+  {
+    id: 'web',
     label: 'Web',
     icon: 'globe-outline',
-    badge: 'DUAL-DECK STUDIO',
-    headline: 'Desktop & 2nd-Screen Stage',
-    detail: 'WebAudio 7-band EQ, AutoMix DJ blends & Jam room clock sync',
-    cover: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=700&q=85',
+    accent: '#10B981',
+    trackTitle: 'Aurora Pulse',
+    trackArtist: 'Cloud AutoMix',
+    lyricPrev: 'Seven-band studio DSP in browser',
+    lyricActive: 'Listen live in shared Jam rooms',
+    lyricNext: 'Zero downloads, instant cloud queue',
+    badge: 'CLOUD • 7-BAND DSP',
+    capability: 'AutoMix DJ, Live Jam rooms & cloud sync',
   },
-};
-
-const LYRIC_PREVIEWS = [
-  'Feel every syllable in motion',
-  'One queue across all your screens',
-  '24-bit clarity with zero ads',
 ];
 
-const QUICK_ACCENTS: AccentThemeKey[] = ['crimson', 'cyan', 'violet', 'emerald', 'lime'];
-
-function EqWaveBar({ index, color, delay }: { index: number; color: string; delay: number }) {
-  const scaleY = useSharedValue(0.35 + (index % 3) * 0.2);
-
-  useEffect(() => {
-    scaleY.value = withDelay(
-      delay,
-      withRepeat(
-        withSequence(
-          withTiming(1, { duration: 420 + index * 70, easing: Easing.inOut(Easing.sin) }),
-          withTiming(0.28, { duration: 420 + index * 70, easing: Easing.inOut(Easing.sin) })
-        ),
-        -1,
-        true
-      )
-    );
-  }, [delay, index, scaleY]);
-
-  const barStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleY: scaleY.value }],
-  }));
-
-  return (
-    <Animated.View
-      style={[
-        {
-          width: 3,
-          height: 16,
-          borderRadius: 2,
-          backgroundColor: color,
-        },
-        barStyle,
-      ]}
-    />
-  );
-}
+const EQ_MULTIPLIERS = [0.42, 0.78, 1.0, 0.64, 0.88, 0.54, 0.92, 0.48];
 
 export default function WelcomeScreen() {
   const router = useRouter();
   const accentKey = usePlayerStore((s) => s.accentKey);
-  const setAccentKey = usePlayerStore((s) => s.setAccentKey);
+  const profile = usePlayerStore((s) => s.profile);
   const accent = ACCENT_PRESETS[accentKey];
 
-  const defaultPlat: PlatformKey =
-    Platform.OS === 'ios' ? 'ios' : Platform.OS === 'web' ? 'web' : 'android';
-  const [activePlatform, setActivePlatform] = useState<PlatformKey>(defaultPlat);
-  const [lyricIdx, setLyricIdx] = useState(0);
-  const [manualPinned, setManualPinned] = useState(false);
-
-  // Ambient animations
-  const discSpin = useSharedValue(0);
-  const orbFloat = useSharedValue(0);
-  const cardScale = useSharedValue(0.95);
-  const heroEnterOpacity = useSharedValue(0);
+  const [activeIdx, setActiveIdx] = useState(0);
+  const spin = useSharedValue(0);
+  const pulse = useSharedValue(0);
 
   useEffect(() => {
-    discSpin.value = withRepeat(
+    spin.value = withRepeat(
       withTiming(360, { duration: 16000, easing: Easing.linear }),
       -1,
       false
     );
-    orbFloat.value = withRepeat(
-      withSequence(
-        withTiming(-8, { duration: 2800, easing: Easing.inOut(Easing.sin) }),
-        withTiming(8, { duration: 2800, easing: Easing.inOut(Easing.sin) })
-      ),
+    pulse.value = withRepeat(
+      withTiming(1, { duration: 2400, easing: Easing.inOut(Easing.ease) }),
       -1,
       true
     );
-    heroEnterOpacity.value = withTiming(1, { duration: 480 });
-    cardScale.value = withSpring(1, { damping: 16, stiffness: 180 });
-  }, [cardScale, discSpin, heroEnterOpacity, orbFloat]);
+  }, [pulse, spin]);
 
-  // Cycle synced lyric teaser every 2.8s & gently cycle platform tabs unless user tapped one
   useEffect(() => {
-    const id = setInterval(() => {
-      setLyricIdx((i) => (i + 1) % LYRIC_PREVIEWS.length);
-      if (!manualPinned) {
-        setActivePlatform((prev) =>
-          prev === 'android' ? 'ios' : prev === 'ios' ? 'web' : 'android'
-        );
-      }
-    }, 3000);
-    return () => clearInterval(id);
-  }, [manualPinned]);
+    const timer = setInterval(() => {
+      setActiveIdx((prev) => (prev + 1) % PLATFORM_MODES.length);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, []);
 
-  const discStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${discSpin.value}deg` }],
+  const vinylStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${spin.value}deg` }],
   }));
 
-  const floatPrimary = useAnimatedStyle(() => ({
-    transform: [{ translateY: orbFloat.value }],
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: 0.35 + pulse.value * 0.25,
+    transform: [{ scale: 0.96 + pulse.value * 0.08 }],
   }));
 
-  const floatInverse = useAnimatedStyle(() => ({
-    transform: [{ translateY: -orbFloat.value * 0.7 }],
-  }));
+  const currentMode = PLATFORM_MODES[activeIdx];
+  const stageWidth = useMemo(() => Math.min(SCREEN_WIDTH - 40, 380), []);
 
-  const heroContainerStyle = useAnimatedStyle(() => ({
-    opacity: heroEnterOpacity.value,
-    transform: [{ scale: cardScale.value }],
-  }));
+  const goGuest = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    router.replace('/(tabs)');
+  };
 
-  const plat = PLATFORM_CARDS[activePlatform];
+  const goAuth = (mode: 'signin' | 'signup') => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    router.push(`/auth?mode=${mode}`);
+  };
 
   return (
-    <View style={styles.root}>
-      {/* Dynamic Multi-Aura Atmospheric Mesh */}
+    <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
+      {/* Ambient Liquid Mesh */}
       <LinearGradient
-        colors={[accent.soft, 'rgba(0, 229, 255, 0.11)', 'rgba(124, 58, 237, 0.10)', COLORS.bg]}
-        locations={[0, 0.3, 0.58, 0.92]}
+        colors={['#190814', '#05070B', '#05131B']}
+        locations={[0, 0.52, 1]}
         style={StyleSheet.absoluteFill}
       />
-      <View
+
+      <Animated.View
         pointerEvents="none"
-        style={[styles.glowOrbTop, { backgroundColor: accent.glow }]}
+        style={[
+          styles.auroraOrbTop,
+          { backgroundColor: currentMode.accent },
+          glowStyle,
+        ]}
       />
-      <View pointerEvents="none" style={styles.glowOrbSide} />
+      <View pointerEvents="none" style={styles.auroraOrbBottom} />
 
-      <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          bounces
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
+        {/* Minimal Brand Header */}
+        <Animated.View entering={FadeInDown.duration(450)} style={styles.header}>
+          <View style={styles.brandRow}>
+            <BrandMark size={34} />
+            <View>
+              <Text style={styles.brandName}>NEOTUNES</Text>
+              <Text style={styles.brandTag}>ANDROID • WINDOWS • iOS • WEB</Text>
+            </View>
+          </View>
+
+          <TouchableOpacity onPress={goGuest} style={styles.skipPill}>
+            <Text style={styles.skipText}>
+              {profile.signedIn ? 'Studio →' : 'Guest →'}
+            </Text>
+          </TouchableOpacity>
+        </Animated.View>
+
+        {/* Centerpiece: Floating Spatial Vinyl + Kinetic Lyric Stage */}
+        <Animated.View
+          entering={FadeInUp.delay(80).duration(550)}
+          style={[styles.stageCard, { width: stageWidth }]}
         >
-          {/* 1. Unified Brand Bar */}
-          <View style={styles.header}>
-            <View style={styles.brandRow}>
-              <View style={[styles.brandIconWrap, { borderColor: accent.primary + '66' }]}>
-                <Image
-                  source={require('@/assets/images/icon.png')}
-                  style={styles.brandIcon}
-                  contentFit="cover"
-                />
+          {/* Specular Top Edge */}
+          <LinearGradient
+            colors={['rgba(255,255,255,0.11)', 'rgba(255,255,255,0.02)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.stageInner}
+          >
+            {/* Stage Status Row */}
+            <View style={styles.stageStatusRow}>
+              <View style={styles.liveDotWrap}>
+                <View style={[styles.liveDot, { backgroundColor: currentMode.accent }]} />
+                <Text style={styles.stageBadgeText}>{currentMode.badge}</Text>
               </View>
-              <View>
-                <Text style={styles.brandTitle}>
-                  NEO<Text style={{ color: accent.primary }}>TUNES</Text>
-                </Text>
-                <Text style={styles.brandSub}>ANDROID • iOS • WEB</Text>
-              </View>
+              <Text style={styles.stageModeTag}>{currentMode.label.toUpperCase()}</Text>
             </View>
 
-            <View
-              style={[
-                styles.badgePill,
-                { borderColor: accent.primary + '55', backgroundColor: accent.soft },
-              ]}
-            >
-              <View style={styles.miniEqInline}>
-                {[0, 1, 2].map((b) => (
-                  <EqWaveBar key={b} index={b} color={accent.primary} delay={b * 110} />
-                ))}
-              </View>
-              <Text style={[styles.badgeText, { color: accent.primary }]}>ALL-PLATFORM</Text>
-            </View>
-          </View>
-
-          {/* 2. Signature Tri-Platform Orbital Hero Stage */}
-          <Animated.View style={[styles.stageCard, heroContainerStyle]}>
-            <LinearGradient
-              colors={['rgba(255,255,255,0.06)', 'rgba(16, 19, 28, 0.88)', 'rgba(7, 9, 14, 0.96)']}
-              style={StyleSheet.absoluteFill}
-            />
-
-            {/* Interactive Platform Switcher inside Hero */}
-            <View style={styles.platSegment}>
-              {(['android', 'ios', 'web'] as PlatformKey[]).map((key) => {
-                const item = PLATFORM_CARDS[key];
-                const active = activePlatform === key;
-                return (
-                  <TouchableOpacity
-                    key={key}
-                    activeOpacity={0.85}
-                    onPress={() => {
-                      Haptics.selectionAsync().catch(() => {});
-                      setManualPinned(true);
-                      setActivePlatform(key);
-                    }}
-                    style={[
-                      styles.platPill,
-                      active && {
-                        backgroundColor: accent.primary,
-                        borderColor: accent.primary,
-                      },
-                    ]}
-                  >
-                    <Ionicons
-                      name={item.icon}
-                      size={13}
-                      color={active ? accent.onPrimary : COLORS.textSecondary}
-                    />
-                    <Text
-                      style={[
-                        styles.platPillText,
-                        active && { color: accent.onPrimary, fontWeight: '900' },
-                      ]}
-                    >
-                      {item.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* Orbital Vinyl + Layered Device Showcase */}
-            <View style={styles.orbitalArena}>
-              {/* Spinning Vinyl / Disc Arc */}
-              <Animated.View style={[styles.vinylRing, { borderColor: accent.primary + '44' }, discStyle]}>
-                <View style={[styles.vinylNotch, { backgroundColor: accent.primary }]} />
-                <View style={styles.vinylInnerRing} />
-              </Animated.View>
-
-              {/* Floating Left Glass Card: Live Synced Lyric Teaser */}
-              <Animated.View style={[styles.floatLeftCard, floatInverse]}>
-                <View style={styles.floatHeader}>
-                  <Ionicons name="sparkles" size={11} color={accent.primary} />
-                  <Text style={styles.floatKicker}>KINETIC LYRICS</Text>
-                </View>
-                <Text style={styles.floatLyric} numberOfLines={2}>
-                  “{LYRIC_PREVIEWS[lyricIdx]}”
-                </Text>
-              </Animated.View>
-
-              {/* Central Glass Cover Hub */}
-              <View style={[styles.centerArtWrap, { borderColor: accent.primary + '70' }]}>
-                <Image
-                  source={{ uri: plat.cover }}
-                  style={styles.centerArtImg}
-                  contentFit="cover"
-                  transition={300}
-                />
-                <LinearGradient
-                  colors={['transparent', 'rgba(5, 7, 11, 0.72)']}
-                  style={StyleSheet.absoluteFill}
-                />
-                <View style={[styles.centerPlatIcon, { backgroundColor: accent.primary }]}>
-                  <Ionicons name={plat.icon} size={15} color={accent.onPrimary} />
-                </View>
-              </View>
-
-              {/* Floating Right Glass Card: Spatial Audio Graph */}
-              <Animated.View style={[styles.floatRightCard, floatPrimary]}>
-                <View style={styles.floatBarsRow}>
-                  {[0, 1, 2, 3, 4].map((idx) => (
-                    <EqWaveBar key={idx} index={idx} color={accent.primary} delay={idx * 90} />
-                  ))}
-                </View>
-                <Text style={styles.floatMetric}>24-BIT / 96KHZ</Text>
-              </Animated.View>
-            </View>
-
-            {/* Dynamic Platform Caption Footer */}
-            <View style={styles.stageFooter}>
-              <View style={styles.stageFooterMeta}>
-                <Text style={[styles.stageBadge, { color: accent.primary }]}>{plat.badge}</Text>
-                <Text style={styles.stageHeadline} numberOfLines={1}>
-                  {plat.headline}
-                </Text>
-                <Text style={styles.stageDetail} numberOfLines={2}>
-                  {plat.detail}
-                </Text>
-              </View>
-
-              {/* Quick Live Theme Swatch Dots */}
-              <View style={styles.swatchCol}>
-                {QUICK_ACCENTS.map((k) => {
-                  const preset = ACCENT_PRESETS[k];
-                  const selected = accentKey === k;
-                  return (
-                    <TouchableOpacity
-                      key={k}
-                      onPress={() => {
-                        Haptics.selectionAsync().catch(() => {});
-                        setAccentKey(k);
-                      }}
-                      hitSlop={6}
-                      style={[
-                        styles.swatchDot,
-                        { backgroundColor: preset.primary },
-                        selected && styles.swatchDotActive,
-                      ]}
-                      accessibilityLabel={`Theme ${preset.name}`}
-                    />
-                  );
-                })}
-              </View>
-            </View>
-          </Animated.View>
-
-          {/* 3. Cross-Platform Headline & Copy */}
-          <View style={styles.copySection}>
-            <Text style={styles.headline}>
-              One Sound Universe.{'\n'}
-              <Text style={{ color: accent.primary }}>Android, iOS &amp; Web.</Text>
-            </Text>
-            <Text style={styles.subtitle}>
-              Stream YouTube Music, JioSaavn &amp; Hi-Res tracks everywhere with word-synced kinetic lyrics, shared Jam rooms, and zero ads.
-            </Text>
-          </View>
-
-          {/* 4. Cross-Platform Capability Chips */}
-          <View style={styles.featureRow}>
-            {[
-              { icon: 'phone-portrait-outline', label: 'Mobile Background Audio' },
-              { icon: 'laptop-outline', label: 'Web AutoMix & 2nd Screen' },
-              { icon: 'people-outline', label: 'Live Jam Sync' },
-              { icon: 'chatbox-ellipses-outline', label: 'Kinetic Lyrics' },
-            ].map((f) => (
-              <View key={f.label} style={styles.featureChip}>
-                <Ionicons name={f.icon as any} size={13} color={accent.primary} />
-                <Text style={styles.featureText}>{f.label}</Text>
-              </View>
-            ))}
-          </View>
-
-          {/* 5. Elevated CTAs */}
-          <View style={styles.ctaWrap}>
-            <TouchableOpacity
-              activeOpacity={0.88}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-                router.replace('/home');
-              }}
-              style={[
-                styles.primaryBtn,
-                {
-                  backgroundColor: accent.primary,
-                  shadowColor: accent.primary,
-                },
-              ]}
-            >
-              <Text style={[styles.primaryBtnText, { color: accent.onPrimary }]}>
-                LAUNCH NEOTUNES
-              </Text>
+            {/* Rotating Spatial Vinyl + Side Eq */}
+            <View style={styles.vinylArena}>
               <View
                 style={[
-                  styles.ctaArrowCircle,
-                  { backgroundColor: accent.onPrimary === '#FFFFFF' ? 'rgba(255,255,255,0.2)' : 'rgba(5,7,11,0.14)' },
+                  styles.outerHalo,
+                  { borderColor: `${currentMode.accent}35` },
                 ]}
               >
-                <Ionicons name="arrow-forward" size={16} color={accent.onPrimary} />
+                <Animated.View style={[styles.vinylDisc, vinylStyle]}>
+                  <LinearGradient
+                    colors={[currentMode.accent, '#1B1E2B', '#090B12', '#00E5FF']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.vinylSheen}
+                  />
+                  <View style={styles.vinylGrooves} />
+                  <View style={styles.vinylCenterHub}>
+                    <BrandMark size={38} />
+                  </View>
+                </Animated.View>
               </View>
-            </TouchableOpacity>
 
-            <TouchableOpacity
-              activeOpacity={0.84}
-              onPress={() => {
-                Haptics.selectionAsync().catch(() => {});
-                router.push('/auth');
-              }}
-              style={styles.secondaryBtn}
-            >
-              <Ionicons name="person-circle-outline" size={18} color={COLORS.textPrimary} />
-              <Text style={styles.secondaryBtnText}>Sign In or Sync Cross-Device Profile</Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    </View>
+              {/* Micro Waveform Bars */}
+              <View style={styles.eqRow}>
+                {EQ_MULTIPLIERS.map((mult, idx) => (
+                  <View
+                    key={idx}
+                    style={[
+                      styles.eqBar,
+                      {
+                        height: 8 + Math.round(mult * 16),
+                        backgroundColor:
+                          idx % 2 === 0 ? currentMode.accent : 'rgba(255,255,255,0.45)',
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+            </View>
+
+            {/* Kinetic Lyric Lines (Zero Truncation) */}
+            <View style={styles.lyricStage}>
+              <Text style={styles.lyricDim}>{currentMode.lyricPrev}</Text>
+              <Text style={styles.lyricFocus}>{currentMode.lyricActive}</Text>
+              <Text style={styles.lyricDim}>{currentMode.lyricNext}</Text>
+            </View>
+
+            {/* Now Playing Caption */}
+            <View style={styles.stageFooter}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.trackMeta} numberOfLines={1}>
+                  {currentMode.trackTitle} • {currentMode.trackArtist}
+                </Text>
+                <Text style={styles.capabilityText} numberOfLines={1}>
+                  {currentMode.capability}
+                </Text>
+              </View>
+            </View>
+          </LinearGradient>
+        </Animated.View>
+
+        {/* Platform Continuity Selector */}
+        <Animated.View entering={FadeInUp.delay(140).duration(550)} style={styles.platformStrip}>
+          {PLATFORM_MODES.map((item, idx) => {
+            const active = idx === activeIdx;
+            return (
+              <TouchableOpacity
+                key={item.id}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setActiveIdx(idx);
+                }}
+                style={[
+                  styles.platformChip,
+                  active && {
+                    backgroundColor: 'rgba(255,255,255,0.14)',
+                    borderColor: `${item.accent}88`,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={item.icon}
+                  size={13}
+                  color={active ? item.accent : COLORS.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.platformLabel,
+                    active && { color: COLORS.textPrimary },
+                  ]}
+                >
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </Animated.View>
+
+        {/* Editorial Headline */}
+        <Animated.View entering={FadeInUp.delay(200).duration(550)} style={styles.copyBlock}>
+          <Text style={styles.heroTitle}>
+            Sound, Sculpted{'\n'}
+            <Text style={{ color: accent.primary }}>For Every Screen.</Text>
+          </Text>
+          <Text style={styles.heroSub}>
+            Stream ad-free audio with syllable-synced lyrics, shared Jam rooms, and one
+            real account synced across Android, Windows, iOS and Web.
+          </Text>
+        </Animated.View>
+
+        {/* Auth & Launch Actions */}
+        <Animated.View entering={FadeInUp.delay(260).duration(550)} style={styles.actionsWrap}>
+          {profile.signedIn && profile.email ? (
+            <>
+              <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={goGuest}
+                style={[styles.primaryCta, { backgroundColor: accent.primary }]}
+              >
+                <Text style={[styles.primaryCtaText, { color: accent.onPrimary }]}>
+                  Continue as {profile.name}
+                </Text>
+                <Ionicons name="arrow-forward" size={18} color={accent.onPrimary} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => goAuth('signin')}
+                style={styles.secondaryCta}
+              >
+                <Ionicons name="swap-horizontal-outline" size={16} color={COLORS.textPrimary} />
+                <Text style={styles.secondaryCtaText}>Switch or Manage Account</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={() => goAuth('signup')}
+                style={[styles.primaryCta, { backgroundColor: accent.primary }]}
+              >
+                <Ionicons name="sparkles" size={17} color={accent.onPrimary} />
+                <Text style={[styles.primaryCtaText, { color: accent.onPrimary }]}>
+                  Create Free Account
+                </Text>
+                <Ionicons name="arrow-forward" size={18} color={accent.onPrimary} />
+              </TouchableOpacity>
+
+              <View style={styles.splitRow}>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => goAuth('signin')}
+                  style={styles.splitBtn}
+                >
+                  <Ionicons name="log-in-outline" size={16} color={COLORS.textPrimary} />
+                  <Text style={styles.splitBtnText}>Sign In</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={goGuest}
+                  style={styles.splitBtnGhost}
+                >
+                  <Text style={styles.splitBtnGhostText}>Guest Mode</Text>
+                  <Ionicons name="arrow-forward" size={14} color={COLORS.textSecondary} />
+                </TouchableOpacity>
+              </View>
+            </>
+          )}
+        </Animated.View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
+  container: {
     flex: 1,
     backgroundColor: COLORS.bg,
   },
-  glowOrbTop: {
+  auroraOrbTop: {
     position: 'absolute',
-    top: -80,
-    left: -50,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
+    top: -110,
+    left: -60,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
     opacity: 0.25,
   },
-  glowOrbSide: {
+  auroraOrbBottom: {
     position: 'absolute',
-    top: '32%',
+    bottom: -120,
     right: -70,
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: 'rgba(0, 229, 255, 0.14)',
-  },
-  safe: {
-    flex: 1,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: '#00E5FF',
+    opacity: 0.12,
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 18,
-    paddingTop: 8,
-    paddingBottom: 24,
     justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 22,
     gap: 16,
   },
   header: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -484,332 +431,280 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  brandIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
-    borderWidth: 1,
-    overflow: 'hidden',
-    backgroundColor: COLORS.surfaceElevated,
-  },
-  brandIcon: {
-    width: '100%',
-    height: '100%',
-  },
-  brandTitle: {
+  brandName: {
     color: COLORS.textPrimary,
-    fontSize: 16.5,
+    fontSize: 15,
     fontWeight: '900',
-    letterSpacing: 0.7,
+    letterSpacing: 1.5,
   },
-  brandSub: {
+  brandTag: {
     color: COLORS.textMuted,
     fontSize: 9.5,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 1.1,
+    marginTop: 1,
   },
-  badgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+  skipPill: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
     borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.08)',
     borderWidth: 1,
+    borderColor: COLORS.border,
   },
-  miniEqInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    height: 14,
-  },
-  badgeText: {
-    fontSize: 9.5,
-    fontWeight: '900',
-    letterSpacing: 0.7,
+  skipText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
   },
   stageCard: {
     borderRadius: 28,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    padding: 14,
-    gap: 12,
-    backgroundColor: COLORS.surface,
-    shadowColor: '#000',
-    shadowOpacity: 0.45,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 14,
+    borderColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(13,16,26,0.78)',
   },
-  platSegment: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(5, 7, 11, 0.68)',
-    borderRadius: 999,
-    padding: 3,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    gap: 4,
+  stageInner: {
+    padding: 18,
+    gap: 14,
   },
-  platPill: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  platPillText: {
-    color: COLORS.textSecondary,
-    fontSize: 11.5,
-    fontWeight: '700',
-  },
-  orbitalArena: {
-    height: 172,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  vinylRing: {
-    position: 'absolute',
-    width: 158,
-    height: 158,
-    borderRadius: 79,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  vinylNotch: {
-    position: 'absolute',
-    top: -4,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  vinylInnerRing: {
-    width: 126,
-    height: 126,
-    borderRadius: 63,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  centerArtWrap: {
-    width: 108,
-    height: 108,
-    borderRadius: 24,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    backgroundColor: COLORS.surfaceElevated,
-    shadowColor: '#000',
-    shadowOpacity: 0.55,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
-  },
-  centerArtImg: {
-    width: '100%',
-    height: '100%',
-  },
-  centerPlatIcon: {
-    position: 'absolute',
-    right: 7,
-    bottom: 7,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  floatLeftCard: {
-    position: 'absolute',
-    left: 0,
-    top: 16,
-    width: 116,
-    paddingHorizontal: 9,
-    paddingVertical: 8,
-    borderRadius: 14,
-    backgroundColor: 'rgba(13, 16, 24, 0.90)',
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    gap: 3,
-    zIndex: 5,
-  },
-  floatHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  floatKicker: {
-    color: COLORS.textMuted,
-    fontSize: 8.5,
-    fontWeight: '900',
-    letterSpacing: 0.7,
-  },
-  floatLyric: {
-    color: COLORS.textPrimary,
-    fontSize: 10.5,
-    fontWeight: '700',
-    lineHeight: 14,
-  },
-  floatRightCard: {
-    position: 'absolute',
-    right: 0,
-    bottom: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 14,
-    backgroundColor: 'rgba(13, 16, 24, 0.90)',
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    alignItems: 'center',
-    gap: 4,
-    zIndex: 5,
-  },
-  floatBarsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    height: 18,
-  },
-  floatMetric: {
-    color: COLORS.textSecondary,
-    fontSize: 8.5,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  stageFooter: {
+  stageStatusRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-    paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.border,
   },
-  stageFooterMeta: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  stageBadge: {
-    fontSize: 9.5,
-    fontWeight: '900',
-    letterSpacing: 0.9,
-  },
-  stageHeadline: {
-    color: COLORS.textPrimary,
-    fontSize: 16.5,
-    fontWeight: '900',
-  },
-  stageDetail: {
-    color: COLORS.textSecondary,
-    fontSize: 11.5,
-    lineHeight: 16,
-  },
-  swatchCol: {
+  liveDotWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: COLORS.border,
   },
-  swatchDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    opacity: 0.72,
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
   },
-  swatchDotActive: {
-    opacity: 1,
-    transform: [{ scale: 1.25 }],
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-  },
-  copySection: {
-    gap: 6,
-  },
-  headline: {
-    color: COLORS.textPrimary,
-    fontSize: 27,
-    fontWeight: '900',
-    lineHeight: 32,
-    letterSpacing: -0.6,
-  },
-  subtitle: {
+  stageBadgeText: {
     color: COLORS.textSecondary,
-    fontSize: 13.5,
-    lineHeight: 19,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.1,
   },
-  featureRow: {
+  stageModeTag: {
+    color: '#00E5FF',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+  },
+  vinylArena: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    paddingVertical: 4,
+  },
+  outerHalo: {
+    width: 142,
+    height: 142,
+    borderRadius: 71,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.03)',
+  },
+  vinylDisc: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  vinylSheen: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    opacity: 0.9,
+  },
+  vinylGrooves: {
+    width: 94,
+    height: 94,
+    borderRadius: 47,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    position: 'absolute',
+  },
+  vinylCenterHub: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#05070B',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.25)',
+  },
+  eqRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 7,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 5,
+    height: 26,
   },
-  featureChip: {
+  eqBar: {
+    width: 3.5,
+    borderRadius: 2,
+  },
+  lyricStage: {
+    alignItems: 'center',
+    gap: 3,
+    paddingVertical: 2,
+  },
+  lyricDim: {
+    color: COLORS.textMuted,
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  lyricFocus: {
+    color: COLORS.textPrimary,
+    fontSize: 17,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+    textAlign: 'center',
+  },
+  stageFooter: {
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.1)',
+  },
+  trackMeta: {
+    color: COLORS.textPrimary,
+    fontSize: 12.5,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  capabilityText: {
+    color: COLORS.textSecondary,
+    fontSize: 11.5,
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  platformStrip: {
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  platformChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: COLORS.glassLight,
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  featureText: {
-    color: COLORS.textPrimary,
+  platformLabel: {
+    color: COLORS.textSecondary,
     fontSize: 11.5,
     fontWeight: '700',
   },
-  ctaWrap: {
+  copyBlock: {
+    width: '100%',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 4,
+  },
+  heroTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 31,
+    lineHeight: 35,
+    fontWeight: '900',
+    letterSpacing: -0.8,
+    textAlign: 'center',
+  },
+  heroSub: {
+    color: COLORS.textSecondary,
+    fontSize: 13.5,
+    lineHeight: 19.5,
+    textAlign: 'center',
+    maxWidth: 340,
+  },
+  actionsWrap: {
+    width: '100%',
     gap: 10,
   },
-  primaryBtn: {
+  primaryCta: {
     height: 54,
     borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 10,
+    gap: 8,
   },
-  primaryBtnText: {
-    fontSize: 14,
+  primaryCtaText: {
+    fontSize: 15,
     fontWeight: '900',
-    letterSpacing: 0.8,
+    letterSpacing: 0.3,
   },
-  ctaArrowCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryBtn: {
+  secondaryCta: {
     height: 48,
     borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: COLORS.glassLight,
+    backgroundColor: 'rgba(255,255,255,0.07)',
     borderWidth: 1,
     borderColor: COLORS.borderStrong,
   },
-  secondaryBtnText: {
+  secondaryCtaText: {
     color: COLORS.textPrimary,
-    fontSize: 13,
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  splitRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  splitBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+  },
+  splitBtnText: {
+    color: COLORS.textPrimary,
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  splitBtnGhost: {
+    flex: 1,
+    height: 48,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.03)',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  splitBtnGhostText: {
+    color: COLORS.textSecondary,
+    fontSize: 13.5,
     fontWeight: '700',
   },
 });

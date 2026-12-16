@@ -134,30 +134,80 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   // Auth state listener
   useEffect(() => {
     const supabase = createClientBrowser();
+    const syncAuthProfile = (authUser: {
+      id: string;
+      email?: string | null;
+      user_metadata?: Record<string, any>;
+    }) => {
+      const displayName =
+        authUser.user_metadata?.full_name ||
+        authUser.user_metadata?.name ||
+        authUser.email?.split('@')[0] ||
+        'Neo Member';
+      const avatarUrl =
+        authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || '';
+      const username =
+        displayName
+          .toLowerCase()
+          .replace(/[^a-z0-9_]/g, '')
+          .slice(0, 20) || 'listener';
+      try {
+        localStorage.setItem(
+          'neotunes_user',
+          JSON.stringify({
+            id: authUser.id,
+            email: authUser.email,
+            name: displayName,
+            avatar_url: avatarUrl,
+          })
+        );
+      } catch {}
+      try {
+        const current = useSettingsStore.getState();
+        const isDefaultName = !current.displayName || current.displayName === 'Music Listener';
+        const isDefaultUser = !current.username || current.username === 'listener';
+        const isDefaultAvatar = !current.avatarUrl;
+        current.updateProfile({
+          displayName: isDefaultName ? displayName : current.displayName,
+          username: isDefaultUser ? username : current.username,
+          avatarUrl: isDefaultAvatar ? avatarUrl : current.avatarUrl,
+        });
+      } catch {}
+    };
+
     supabase.auth.getUser().then(({ data }) => {
       if (data?.user) {
         setUser(data.user);
+        syncAuthProfile(data.user);
       } else {
         const localUser = localStorage.getItem('neotunes_user');
         if (localUser) {
           try {
             setUser(JSON.parse(localUser));
-          } catch { }
+          } catch {}
         }
       }
     });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        try {
+          localStorage.removeItem('neotunes_user');
+        } catch {}
+        setUser(null);
+        return;
+      }
       if (session?.user) {
         setUser(session.user);
+        syncAuthProfile(session.user);
       } else {
         const localUser = localStorage.getItem('neotunes_user');
         if (localUser) {
           try {
             setUser(JSON.parse(localUser));
-          } catch { }
+          } catch {}
         } else {
           setUser(null);
         }

@@ -624,6 +624,17 @@ function registerTaskbarJumpList() {
 
 app.setAppUserModelId('com.neotunes.desktop');
 
+// Use standard Chrome UA so Google OAuth & media providers never block embedded Electron webviews
+try {
+  if (app.userAgentFallback) {
+    app.userAgentFallback = app.userAgentFallback
+      .replace(/\s*Electron\/[^\s]+/gi, '')
+      .replace(/\s*NeoTunesDesktop\/[^\s]+/gi, '');
+  }
+} catch {
+  // Ignore
+}
+
 // Prevent Chromium throttling audio playback when minimized
 try {
   app.commandLine.appendSwitch('disable-renderer-backgrounding');

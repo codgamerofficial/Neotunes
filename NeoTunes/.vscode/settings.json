@@ -1,4 +1,14 @@
 {
+  "json.schemas": [
+    {
+      "fileMatch": [
+        "package.json",
+        "**/package.json",
+        "!**/node_modules/**"
+      ],
+      "url": "https://json.schemastore.org/package.json"
+    }
+  ],
   "editor.codeActionsOnSave": {
     "source.fixAll": "explicit",
     "source.organizeImports": "explicit",

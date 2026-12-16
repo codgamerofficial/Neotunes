@@ -88,6 +88,15 @@ export default function ProfilePage() {
       bio: editBio,
       avatarUrl: editAvatar,
     });
+    const supabase = createClientBrowser();
+    supabase.auth
+      .updateUser({
+        data: {
+          full_name: editName.trim(),
+          avatar_url: editAvatar.trim(),
+        },
+      })
+      .catch(() => {});
     setIsEditing(false);
     showToast('Profile updated successfully!');
   };
