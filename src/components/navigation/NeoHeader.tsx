@@ -26,7 +26,7 @@ export function NeoHeader({
   const isMainTab = isHome || ['/browse', '/radio', '/library'].some((p) => pathname === p);
   const showBackButton = !isMainTab && !isSearch;
 
-  const currentYearShort = String(new Date().getFullYear()).slice(-2);
+  const replayYearBadge = '27';
 
   return (
     <header
@@ -54,16 +54,16 @@ export function NeoHeader({
           </button>
         )}
 
-        {/* Mobile Home Brand + Replay '26 Pill (matching iOS Showcase) */}
+        {/* Mobile Home Brand + Replay '27 Pill */}
         {isHome && (
           <div className="flex md:hidden items-center gap-2 min-w-0">
             <NeoTunesMark size={24} />
             <button
               type="button"
               onClick={() => router.push('/replay')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-[10px] font-extrabold tracking-wider text-emerald-300 uppercase ios-press cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-r from-[#F5C451]/20 to-[#00E5FF]/15 border border-[#F5C451]/40 text-[10px] font-extrabold tracking-wider text-[#FFE28A] uppercase ios-press cursor-pointer"
             >
-              <span>REPLAY&apos;{currentYearShort}</span>
+              <span>REPLAY&apos;{replayYearBadge}</span>
               <Play className="h-2.5 w-2.5 fill-current" />
             </button>
           </div>

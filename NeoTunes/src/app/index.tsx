@@ -27,7 +27,7 @@ import { usePlayerStore } from '@/store/playerStore';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-type PlatformKey = 'android' | 'windows' | 'ios' | 'web';
+type PlatformKey = 'android' | 'windows' | 'web';
 
 const PLATFORM_MODES: Array<{
   id: PlatformKey;
@@ -52,45 +52,32 @@ const PLATFORM_MODES: Array<{
     lyricPrev: 'Neon silhouettes across the sky',
     lyricActive: 'Feel every syllable in motion',
     lyricNext: 'Lost inside the crystal frequency',
-    badge: 'HI-RES • 24-BIT',
+    badge: 'HI-RES • 320K AAC',
     capability: 'Background DAC service & lockscreen controls',
   },
   {
     id: 'windows',
     label: 'Windows',
     icon: 'desktop-outline',
-    accent: '#00E5FF',
-    trackTitle: 'Glass Horizon',
+    accent: '#F5C451',
+    trackTitle: "Aurora '27 Overture",
     trackArtist: 'Desktop Studio Mode',
     lyricPrev: 'Synchronized with your second display',
     lyricActive: 'Cinema-scale lyrics stage live',
     lyricNext: 'Instant media keys across every window',
-    badge: 'DESKTOP • STAGE',
+    badge: '2027 • DESKTOP STAGE',
     capability: '2nd-Screen Lyrics Stage & tray controls',
-  },
-  {
-    id: 'ios',
-    label: 'iOS',
-    icon: 'logo-apple',
-    accent: '#C77DFF',
-    trackTitle: 'Silk Reverie',
-    trackArtist: 'Lossless CoreEngine',
-    lyricPrev: 'Handcrafted for tactile fluid glass',
-    lyricActive: 'Breathless depth on every beat',
-    lyricNext: 'Continuity that follows your flow',
-    badge: 'SPATIAL • DOLBY-READY',
-    capability: 'Native AVAudioSession & AirPlay clarity',
   },
   {
     id: 'web',
     label: 'Web',
     icon: 'globe-outline',
-    accent: '#10B981',
-    trackTitle: 'Aurora Pulse',
-    trackArtist: 'Cloud AutoMix',
-    lyricPrev: 'Seven-band studio DSP in browser',
+    accent: '#00E5FF',
+    trackTitle: 'Midnight Champagne',
+    lyricPrev: 'Studio parametric DSP in browser',
+    trackArtist: 'Cloud AutoMix • Zero Ads',
     lyricActive: 'Listen live in shared Jam rooms',
-    lyricNext: 'Zero downloads, instant cloud queue',
+    lyricNext: 'Lossless FLAC & seamless cloud queue',
     badge: 'CLOUD • 7-BAND DSP',
     capability: 'AutoMix DJ, Live Jam rooms & cloud sync',
   },
@@ -187,8 +174,8 @@ export default function WelcomeScreen() {
           <View style={styles.brandRow}>
             <BrandMark size={34} />
             <View>
-              <Text style={styles.brandName}>NEOTUNES</Text>
-              <Text style={styles.brandTag}>ANDROID • WINDOWS • iOS • WEB</Text>
+              <Text style={styles.brandName}>NEOTUNES &apos;27</Text>
+              <Text style={styles.brandTag}>ANDROID • WINDOWS • WEB</Text>
             </View>
           </View>
 
@@ -321,12 +308,12 @@ export default function WelcomeScreen() {
         {/* Editorial Headline */}
         <Animated.View entering={FadeInUp.delay(200).duration(550)} style={styles.copyBlock}>
           <Text style={styles.heroTitle}>
-            Sound, Sculpted{'\n'}
-            <Text style={{ color: accent.primary }}>For Every Screen.</Text>
+            Pure Fidelity,{'\n'}
+            <Text style={{ color: '#F5C451' }}>Built For 2027.</Text>
           </Text>
           <Text style={styles.heroSub}>
-            Stream ad-free audio with syllable-synced lyrics, shared Jam rooms, and one
-            real account synced across Android, Windows, iOS and Web.
+            Stream lossless FLAC &amp; 320k AAC with zero ads, word-synced lyrics, and one
+            account synced across Android, Windows and Web.
           </Text>
         </Animated.View>
 

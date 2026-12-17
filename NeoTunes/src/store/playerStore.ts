@@ -70,6 +70,7 @@ interface PlayerState extends PersistedSlice {
   nextTrack: () => Promise<void>;
   prevTrack: () => Promise<void>;
   seekTo: (seconds: number) => Promise<void>;
+  retryLyrics: () => Promise<void>;
   setVolume: (vol: number) => void;
   setPlaybackRate: (rate: number) => void;
   toggleShuffle: () => void;
@@ -153,7 +154,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       if (status.error && s.currentTrack) {
         const failedTrack = s.currentTrack;
         const attempts = recoveryCountByTrack.get(failedTrack.id) ?? 0;
-        if (attempts < 2) {
+        if (attempts < 3) {
           const nextAttempt = attempts + 1;
           const sessionAtError = activePlaySession;
           const badUrl = lastUrlByTrack.get(failedTrack.id);
@@ -497,6 +498,32 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     seekTo: async (seconds) => {
       await nativeAudioEngine.seekTo(seconds);
       set({ progressSec: Math.max(0, seconds) });
+    },
+
+    retryLyrics: async () => {
+      const s = get();
+      const track = s.currentTrack;
+      if (!track) return;
+      const mySession = activePlaySession;
+      set({ lyricsLoading: true });
+      try {
+        const res = await fetchTrackLyrics(track, true);
+        if (get().currentTrack?.id === track.id && activePlaySession === mySession) {
+          set({
+            lyrics: res.lines,
+            lyricsProvider: res.providerLabel,
+            lyricsSynced: res.isSynced,
+            lyricsLoading: false,
+          });
+          if (res.lines.length === 0) {
+            get().showToast('No lyrics found for this version');
+          }
+        }
+      } catch {
+        if (get().currentTrack?.id === track.id && activePlaySession === mySession) {
+          set({ lyricsLoading: false });
+        }
+      }
     },
 
     setVolume: (vol) => {

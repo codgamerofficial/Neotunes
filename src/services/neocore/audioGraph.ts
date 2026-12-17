@@ -70,6 +70,76 @@ class NeoAudioGraph {
   private corsFallbackActive = false;
   private freqBins = new Uint8Array(64);
   private analysisCache = new Map<string, TrackMixProfile>();
+  private hlsInstances: [any | null, any | null, any | null] = [null, null, null];
+
+  private destroyHlsForSlot(slot: 0 | 1 | 2): void {
+    const inst = this.hlsInstances[slot];
+    if (inst) {
+      try {
+        inst.destroy();
+      } catch {}
+      this.hlsInstances[slot] = null;
+    }
+  }
+
+  private async attachStreamToDeck(
+    audio: HTMLAudioElement,
+    url: string,
+    slot: 0 | 1 | 2,
+    isHlsHint?: boolean
+  ): Promise<void> {
+    this.destroyHlsForSlot(slot);
+    const isHls = Boolean(isHlsHint) || /\.m3u8(\?|$)/i.test(url);
+
+    if (!isHls) {
+      audio.src = url;
+      audio.load();
+      return;
+    }
+
+    if (audio.canPlayType('application/vnd.apple.mpegurl')) {
+      audio.src = url;
+      audio.load();
+      return;
+    }
+
+    const mod = await import('hls.js');
+    const Hls = mod.default;
+    if (!Hls?.isSupported?.()) {
+      throw new Error('HLS playback unsupported in this browser');
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      const hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: false,
+        maxBufferLength: 24,
+      });
+      this.hlsInstances[slot] = hls;
+      let settled = false;
+      const done = (err?: Error) => {
+        if (settled) return;
+        settled = true;
+        if (err) {
+          this.destroyHlsForSlot(slot);
+          reject(err);
+        } else {
+          resolve();
+        }
+      };
+
+      hls.on(Hls.Events.MANIFEST_PARSED, () => done());
+      hls.on(Hls.Events.ERROR, (_ev: any, data: any) => {
+        if (data?.fatal) {
+          done(new Error(data?.details || 'Fatal HLS load error'));
+        }
+      });
+
+      hls.attachMedia(audio);
+      hls.loadSource(url);
+      setTimeout(() => done(new Error('HLS manifest timeout')), 5500);
+    });
+  }
 
   public ensureInitialized(): void {
     if (typeof window === 'undefined') return;
@@ -279,7 +349,7 @@ class NeoAudioGraph {
 
   public async loadAndPlay(
     url: string,
-    options: { crossfadeSec?: number; startTime?: number; playbackRate?: number; isLocalOrCorsSafe?: boolean } = {}
+    options: { crossfadeSec?: number; startTime?: number; playbackRate?: number; isLocalOrCorsSafe?: boolean; isHls?: boolean } = {}
   ): Promise<{ ok: boolean; engine: 'webaudio' | 'bypass' | 'failed'; deck: HTMLAudioElement | null; error?: string }> {
     this.ensureInitialized();
     const myNonce = ++this.loadNonce;
@@ -290,17 +360,18 @@ class NeoAudioGraph {
       for (const d of this.decks) {
         if (d && !d.paused) d.pause();
       }
+      this.destroyHlsForSlot(0);
+      this.destroyHlsForSlot(1);
       this.activeEngine = 'bypass';
       this.corsFallbackActive = true;
       this.bypassDeck.crossOrigin = null;
       this.bypassDeck.volume = this.lastSettings?.muted ? 0 : (this.lastSettings?.volume ?? 1);
       this.bypassDeck.playbackRate = options.playbackRate ?? 1;
-      this.bypassDeck.src = url;
-      if (typeof options.startTime === 'number' && options.startTime > 0) {
-        this.bypassDeck.currentTime = options.startTime;
-      }
-      this.bypassDeck.load();
       try {
+        await this.attachStreamToDeck(this.bypassDeck, url, 2, options.isHls);
+        if (typeof options.startTime === 'number' && options.startTime > 0) {
+          this.bypassDeck.currentTime = options.startTime;
+        }
         await this.bypassDeck.play();
         return { ok: true, engine: 'bypass', deck: this.bypassDeck };
       } catch (bypassErr: any) {
@@ -342,6 +413,7 @@ class NeoAudioGraph {
     // Stop bypass deck when starting a new track on primary WebAudio deck
     if (this.bypassDeck) {
       this.bypassDeck.pause();
+      this.destroyHlsForSlot(2);
       this.bypassDeck.removeAttribute('src');
       this.bypassDeck.load();
     }
@@ -350,12 +422,15 @@ class NeoAudioGraph {
     // for cross-origin URLs, otherwise Chromium zeroes out PCM samples (100% silent playback)!
     nextDeck.crossOrigin = 'anonymous';
     nextDeck.volume = this.graphAttached ? 1 : (this.lastSettings?.muted ? 0 : (this.lastSettings?.volume ?? 1));
-    nextDeck.src = url;
     nextDeck.playbackRate = options.playbackRate ?? 1;
-    if (typeof options.startTime === 'number' && options.startTime > 0) {
-      nextDeck.currentTime = options.startTime;
+    try {
+      await this.attachStreamToDeck(nextDeck, url, nextIdx, options.isHls);
+      if (typeof options.startTime === 'number' && options.startTime > 0) {
+        nextDeck.currentTime = options.startTime;
+      }
+    } catch (attachErr: any) {
+      return { ok: false, engine: 'failed', deck: null, error: attachErr?.message || 'Failed to attach stream' };
     }
-    nextDeck.load();
 
     if (shouldCrossfade && this.ctx && this.deckGains[prevIdx] && this.deckGains[nextIdx]) {
       const now = this.ctx.currentTime;
@@ -420,12 +495,11 @@ class NeoAudioGraph {
         this.bypassDeck.crossOrigin = null;
         this.bypassDeck.volume = this.lastSettings?.muted ? 0 : (this.lastSettings?.volume ?? 1);
         this.bypassDeck.playbackRate = options.playbackRate ?? 1;
-        this.bypassDeck.src = url;
-        if (typeof options.startTime === 'number' && options.startTime > 0) {
-          this.bypassDeck.currentTime = options.startTime;
-        }
-        this.bypassDeck.load();
         try {
+          await this.attachStreamToDeck(this.bypassDeck, url, 2, options.isHls);
+          if (typeof options.startTime === 'number' && options.startTime > 0) {
+            this.bypassDeck.currentTime = options.startTime;
+          }
           await this.bypassDeck.play();
           return { ok: true, engine: 'bypass', deck: this.bypassDeck };
         } catch (bypassErr: any) {

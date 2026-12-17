@@ -10,16 +10,14 @@ import {
   Monitor,
   Smartphone,
   Globe,
-  TabletSmartphone,
   Disc3,
   Radio,
-  Waves,
   CheckCircle2,
 } from 'lucide-react';
 import NeoTuneLogo from '@/components/navigation/NeoTuneLogo';
 import { createClientBrowser } from '@/lib/supabase-browser';
 
-type PlatformKey = 'windows' | 'web' | 'android' | 'ios';
+type PlatformKey = 'windows' | 'web' | 'android';
 
 interface PlatformSpotlight {
   id: PlatformKey;
@@ -40,7 +38,7 @@ const PLATFORMS: PlatformSpotlight[] = [
     id: 'windows',
     label: 'Windows App',
     tagline: 'DESKTOP • 2ND SCREEN',
-    track: 'Glass Horizon',
+    track: "Aurora '27 Overture",
     artist: 'NeoTunes Desktop Studio',
     lyricPrev: 'Synchronized across every monitor',
     lyricActive: 'Cinema-scale kinetic lyrics live',
@@ -53,12 +51,12 @@ const PLATFORMS: PlatformSpotlight[] = [
     id: 'web',
     label: 'Web Studio',
     tagline: 'BROWSER • 7-BAND DSP',
-    track: 'Aurora Pulse',
-    artist: 'Cloud AutoMix',
+    track: 'Midnight Champagne',
+    artist: 'Cloud AutoMix • Zero Ads',
     lyricPrev: 'Lossless playback straight from cloud',
     lyricActive: 'Real-time Jam rooms with friends',
     lyricNext: 'Seamless AutoMix transition engine',
-    accentHex: '#FA586A',
+    accentHex: '#F5C451',
     capability: 'Interactive Tone Pad, AutoMix DJ & live Jam rooms',
     icon: Globe,
   },
@@ -71,22 +69,9 @@ const PLATFORMS: PlatformSpotlight[] = [
     lyricPrev: 'Neon silhouettes across the skyline',
     lyricActive: 'Feel every syllable in motion',
     lyricNext: 'Screen-off background lossless stream',
-    accentHex: '#10B981',
+    accentHex: '#FA586A',
     capability: 'Foreground media service & native lockscreen controls',
     icon: Smartphone,
-  },
-  {
-    id: 'ios',
-    label: 'iOS App',
-    tagline: 'IPHONE • LIQUID GLASS',
-    track: 'Silk Reverie',
-    artist: 'Spatial CoreEngine',
-    lyricPrev: 'Fluid tactile gestures on every card',
-    lyricActive: 'Studio depth engineered for clarity',
-    lyricNext: 'Continuous handoff from mobile to desk',
-    accentHex: '#C77DFF',
-    capability: 'AVAudioSession AirPlay & haptic lyric sync',
-    icon: TabletSmartphone,
   },
 ];
 
@@ -159,8 +144,8 @@ export default function WelcomePage() {
       <header className="w-full max-w-6xl mx-auto px-5 sm:px-8 pt-[max(20px,var(--desktop-caption-top,20px))] pr-[max(20px,var(--desktop-caption-right,20px))] flex items-center justify-between gap-4 z-10">
         <div className="flex items-center gap-3">
           <NeoTuneLogo size="md" showText onClick={() => router.push('/welcome')} />
-          <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-mono uppercase tracking-[0.18em] text-white/60">
-            All-Platform Studio
+          <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#F5C451]/15 to-[#00E5FF]/15 border border-[#F5C451]/35 text-[10px] font-mono uppercase tracking-[0.18em] text-[#FFE28A]">
+            2027 Aurora Edition
           </span>
         </div>
 
@@ -205,21 +190,21 @@ export default function WelcomePage() {
             transition={{ duration: 0.5 }}
             className="lg:col-span-6 space-y-6 text-center lg:text-left"
           >
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.05] border border-white/12 text-[11px] font-mono uppercase tracking-[0.18em] text-[#00E5FF]">
-              <Waves className="h-3.5 w-3.5" />
-              Android • Windows • iOS • Web
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#F5C451]/12 to-[#00E5FF]/10 border border-[#F5C451]/35 text-[11px] font-mono uppercase tracking-[0.18em] text-[#FFE28A]">
+              <Sparkles className="h-3.5 w-3.5 text-[#F5C451]" />
+              2027 Edition • Android • Windows • Web
             </div>
 
             <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-black tracking-tight leading-[1.04]">
-              Sound, Sculpted <br />
-              <span className="bg-gradient-to-r from-[#FA586A] via-[#FF7A8A] to-[#00E5FF] bg-clip-text text-transparent">
-                For Every Screen.
+              Pure Fidelity <br />
+              <span className="bg-gradient-to-r from-[#F5C451] via-[#FA586A] to-[#00E5FF] bg-clip-text text-transparent">
+                Into 2027.
               </span>
             </h1>
 
             <p className="text-sm sm:text-base text-white/65 leading-relaxed max-w-xl mx-auto lg:mx-0">
-              Experience lossless streaming, syllable-synced lyrics, shared Jam rooms, and
-              a 7-band studio DSP — seamlessly synced under one free NeoTunes account.
+              Stream lossless FLAC &amp; 320k AAC with zero ads, word-synced kinetic lyrics, shared
+              Jam rooms, and a 7-band studio DSP — synced across Android, Windows, and Web.
             </p>
 
             {/* Primary CTAs */}

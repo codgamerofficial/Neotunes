@@ -211,6 +211,20 @@
     --keyColorText: #000000;
   }
 
+  html[data-accent="aurora27"] {
+    --keyColor: #F5C451;
+    --keyColor-rgb: 245, 196, 81;
+    --keyColorBG: #F5C451;
+    --keyColorText: #05070B;
+  }
+
+  html[data-theme="light"][data-accent="aurora27"] {
+    --keyColor: #B7791F;
+    --keyColor-rgb: 183, 121, 31;
+    --keyColorBG: #D69E2E;
+    --keyColorText: #ffffff;
+  }
+
   * {
     border-color: var(--labelDivider);
     -webkit-tap-highlight-color: transparent;

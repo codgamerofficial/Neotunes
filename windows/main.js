@@ -468,7 +468,7 @@ async function createWindows(startupIntent = { targetPath: '/', openStage: false
     minWidth: 380,
     minHeight: 600,
     show: false,
-    title: 'NeoTunes — Hi-Res Music Studio',
+    title: "NeoTunes '27 — Lossless Music Studio",
     icon: iconPath,
     backgroundColor: '#05070b',
     alwaysOnTop: Boolean(config.alwaysOnTop),

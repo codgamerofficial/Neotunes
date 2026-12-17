@@ -25,8 +25,8 @@ const MOOD_TILES = [
   { title: 'Bengali', subtitle: 'Classic & Acoustic', color: '#A855F7', bg: '#4C1D95', query: 'Anupam Roy Bengali Melodies' },
   { title: 'Punjabi', subtitle: 'Desi Bass Wave', color: '#F43F5E', bg: '#881337', query: 'Karan Aujla Diljit Dosanjh Hits' },
   { title: 'Lo-Fi Chill', subtitle: 'Focus & Study', color: '#10B981', bg: '#064E3B', query: 'Lofi Study Chill Beats' },
-  { title: 'Global Top', subtitle: 'International Hits', color: '#00E5FF', bg: '#164E63', query: 'Global Top Hits 2026' },
-  { title: 'Workout', subtitle: 'High BPM Drive', color: '#F59E0B', bg: '#78350F', query: 'Workout High Energy Pump Mix' },
+  { title: 'Global 2027', subtitle: 'International Hits', color: '#F5C451', bg: '#451A03', query: 'Global Top Hits 2027' },
+  { title: 'Workout', subtitle: 'High BPM Drive', color: '#00E5FF', bg: '#164E63', query: 'Workout High Energy Pump Mix' },
 ];
 
 export default function BrowseScreen() {

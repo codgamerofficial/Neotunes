@@ -657,6 +657,7 @@ export default function YouTubePlayer() {
 
       // 3. Fast CDN / Stream JSON fast-path + same-origin /api/stream proxy
       let directIsCorsSafe = true;
+      let directIsHls = false;
       let directFallbackProxyUrl: string | null = null;
       if (!directUrl) {
         if (currentTrack.sourceId && currentTrack.sourceId.length === 11) {
@@ -675,29 +676,40 @@ export default function YouTubePlayer() {
           if (vid) qp.set('videoId', vid);
           if (currentTrack.title) qp.set('title', currentTrack.title);
           if (artistForQuery) qp.set('artist', artistForQuery);
+          if (currentTrack.duration && currentTrack.duration > 0) {
+            qp.set('durationSec', String(Math.round(currentTrack.duration)));
+          }
           return `/api/stream?${qp.toString()}`;
         };
 
-        // Try direct public CDN audio first on non-Android desktop/web so track loads & seeks without serverless proxy overhead
+        // Try direct public CDN / Lossless / HLS audio first on non-Android desktop/web so track loads & seeks without serverless proxy overhead
         let serverStreamConfirmedUnavailable = false;
         if (currentTrack.source !== 'local' && !(typeof window !== 'undefined' && (window as any).Capacitor?.Plugins?.AudioDevice)) {
           try {
             const jsonUrl = `${buildProxyUrl(resolvedYoutubeId)}&mode=json`;
-            const jsonRes = await fetch(jsonUrl, { signal: AbortSignal.timeout(2800) });
+            const jsonRes = await fetch(jsonUrl, { signal: AbortSignal.timeout(3400) });
             if (activeTrackIdRef.current !== requestTrackId) return;
             if (jsonRes.ok) {
               const meta = await jsonRes.json();
               if (meta?.url && meta?.directSafe) {
                 directUrl = meta.url;
-                directFallbackProxyUrl = buildProxyUrl(resolvedYoutubeId);
-                directIsCorsSafe = false; // Play cleanly on bypassDeck if public CDN lacks CORS headers, avoiding proxy bottlenecks
-                directSourceName = 'NeoTunes 320k CDN';
-                directCodec = meta.mimeType?.includes('mp4') ? 'AAC 320 • Direct CDN' : 'MP3 / AAC • Direct CDN';
-                directContainer = 'High-Speed Audio CDN';
-                directBitrate = 320;
+                directIsHls = Boolean(meta.isHls) || /\.m3u8(\?|$)/i.test(String(meta.url));
+                directFallbackProxyUrl = directIsHls ? null : buildProxyUrl(resolvedYoutubeId);
+                // SoundCloud HLS CDN sends Access-Control-Allow-Origin: *, allowing full WebAudio 10-band EQ & Spatial DSP!
+                directIsCorsSafe = directIsHls || Boolean(meta.isLossless);
+                directSourceName = meta.qualityLabel || (meta.isLossless ? 'NeoTunes FLAC Lossless' : 'NeoTunes 320k CDN');
+                directCodec = meta.isLossless
+                  ? 'FLAC 24-bit • Lossless'
+                  : directIsHls
+                    ? 'AAC 160 • WebAudio HLS'
+                    : meta.mimeType?.includes('mp4')
+                      ? 'AAC 320 • Direct CDN'
+                      : 'MP3 / AAC • Direct CDN';
+                directContainer = meta.isLossless ? 'FLAC Audio' : directIsHls ? 'fMP4 HLS Stream' : 'High-Speed Audio CDN';
+                directBitrate = Number(meta.bitrateKbps) || (meta.isLossless ? 1100 : directIsHls ? 160 : 320);
                 directSampleRate = neoAudioGraph.getSampleRate() ?? 48000;
-                directBitDepth = 16;
-                directLossless = false;
+                directBitDepth = meta.isLossless ? 24 : 16;
+                directLossless = Boolean(meta.isLossless);
               }
             } else if (jsonRes.status === 404 && resolvedYoutubeId) {
               serverStreamConfirmedUnavailable = true;
@@ -789,6 +801,7 @@ export default function YouTubePlayer() {
           crossfadeSec: settings.automixEnabled ? nextPlan.overlapSec : fadeSec,
           playbackRate: store.playbackRate,
           isLocalOrCorsSafe: isCorsSafe,
+          isHls: directIsHls,
         });
 
         if (activeTrackIdRef.current !== requestTrackId) return;

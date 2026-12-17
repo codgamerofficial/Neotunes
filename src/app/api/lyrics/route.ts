@@ -10,6 +10,9 @@ import {
 } from '@/services/neocore/lyricsParser';
 import { getInnertube } from '@/services/ytmusic/innertubeService';
 
+export const dynamic = 'force-dynamic';
+export const preferredRegion = ['bom1', 'sin1'];
+
 export interface LyricsProviderMeta {
   id: string;
   label: string;
@@ -31,9 +34,10 @@ function cleanTitle(raw: string): string {
     raw
       .replace(/\(.*?\)/g, ' ')
       .replace(/\[.*?\]/g, ' ')
-      .replace(/\b(official\s+(?:video|audio|music\s+video|lyric\s+video)|full\s+(?:song|video)|video\s+song|song\s+promo|promo|lyrics?|audio)\b/gi, ' ')
-      .split(/[|\/]/)[0]
-      ?.replace(/\s+-\s+.*$/, '')
+      .replace(/\b(official\s+(?:video|audio|music\s+video|lyric\s+video)|full\s+(?:song|video)|video\s+song|song\s+promo|promo|lyrics?|audio|slowed\s*(?:&|\+|and)?\s*reverb|slowed|lo-?fi|reverb|8d|sped\s+up)\b/gi, ' ')
+      .split(/[|/]/)[0]
+      ?.replace(/\s+-\s+(?:official|lofi|lo-?fi|slowed|remix|acoustic).*$/i, '')
+      .replace(/\s+-\s+.*$/, '')
       .replace(/\s+/g, ' ')
       .trim() || raw.trim()
   );
@@ -86,9 +90,10 @@ function scoreLyricCandidate(
   // Validate artist if both exist (reject blatantly mismatched artists)
   const cArt = normStr(candArtist || '');
   const tArt = normStr(targetArtist || '');
+  let matchesArtist = false;
   if (tArt && cArt) {
     const tArtWords = tArt.split(' ').filter((w) => w.length >= 2);
-    const matchesArtist =
+    matchesArtist =
       cArt.includes(tArt) ||
       tArt.includes(cArt) ||
       tArtWords.some((w) => cArt.includes(w));
@@ -96,17 +101,18 @@ function scoreLyricCandidate(
     score += 30;
   }
 
-  // Validate duration drift (max 25s tolerance unless target duration unknown)
+  // Validate duration drift (allow wider drift when both exact title + artist match, e.g. music video intros)
   if (targetDurationMs > 0 && candDurSec && candDurSec > 0) {
     const diffSec = Math.abs(targetDurationMs / 1000 - candDurSec);
-    if (diffSec > 25) return -1;
-    score += Math.max(0, 20 - diffSec);
+    const maxDiff = matchesArtist && score >= 75 ? 65 : 28;
+    if (diffSec > maxDiff) return -1;
+    score += Math.max(0, 20 - Math.min(20, diffSec * 0.6));
   }
 
   return score;
 }
 
-async function safeFetchText(url: string, timeoutMs = 4500): Promise<string | null> {
+async function safeFetchText(url: string, timeoutMs = 2600): Promise<string | null> {
   try {
     const res = await fetch(url, {
       headers: { 'User-Agent': 'NeoTunes/2.0' },
@@ -224,23 +230,29 @@ async function queryProvider(
       const qs = new URLSearchParams({ title, artist });
       if (secs > 0) qs.set('duration', String(secs));
       if (album) qs.set('album', album);
-      for (const m of mirrors) {
-        const data = await safeFetchJson<any>(`${m}/v2/lyrics/get?${qs.toString()}`);
-        if (data?.metadata) {
-          const s = scoreLyricCandidate(
-            data.metadata.title,
-            data.metadata.artist,
-            data.metadata.duration ? data.metadata.duration / 1000 : undefined,
-            title,
-            artist,
-            durationMs
-          );
-          if (s < 0) continue;
-        }
-        const parsed = parseLyricsPlusResponse(data);
-        if (parsed.length) return parsed;
+      try {
+        return await Promise.any(
+          mirrors.map(async (m) => {
+            const data = await safeFetchJson<any>(`${m}/v2/lyrics/get?${qs.toString()}`, 2600);
+            if (data?.metadata) {
+              const s = scoreLyricCandidate(
+                data.metadata.title,
+                data.metadata.artist,
+                data.metadata.duration ? data.metadata.duration / 1000 : undefined,
+                title,
+                artist,
+                durationMs
+              );
+              if (s < 0) throw new Error('mismatch');
+            }
+            const parsed = parseLyricsPlusResponse(data);
+            if (parsed.length) return parsed;
+            throw new Error('empty');
+          })
+        );
+      } catch {
+        return null;
       }
-      return null;
     }
 
     case 'unison': {
@@ -259,8 +271,14 @@ async function queryProvider(
     case 'youtube_captions': {
       if (!videoId || videoId.length !== 11) return null;
       try {
-        const yt = await getInnertube();
-        const info = await yt.getBasicInfo(videoId);
+        const yt = await Promise.race([
+          getInnertube(),
+          new Promise<never>((_, rej) => setTimeout(() => rej(new Error('yt-timeout')), 2200)),
+        ]);
+        const info = await Promise.race([
+          yt.getBasicInfo(videoId),
+          new Promise<never>((_, rej) => setTimeout(() => rej(new Error('info-timeout')), 2200)),
+        ]);
         const tracks = (info.captions as any)?.caption_tracks || [];
         const preferred = tracks.find((t: any) => /^en/i.test(t.language_code)) || tracks[0];
         if (!preferred?.base_url) return null;
@@ -348,12 +366,19 @@ export async function GET(request: Request) {
       ? orderParam.split(',').filter(Boolean)
       : ['lrc_red', 'bini_lyrics', 'lyrics_plus', 'lrclib', 'unison', 'youtube_captions'];
 
-  // Query providers concurrently so slow mirrors never stall faster providers, while strictly honoring priority order
+  // Query all providers with strict per-provider timeout cap so slow mirrors never stall fast results
   const settled = await Promise.all(
     requestedOrder.map(async (pid) => {
-      const rawLines = await queryProvider(pid, title, artist, durationMs, videoId, album);
-      if (!rawLines || rawLines.length === 0) return null;
-      return { pid, lines: rawLines, timingKind: detectTimingKind(rawLines) };
+      try {
+        const rawLines = await Promise.race([
+          queryProvider(pid, title, artist, durationMs, videoId, album),
+          new Promise<null>((res) => setTimeout(() => res(null), 3400)),
+        ]);
+        if (!rawLines || rawLines.length === 0) return null;
+        return { pid, lines: rawLines, timingKind: detectTimingKind(rawLines) };
+      } catch {
+        return null;
+      }
     })
   );
 

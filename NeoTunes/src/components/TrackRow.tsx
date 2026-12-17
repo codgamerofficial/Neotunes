@@ -185,10 +185,14 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     fontSize: 14,
     fontWeight: '700',
+    includeFontPadding: false,
+    paddingRight: 4,
   },
   subtitle: {
     color: COLORS.textSecondary,
     fontSize: 12,
+    includeFontPadding: false,
+    paddingRight: 4,
   },
   actions: {
     flexDirection: 'row',

@@ -141,12 +141,16 @@ export interface Playlist {
 
 export function getArtistName(artist: any): string {
   if (!artist) return 'Unknown Artist';
+  const sanitize = (s: string) => s.replace(/^[,\s•|]+|[,\s•|]+$/g, '').replace(/,\s*,+/g, ',') || 'Unknown Artist';
   if (Array.isArray(artist)) {
-    const formatted = artist.map((a) => (typeof a === 'string' ? a : a?.name || '')).filter(Boolean).join(', ');
-    return formatted || 'Unknown Artist';
+    const formatted = artist
+      .map((a) => (typeof a === 'string' ? a : a?.name || '').replace(/^[,\s•|]+|[,\s•|]+$/g, '').trim())
+      .filter(Boolean)
+      .join(', ');
+    return sanitize(formatted);
   }
-  if (typeof artist === 'string') return artist;
-  if (typeof artist === 'object' && artist.name) return artist.name;
+  if (typeof artist === 'string') return sanitize(artist);
+  if (typeof artist === 'object' && artist.name) return sanitize(String(artist.name));
   return 'Unknown Artist';
 }
 

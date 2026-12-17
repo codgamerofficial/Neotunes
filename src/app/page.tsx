@@ -85,8 +85,8 @@ export default function HomePage() {
         const [featRes, madeForYouRes, trendRes, releaseRes] = await Promise.allSettled([
           MusicSearchService.searchAll('Arijit Singh Karan Aujla Trending', { limit: 3 }),
           MusicSearchService.searchAll('Arijit Singh Pritam Hits', { limit: 8 }),
-          MusicSearchService.searchAll('Trending Hits 2026', { limit: 8 }),
-          MusicSearchService.searchAll('New Releases Albums 2026', { limit: 8 }),
+          MusicSearchService.searchAll('Trending Hits 2027', { limit: 8 }),
+          MusicSearchService.searchAll('New Releases Albums 2027', { limit: 8 }),
         ]);
 
         if (isMounted) {
@@ -151,11 +151,15 @@ export default function HomePage() {
       {/* Desktop Hero Header + Quick Filter Chips */}
       <div className="hidden md:flex items-end justify-between gap-4 border-b border-[var(--labelDivider)] pb-5">
         <div>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 mb-2 rounded-full bg-gradient-to-r from-[#F5C451]/15 to-[#00E5FF]/15 border border-[#F5C451]/35 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#FFE28A]">
+            <Sparkles className="h-3 w-3 text-[#F5C451]" />
+            <span>NeoTunes &apos;27 • Zero-Ad Lossless Studio</span>
+          </div>
           <h1 className="text-[32px] lg:text-[36px] font-black tracking-tight leading-[1.1] text-[var(--systemPrimary)]">
             {greeting}, {userName}
           </h1>
           <p className="text-[13px] text-[var(--systemSecondary)] mt-1.5">
-            Lossless Streaming • Zero Ads • Background Playback • Studio DSP
+            24-Bit FLAC &amp; 320k AAC • Zero Ads • Background Playback • Studio DSP
           </p>
         </div>
 
@@ -259,32 +263,32 @@ export default function HomePage() {
             type="button"
             whileTap={{ scale: 0.975 }}
             onClick={handleStartDiscovery}
-            className="relative w-[74vw] max-w-[295px] sm:w-[290px] aspect-[4/4.45] rounded-[24px] overflow-hidden shrink-0 snap-start border border-white/15 shadow-2xl text-left group cursor-pointer"
+            className="relative w-[74vw] max-w-[295px] sm:w-[290px] aspect-[4/4.45] rounded-[24px] overflow-hidden shrink-0 snap-start border border-[#F5C451]/30 shadow-2xl text-left group cursor-pointer"
             style={{
               background:
-                'linear-gradient(145deg, color-mix(in srgb, var(--keyColor) 85%, #4f46e5) 0%, #4338ca 48%, #0f172a 100%)',
+                'linear-gradient(145deg, color-mix(in srgb, var(--keyColor) 78%, #2e1065) 0%, #312e81 44%, #060913 100%)',
             }}
           >
             <div
-              className="absolute inset-0 opacity-40 pointer-events-none"
+              className="absolute inset-0 opacity-45 pointer-events-none"
               style={{
                 background:
-                  'radial-gradient(circle at 75% 25%, rgba(255,255,255,0.45), transparent 55%), linear-gradient(125deg, transparent 40%, rgba(255,255,255,0.12) 41%, transparent 42%)',
+                  'radial-gradient(circle at 80% 20%, rgba(245,196,81,0.42), transparent 52%), radial-gradient(circle at 18% 82%, rgba(0,229,255,0.22), transparent 50%), linear-gradient(125deg, transparent 40%, rgba(255,255,255,0.12) 41%, transparent 42%)',
               }}
             />
             <div className="relative h-full p-5 flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="px-2.5 py-1 rounded-full bg-black/30 backdrop-blur-md border border-white/15 text-[10px] font-bold uppercase tracking-wider text-white">
-                  NeoTunes Radio
+                <span className="px-2.5 py-1 rounded-full bg-black/40 backdrop-blur-md border border-[#F5C451]/35 text-[10px] font-bold uppercase tracking-wider text-[#FFE28A]">
+                  New Year &apos;27 Mix
                 </span>
-                <Disc3 className="h-6 w-6 text-white/80 animate-spin" style={{ animationDuration: '9s' }} />
+                <Disc3 className="h-6 w-6 text-white/85 animate-spin" style={{ animationDuration: '9s' }} />
               </div>
 
               <div className="space-y-1">
-                <p className="text-[11px] font-medium text-white/80">Made for You</p>
+                <p className="text-[11px] font-semibold text-[#FFE28A]/85">Lossless • Zero Ads</p>
                 <h3 className="text-xl font-black text-white tracking-tight">Discovery Station</h3>
-                <p className="text-xs text-white/75 line-clamp-2">
-                  Personalized mix of your taste &amp; fresh lossless streams
+                <p className="text-xs text-white/80 line-clamp-2">
+                  2027 soundscapes, smart transitions &amp; pure uncompressed audio
                 </p>
               </div>
             </div>

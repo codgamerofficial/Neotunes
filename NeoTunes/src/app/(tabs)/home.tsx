@@ -233,22 +233,22 @@ export default function HomeScreen() {
                     style={styles.heroCard}
                   >
                     <LinearGradient
-                      colors={[accent.primary, '#4338CA', '#0F172A']}
+                      colors={[accent.primary, '#312E81', '#070913']}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 1 }}
                       style={StyleSheet.absoluteFill}
                     />
                     <View style={styles.discoveryTop}>
-                      <View style={styles.discoveryBadge}>
-                        <Text style={styles.discoveryBadgeText}>NEOTUNES RADIO</Text>
+                      <View style={[styles.discoveryBadge, { borderWidth: 1, borderColor: 'rgba(245, 196, 81, 0.4)' }]}>
+                        <Text style={[styles.discoveryBadgeText, { color: '#FFE28A' }]}>NEW YEAR &apos;27</Text>
                       </View>
-                      <Ionicons name="disc" size={26} color="#FFFFFFCC" />
+                      <Ionicons name="sparkles" size={24} color="#F5C451" />
                     </View>
                     <View style={styles.heroMeta}>
-                      <Text style={styles.heroKicker}>Made for You</Text>
+                      <Text style={[styles.heroKicker, { color: '#FFE28A' }]}>Lossless • Zero Ads</Text>
                       <Text style={styles.heroTitle}>Discovery Station</Text>
                       <Text style={styles.heroSub} numberOfLines={2}>
-                        Endless mix of lossless streams tailored to your taste
+                        2027 lossless soundscapes &amp; nonstop tailored queues
                       </Text>
                     </View>
                   </TouchableOpacity>

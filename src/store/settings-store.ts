@@ -5,7 +5,7 @@ import { safeStateStorage } from '@/utils/safePersistStorage';
 export type AudioQuality = 'very_high' | 'high' | 'data_saver';
 export type SoundstagePreset = 'studio' | 'concert' | 'acoustic' | 'bass';
 export type EqualizerPreset = 'flat' | 'bass_boost' | 'vocal' | 'treble' | 'lofi' | 'custom';
-export type AccentColor = 'crimson' | 'cyan' | 'violet' | 'pink' | 'emerald' | 'lime';
+export type AccentColor = 'crimson' | 'aurora27' | 'cyan' | 'violet' | 'pink' | 'emerald' | 'lime';
 export type ThemeMode = 'dark' | 'light' | 'system';
 export type AutomixMode = 'standard' | 'smart_dj' | 'loop_mix';
 export type LyricsVisualStyle = 'spotlight' | 'sing' | 'poster' | 'minimal';

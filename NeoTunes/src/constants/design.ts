@@ -11,6 +11,13 @@ export const ACCENT_PRESETS: Record<
     soft: 'rgba(250, 88, 106, 0.16)',
     glow: 'rgba(250, 88, 106, 0.35)',
   },
+  aurora27: {
+    name: "Aurora '27 Gold",
+    primary: '#F5C451',
+    onPrimary: '#080A10',
+    soft: 'rgba(245, 196, 81, 0.18)',
+    glow: 'rgba(245, 196, 81, 0.42)',
+  },
   lime: {
     name: 'Electric Lime',
     primary: '#DFFF00',

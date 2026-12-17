@@ -233,7 +233,12 @@ export default function KineticLyricsStage({
       : track.album || ''
     : '';
   const trackDurationMs = track ? track.durationMs || (track.duration ? track.duration * 1000 : 0) : 0;
-  const trackVideoId = track?.sourceId?.length === 11 ? track.sourceId : '';
+  const trackVideoId =
+    track?.sourceId?.length === 11
+      ? track.sourceId
+      : track?.youtubeVideoId?.length === 11
+        ? track.youtubeVideoId
+        : '';
   const artUrl = track ? resolveArtwork(track) : null;
 
   useEffect(() => {
@@ -265,7 +270,13 @@ export default function KineticLyricsStage({
     fetch(`/api/lyrics?${qs.toString()}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (cancelled || !data) return;
+        if (cancelled) return;
+        if (!data) {
+          setLines([]);
+          setProviderLabel(null);
+          setTimingKind('plain');
+          return;
+        }
         setLines(Array.isArray(data.richLines) ? data.richLines : []);
         setProviderLabel(data.providerLabel || null);
         setProviderId(data.providerId || null);

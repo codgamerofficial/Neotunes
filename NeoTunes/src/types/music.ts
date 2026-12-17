@@ -1,6 +1,6 @@
 export type RepeatMode = 'off' | 'all' | 'one';
 export type AudioQuality = 'lossless' | 'very_high' | 'high' | 'normal';
-export type AccentThemeKey = 'crimson' | 'lime' | 'cyan' | 'violet' | 'pink' | 'emerald';
+export type AccentThemeKey = 'crimson' | 'aurora27' | 'lime' | 'cyan' | 'violet' | 'pink' | 'emerald';
 export type SoundPresetKey = 'studio' | 'bass' | 'vocal' | 'treble' | 'club';
 
 export interface Track {

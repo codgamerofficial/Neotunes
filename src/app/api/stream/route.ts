@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getInnertube } from '@/services/ytmusic/innertubeService';
 import { resolveJioSaavnStreamByMeta } from '@/services/jiosaavn';
+import {
+  resolveArchiveFlacByMeta,
+  resolveAudiusStreamByMeta,
+  resolveSoundCloudStreamByMeta,
+} from '@/services/openAudioResolvers';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -13,6 +18,10 @@ interface CachedAudioStream {
   userAgent: string;
   expiresAt: number;
   directSafe?: boolean;
+  isHls?: boolean;
+  isLossless?: boolean;
+  qualityLabel?: string;
+  bitrateKbps?: number;
 }
 
 const IOS_USER_AGENT =
@@ -21,6 +30,18 @@ const ANDROID_USER_AGENT =
   'com.google.android.youtube/20.10.38 (Linux; U; Android 14; en_US; Pixel 8 Build/UQ1A.240205.004) gzip';
 const ANDROID_VR_USER_AGENT =
   'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip';
+
+async function verifyMidStreamRange(url: string, ua: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': ua, Range: 'bytes=262144-327679' },
+      signal: AbortSignal.timeout(1800),
+    });
+    return res.status === 206 || res.ok;
+  } catch {
+    return false;
+  }
+}
 
 async function resolveDirectInnertubeHttp(videoId: string, now: number): Promise<CachedAudioStream | null> {
   const specs = [
@@ -86,6 +107,7 @@ async function resolveDirectInnertubeHttp(videoId: string, now: number): Promise
 
       const chosen = formats[0];
       if (!chosen?.url) continue;
+      if (!(await verifyMidStreamRange(chosen.url, spec.ua))) continue;
 
       return {
         url: chosen.url,
@@ -94,6 +116,8 @@ async function resolveDirectInnertubeHttp(videoId: string, now: number): Promise
         userAgent: spec.ua,
         expiresAt: now + 20 * 60 * 1000,
         directSafe: false,
+        qualityLabel: '160k AAC • Proxy',
+        bitrateKbps: 160,
       };
     } catch {
       // Try next Innertube profile
@@ -109,9 +133,9 @@ const globalStreamCache: Map<string, CachedAudioStream> =
 
 async function resolveAudioStream(
   videoId: string,
-  options: { forceRefresh?: boolean; title?: string; artist?: string } = {}
+  options: { forceRefresh?: boolean; title?: string; artist?: string; durationSec?: number } = {}
 ): Promise<CachedAudioStream | null> {
-  const { forceRefresh = false, title = '', artist = '' } = options;
+  const { forceRefresh = false, title = '', artist = '', durationSec } = options;
   const now = Date.now();
   const cacheKey = videoId || `meta:${title.toLowerCase()}::${artist.toLowerCase()}`;
   const cached = !forceRefresh ? globalStreamCache.get(cacheKey) : undefined;
@@ -119,8 +143,22 @@ async function resolveAudioStream(
     return cached;
   }
 
+  const archivePromise = title.trim()
+    ? resolveArchiveFlacByMeta(title, artist).catch(() => null)
+    : Promise.resolve(null);
+
   const jioPromise = title.trim()
     ? resolveJioSaavnStreamByMeta(title, artist).catch(() => null)
+    : Promise.resolve(null);
+
+  const openFallbackPromise = title.trim()
+    ? (async () => {
+        const [aud, sc] = await Promise.all([
+          resolveAudiusStreamByMeta(title, artist, durationSec).catch(() => null),
+          resolveSoundCloudStreamByMeta(title, artist, durationSec).catch(() => null),
+        ]);
+        return aud || sc;
+      })()
     : Promise.resolve(null);
 
   const ytPromise = /^[a-zA-Z0-9_-]{11}$/.test(videoId)
@@ -156,6 +194,7 @@ async function resolveAudioStream(
 
               const chosen: any = formats[0];
               if (!chosen?.url) continue;
+              if (!(await verifyMidStreamRange(chosen.url, ua))) continue;
 
               return {
                 url: chosen.url,
@@ -164,6 +203,8 @@ async function resolveAudioStream(
                 userAgent: ua,
                 expiresAt: now + 20 * 60 * 1000,
                 directSafe: false,
+                qualityLabel: '160k AAC • Proxy',
+                bitrateKbps: 160,
               };
             } catch {
               // Try next client
@@ -176,35 +217,55 @@ async function resolveAudioStream(
       })()
     : Promise.resolve(null);
 
-  // Race JioSaavn (public CDN, fast from anywhere) and Innertube concurrently; return whichever lands first cleanly
-  const firstValid = await new Promise<CachedAudioStream | null>((resolve) => {
-    let pending = 2;
-    let settled = false;
+  const [arch, jio, openHit, yt] = await Promise.all([archivePromise, jioPromise, openFallbackPromise, ytPromise]);
 
-    const finishOne = (res: CachedAudioStream | null, directSafe: boolean) => {
-      pending -= 1;
-      if (res && !settled) {
-        settled = true;
-        resolve({ ...res, directSafe });
-        return;
-      }
-      if (pending === 0 && !settled) {
-        settled = true;
-        resolve(null);
-      }
+  let chosen: CachedAudioStream | null = null;
+  if (arch) {
+    chosen = {
+      url: arch.url,
+      mimeType: arch.mimeType,
+      contentLength: arch.contentLength,
+      userAgent: arch.userAgent,
+      expiresAt: now + 25 * 60 * 1000,
+      directSafe: true,
+      isHls: false,
+      isLossless: true,
+      qualityLabel: arch.qualityLabel,
+      bitrateKbps: arch.bitrateKbps,
     };
+  } else if (jio) {
+    chosen = {
+      ...jio,
+      directSafe: true,
+      isHls: false,
+      isLossless: false,
+      qualityLabel: '320k AAC • Studio CDN',
+      bitrateKbps: 320,
+    };
+  } else if (openHit) {
+    chosen = {
+      url: openHit.url,
+      mimeType: openHit.mimeType,
+      contentLength: openHit.contentLength,
+      userAgent: openHit.userAgent,
+      expiresAt: now + 25 * 60 * 1000,
+      directSafe: true,
+      isHls: openHit.isHls,
+      isLossless: openHit.isLossless,
+      qualityLabel: openHit.qualityLabel,
+      bitrateKbps: openHit.bitrateKbps,
+    };
+  } else if (yt) {
+    chosen = yt;
+  }
 
-    jioPromise.then((res) => finishOne(res, true)).catch(() => finishOne(null, true));
-    ytPromise.then((res) => finishOne(res, false)).catch(() => finishOne(null, false));
-  });
-
-  if (firstValid) {
-    globalStreamCache.set(cacheKey, firstValid);
+  if (chosen) {
+    globalStreamCache.set(cacheKey, chosen);
     if (globalStreamCache.size > 200) {
       const oldestKey = globalStreamCache.keys().next().value;
       if (oldestKey) globalStreamCache.delete(oldestKey);
     }
-    return firstValid;
+    return chosen;
   }
 
   return null;
@@ -230,6 +291,7 @@ export async function GET(request: Request) {
   const title = searchParams.get('title') || '';
   const artist = searchParams.get('artist') || '';
   const mode = searchParams.get('mode') || '';
+  const durationSec = Number(searchParams.get('durationSec') || '0') || undefined;
 
   const hasValidVid = /^[a-zA-Z0-9_-]{11}$/.test(videoId);
   if (!hasValidVid && !title.trim()) {
@@ -240,7 +302,7 @@ export async function GET(request: Request) {
   }
 
   const incomingRange = request.headers.get('range');
-  let streamMeta = await resolveAudioStream(videoId, { forceRefresh: false, title, artist });
+  let streamMeta = await resolveAudioStream(videoId, { forceRefresh: false, title, artist, durationSec });
   if (!streamMeta) {
     return NextResponse.json(
       { error: 'Direct background audio stream unavailable' },
@@ -255,9 +317,17 @@ export async function GET(request: Request) {
         mimeType: streamMeta.mimeType,
         contentLength: streamMeta.contentLength,
         directSafe: Boolean(streamMeta.directSafe),
+        isHls: Boolean(streamMeta.isHls),
+        isLossless: Boolean(streamMeta.isLossless),
+        qualityLabel: streamMeta.qualityLabel || null,
+        bitrateKbps: streamMeta.bitrateKbps || null,
       },
       { headers: corsHeaders({ 'Cache-Control': 'private, max-age=300' }) }
     );
+  }
+
+  if (streamMeta.isHls) {
+    return NextResponse.redirect(streamMeta.url, { status: 307, headers: corsHeaders() });
   }
 
   const fetchUpstream = async (meta: CachedAudioStream) => {

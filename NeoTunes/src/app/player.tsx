@@ -92,6 +92,7 @@ export default function PlayerScreen() {
   const nextTrack = usePlayerStore((s) => s.nextTrack);
   const prevTrack = usePlayerStore((s) => s.prevTrack);
   const seekTo = usePlayerStore((s) => s.seekTo);
+  const retryLyrics = usePlayerStore((s) => s.retryLyrics);
   const setVolume = usePlayerStore((s) => s.setVolume);
   const setPlaybackRate = usePlayerStore((s) => s.setPlaybackRate);
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
@@ -570,6 +571,7 @@ export default function PlayerScreen() {
             onTogglePlayPause={togglePlayPause}
             onNext={nextTrack}
             onPrev={prevTrack}
+            onRetryLyrics={retryLyrics}
           />
         )}
 
@@ -800,6 +802,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    maxWidth: '94%',
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
@@ -811,6 +814,8 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontSize: 11,
     fontWeight: '700',
+    flexShrink: 1,
+    includeFontPadding: false,
   },
   artFrame: {
     borderRadius: 24,
@@ -844,11 +849,13 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 22,
     fontWeight: '900',
+    includeFontPadding: false,
   },
   trackArtist: {
     color: COLORS.textSecondary,
     fontSize: 14.5,
     marginTop: 2,
+    includeFontPadding: false,
   },
   errorBanner: {
     flexDirection: 'row',

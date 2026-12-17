@@ -46,6 +46,7 @@ import EqualizerModal from '@/components/player/EqualizerModal';
 
 const ACCENT_OPTIONS: { id: AccentColor; name: string; hex: string }[] = [
   { id: 'crimson', name: 'Apple Crimson', hex: '#fa586a' },
+  { id: 'aurora27', name: "Aurora '27 Gold", hex: '#F5C451' },
   { id: 'lime', name: 'Electric Lime', hex: '#DFFF00' },
   { id: 'cyan', name: 'Cyan Glow', hex: '#00E5FF' },
   { id: 'violet', name: 'Cyber Violet', hex: '#9D4EDD' },

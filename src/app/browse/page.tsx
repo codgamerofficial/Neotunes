@@ -180,7 +180,7 @@ function BrowseContent() {
 
         <div className="flex items-center gap-2 text-xs font-semibold">
           <button
-            onClick={() => router.push('/search?q=Top%20Charts%202026')}
+            onClick={() => router.push('/search?q=Top%20Charts%202027')}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full ios-glass-capsule text-[var(--systemPrimary)] ios-press cursor-pointer"
           >
             <Flame className="h-3.5 w-3.5 text-[var(--keyColor)]" /> Charts

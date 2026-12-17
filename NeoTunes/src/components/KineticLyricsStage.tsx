@@ -48,6 +48,7 @@ interface KineticLyricsStageProps {
   onTogglePlayPause: () => void;
   onNext: () => void;
   onPrev: () => void;
+  onRetryLyrics?: () => void;
 }
 
 const STYLE_LABELS: { id: ExpoLyricsVisualStyle; label: string }[] = [
@@ -155,6 +156,7 @@ export function KineticLyricsStage({
   onTogglePlayPause,
   onNext,
   onPrev,
+  onRetryLyrics,
 }: KineticLyricsStageProps) {
   const { width, height } = useWindowDimensions();
   const [styleMode, setStyleMode] = useState<ExpoLyricsVisualStyle>('spotlight');
@@ -179,6 +181,10 @@ export function KineticLyricsStage({
   }, []);
 
   useEffect(() => {
+    lineOffsetsRef.current = {};
+  }, [track.id]);
+
+  useEffect(() => {
     anchorRef.current = { sec: progressSec, atMs: Date.now() };
     if (!isPlaying) setSmoothSec(progressSec);
   }, [progressSec, isPlaying]);
@@ -188,7 +194,7 @@ export function KineticLyricsStage({
     let raf = 0;
     const tick = () => {
       const elapsed = (Date.now() - anchorRef.current.atMs) / 1000;
-      setSmoothSec(anchorRef.current.sec + Math.max(0, Math.min(0.6, elapsed)));
+      setSmoothSec(anchorRef.current.sec + Math.max(0, Math.min(1.1, elapsed)));
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -444,10 +450,24 @@ export function KineticLyricsStage({
             <Text style={styles.emptyTitle} numberOfLines={2}>
               {track.title}
             </Text>
-            <Text style={styles.mutedText}>{track.artist}</Text>
-            <Text style={[styles.mutedText, { marginTop: 6, opacity: 0.7 }]}>
+            <Text style={styles.mutedText} numberOfLines={2}>
+              {track.artist}
+            </Text>
+            <Text style={[styles.mutedText, { marginTop: 6, opacity: 0.72 }]}>
               Synced lyrics unavailable for this track.
             </Text>
+            {onRetryLyrics && (
+              <TouchableOpacity
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  onRetryLyrics();
+                }}
+                style={[styles.retryLyricsPill, { borderColor: accentColor + '66', backgroundColor: accentColor + '1F' }]}
+              >
+                <Ionicons name="refresh" size={14} color={accentColor} />
+                <Text style={[styles.retryLyricsText, { color: accentColor }]}>Retry Lyrics Sync</Text>
+              </TouchableOpacity>
+            )}
           </View>
         ) : styleMode === 'sing' ? (
           <ScrollView
@@ -734,7 +754,7 @@ export function KineticLyricsStage({
               }}
               style={styles.miniTrackHit}
             >
-              <View style={styles.miniTrack}>
+              <View style={styles.miniTrack} pointerEvents="none">
                 <View style={[styles.miniFill, { width: `${pct}%`, backgroundColor: accentColor }]} />
               </View>
             </TouchableOpacity>
@@ -879,10 +899,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   centerState: {
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
   },
   gapArtwork: {
     width: 96,
@@ -897,12 +918,18 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '800',
     textAlign: 'center',
-    maxWidth: 260,
+    width: '100%',
+    paddingHorizontal: 12,
+    includeFontPadding: false,
   },
   gapTrackArtist: {
     color: 'rgba(255,255,255,0.68)',
     fontSize: 12.5,
     fontWeight: '600',
+    textAlign: 'center',
+    width: '100%',
+    paddingHorizontal: 12,
+    includeFontPadding: false,
   },
   upNextBox: {
     marginTop: 14,
@@ -932,11 +959,32 @@ const styles = StyleSheet.create({
     fontSize: 19,
     fontWeight: '800',
     textAlign: 'center',
+    width: '100%',
+    paddingHorizontal: 12,
+    includeFontPadding: false,
   },
   mutedText: {
     color: COLORS.textSecondary,
-    fontSize: 13,
+    fontSize: 13.5,
     textAlign: 'center',
+    width: '100%',
+    paddingHorizontal: 12,
+    includeFontPadding: false,
+  },
+  retryLyricsPill: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  retryLyricsText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    includeFontPadding: false,
   },
   singScroll: {
     paddingVertical: 28,
