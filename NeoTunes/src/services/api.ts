@@ -1080,16 +1080,85 @@ export async function fetchPlaylistDetails(
   return result;
 }
 
-// ── Fast Zero-Probe Audio Stream Resolution ──────────────────────
-const streamUrlCache = new Map<string, { url: string; expiresAt: number; isDirectCdn?: boolean }>();
-const inFlightStreamResolutions = new Map<string, Promise<string | null>>();
+// ── Fast Multi-Tier Audio Stream Resolution ─────────────────────
+export interface ResolvedAudioStream {
+  url: string;
+  headers?: Record<string, string>;
+  source: 'jiosaavn' | 'youtube_ios' | 'youtube_android' | 'proxy' | 'preview';
+  qualityLabel: string;
+  bitrateKbps: number;
+  expiresAt: number;
+}
+
+const streamUrlCache = new Map<string, ResolvedAudioStream>();
+const inFlightStreamResolutions = new Map<string, Promise<ResolvedAudioStream | null>>();
+const failedUrlsByTrack = new Map<string, Set<string>>();
 const STREAM_CACHE_TTL_MS = 18 * 60_000;
 
-export function invalidateTrackStreamCache(trackId: string): void {
+const YT_IOS_CLIENT_SPEC = {
+  source: 'youtube_ios' as const,
+  ua: 'com.google.ios.youtube/20.11.6 (iPhone16,2; U; CPU iOS 18_3_1 like Mac OS X)',
+  clientNameHeader: '5',
+  clientVersion: '20.11.6',
+  client: {
+    clientName: 'IOS',
+    clientVersion: '20.11.6',
+    deviceModel: 'iPhone16,2',
+    osVersion: '18.3.1.22D72',
+    hl: 'en',
+    gl: 'IN',
+  },
+};
+
+const YT_ANDROID_CLIENT_SPEC = {
+  source: 'youtube_android' as const,
+  ua: 'com.google.android.youtube/20.10.38 (Linux; U; Android 14; en_US; Pixel 8 Build/UQ1A.240205.004) gzip',
+  clientNameHeader: '3',
+  clientVersion: '20.10.38',
+  client: {
+    clientName: 'ANDROID',
+    clientVersion: '20.10.38',
+    androidSdkVersion: 34,
+    hl: 'en',
+    gl: 'IN',
+  },
+};
+
+export function invalidateTrackStreamCache(trackId: string, failedUrl?: string): void {
+  const prev = streamUrlCache.get(trackId);
+  if (prev?.url) {
+    const set = failedUrlsByTrack.get(trackId) ?? new Set<string>();
+    set.add(prev.url);
+    failedUrlsByTrack.set(trackId, set);
+  }
+  if (failedUrl) {
+    const set = failedUrlsByTrack.get(trackId) ?? new Set<string>();
+    set.add(failedUrl);
+    failedUrlsByTrack.set(trackId, set);
+  }
   streamUrlCache.delete(trackId);
 }
 
-async function resolveSaavnCdnFromEncrypted(encryptedUrl: string): Promise<string | null> {
+export function clearTrackFailureHistory(trackId: string): void {
+  failedUrlsByTrack.delete(trackId);
+}
+
+export function getResolvedStreamInfo(
+  trackId: string
+): { qualityLabel: string; source: string; bitrateKbps: number } | null {
+  const hit = streamUrlCache.get(trackId);
+  if (!hit || hit.expiresAt <= Date.now()) return null;
+  return {
+    qualityLabel: hit.qualityLabel,
+    source: hit.source,
+    bitrateKbps: hit.bitrateKbps,
+  };
+}
+
+async function resolveSaavnCdnFromEncrypted(
+  encryptedUrl: string,
+  failedSet?: Set<string>
+): Promise<ResolvedAudioStream | null> {
   if (!encryptedUrl || Platform.OS === 'web') return null;
   const authJson = await fetchSaavnDirect<{ auth_url?: string }>(
     {
@@ -1103,25 +1172,61 @@ async function resolveSaavnCdnFromEncrypted(encryptedUrl: string): Promise<strin
   );
   const rawAuthUrl = String(authJson?.auth_url || '');
   if (!rawAuthUrl) return null;
-  return rawAuthUrl.split('?')[0]!.replace('web.saavncdn.com', 'aac.saavncdn.com');
+
+  const cleanAacUrl = rawAuthUrl.split('?')[0]!.replace('web.saavncdn.com', 'aac.saavncdn.com');
+  const queryAacUrl = rawAuthUrl.replace('web.saavncdn.com', 'aac.saavncdn.com');
+  const candidates = Array.from(new Set([cleanAacUrl, queryAacUrl, rawAuthUrl])).filter(
+    (u) => !failedSet?.has(u)
+  );
+
+  for (const candidateUrl of candidates) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 1600);
+    try {
+      const probe = await fetch(candidateUrl, {
+        headers: { 'User-Agent': MOBILE_UA, Range: 'bytes=0-511' },
+        signal: ctrl.signal,
+      });
+      if (probe.ok || probe.status === 206) {
+        return {
+          url: candidateUrl,
+          headers: { 'User-Agent': MOBILE_UA },
+          source: 'jiosaavn',
+          qualityLabel: '320k AAC • Direct CDN',
+          bitrateKbps: 320,
+          expiresAt: Date.now() + STREAM_CACHE_TTL_MS,
+        };
+      }
+    } catch {
+      // Try next CDN URL variant
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
 }
 
-async function resolveSaavnCdnDirectly(track: Track): Promise<string | null> {
+async function resolveSaavnCdnDirectly(
+  track: Track,
+  failedSet?: Set<string>
+): Promise<ResolvedAudioStream | null> {
   if (Platform.OS === 'web') return null;
   if (track.jioEncryptedUrl) {
-    const fast = await resolveSaavnCdnFromEncrypted(track.jioEncryptedUrl);
+    const fast = await resolveSaavnCdnFromEncrypted(track.jioEncryptedUrl, failedSet);
     if (fast) return fast;
   }
 
   const cleanTitle = getCleanTitle(track.title) || track.title;
   const primaryArtist = getPrimaryArtist(track.artist);
-  const searchQ = `${cleanTitle} ${primaryArtist && !primaryArtist.toLowerCase().includes('youtube') ? primaryArtist : ''}`.trim();
+  const hasRealArtist = Boolean(primaryArtist && !primaryArtist.toLowerCase().includes('youtube'));
+  const searchQ = `${cleanTitle} ${hasRealArtist ? primaryArtist : ''}`.trim();
+
   const data = await fetchSaavnDirect<{ results?: any[] }>(
     { __call: 'search.getResults', includeMetaTags: '1', n: '8', q: searchQ },
     2600
   );
   const results = Array.isArray(data?.results) ? data.results : [];
-  const match = results.find((item: any) => {
+  let match = results.find((item: any) => {
     const songTitle = String(item?.song || item?.title || '');
     const singers = String(item?.primary_artists || item?.singers || item?.more_info?.singers || '');
     return (
@@ -1130,55 +1235,171 @@ async function resolveSaavnCdnDirectly(track: Track): Promise<string | null> {
     );
   });
 
+  // Title-only exact fallback for tracks credited on YouTube to remixers/re-uploaders (e.g. "Holud Pakhi - LoFi")
+  if (!match && searchQ !== cleanTitle) {
+    const titleOnlyData = await fetchSaavnDirect<{ results?: any[] }>(
+      { __call: 'search.getResults', includeMetaTags: '1', n: '8', q: cleanTitle },
+      2400
+    );
+    const titleResults = Array.isArray(titleOnlyData?.results) ? titleOnlyData.results : [];
+    const normCleanTarget = normalizeKey(cleanTitle);
+    match = titleResults.find((item: any) => {
+      if (!item?.encrypted_media_url) return false;
+      const songTitle = String(item?.song || item?.title || '');
+      const singers = String(item?.primary_artists || item?.singers || item?.more_info?.singers || '');
+      const normCand = normalizeKey(getCleanTitle(songTitle) || songTitle);
+      const exactTitle =
+        normCand === normCleanTarget ||
+        (normCleanTarget.split(' ').length >= 3 && normCand.startsWith(normCleanTarget));
+      return exactTitle && isCleanDirectAudioMatch(track.title, '', songTitle, singers);
+    });
+  }
+
   if (match?.encrypted_media_url) {
-    return resolveSaavnCdnFromEncrypted(match.encrypted_media_url);
+    return resolveSaavnCdnFromEncrypted(match.encrypted_media_url, failedSet);
   }
   return null;
 }
 
-export async function resolveTrackStreamUrl(
+async function resolveDirectYouTubeInnertubeAudio(
+  videoId: string,
+  failedSet?: Set<string>
+): Promise<ResolvedAudioStream | null> {
+  if (Platform.OS === 'web' || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return null;
+
+  for (const spec of [YT_IOS_CLIENT_SPEC, YT_ANDROID_CLIENT_SPEC]) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3200);
+    try {
+      const res = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': spec.ua,
+          'X-YouTube-Client-Name': spec.clientNameHeader,
+          'X-YouTube-Client-Version': spec.clientVersion,
+        },
+        body: JSON.stringify({
+          videoId,
+          context: { client: spec.client },
+          contentCheckOk: true,
+          racyCheckOk: true,
+        }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) continue;
+
+      const payload = await res.json();
+      if (payload?.playabilityStatus?.status !== 'OK') continue;
+
+      const formats = [
+        ...(Array.isArray(payload?.streamingData?.adaptiveFormats) ? payload.streamingData.adaptiveFormats : []),
+        ...(Array.isArray(payload?.streamingData?.formats) ? payload.streamingData.formats : []),
+      ].filter(
+        (f: any) =>
+          f?.url &&
+          typeof f.mimeType === 'string' &&
+          f.mimeType.startsWith('audio/') &&
+          !failedSet?.has(f.url)
+      );
+      if (formats.length === 0) continue;
+
+      formats.sort((a: any, b: any) => {
+        const aMp4 = String(a.mimeType).includes('audio/mp4') ? 1 : 0;
+        const bMp4 = String(b.mimeType).includes('audio/mp4') ? 1 : 0;
+        if (aMp4 !== bMp4) return bMp4 - aMp4;
+        return (Number(b.bitrate) || 0) - (Number(a.bitrate) || 0);
+      });
+
+      const chosen = formats[0];
+      if (!chosen?.url) continue;
+
+      const kbps = Math.max(96, Math.round((Number(chosen.bitrate) || 131000) / 1000));
+      const isMp4 = String(chosen.mimeType).includes('audio/mp4');
+      return {
+        url: chosen.url,
+        headers: { 'User-Agent': spec.ua },
+        source: spec.source,
+        qualityLabel: `${kbps}k ${isMp4 ? 'M4A' : 'Opus'} • Direct HD`,
+        bitrateKbps: kbps,
+        expiresAt: Date.now() + STREAM_CACHE_TTL_MS,
+      };
+    } catch {
+      // Try next YouTube Innertube client
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
+
+export async function resolveTrackStream(
   track: Track,
-  options?: { forceProxyFallback?: boolean }
-): Promise<string | null> {
-  const forceProxy = Boolean(options?.forceProxyFallback);
-  const cached = !forceProxy ? streamUrlCache.get(track.id) : undefined;
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.url;
+  options?: { forceProxyFallback?: boolean; failedUrl?: string }
+): Promise<ResolvedAudioStream | null> {
+  const forceRecovery = Boolean(options?.forceProxyFallback);
+  if (options?.failedUrl) {
+    invalidateTrackStreamCache(track.id, options.failedUrl);
+  }
+  const failedSet = failedUrlsByTrack.get(track.id);
+
+  const cached = !forceRecovery ? streamUrlCache.get(track.id) : undefined;
+  if (cached && cached.expiresAt > Date.now() && !failedSet?.has(cached.url)) {
+    return cached;
   }
 
-  const cacheKey = forceProxy ? `${track.id}:proxy` : track.id;
+  const cacheKey = forceRecovery ? `${track.id}:recovery` : track.id;
   const pending = inFlightStreamResolutions.get(cacheKey);
   if (pending) return pending;
 
-  const task = (async (): Promise<string | null> => {
-    // 1. Direct JioSaavn 320kbps AAC CDN resolution on native mobile (~180-350ms, zero Vercel proxy hop!)
-    if (!forceProxy && Platform.OS !== 'web') {
-      const directCdn = await resolveSaavnCdnDirectly(track);
-      if (directCdn) {
-        streamUrlCache.set(track.id, {
-          url: directCdn,
-          expiresAt: Date.now() + STREAM_CACHE_TTL_MS,
-          isDirectCdn: true,
-        });
-        return directCdn;
-      }
-    }
-
-    // 2. Fallback / YouTube stream resolution via NeoTunes API (no sequential 3x HEAD probe bottleneck!)
+  const task = (async (): Promise<ResolvedAudioStream | null> => {
+    const cleanTitle = getCleanTitle(track.title) || track.title;
+    const primaryArtist = getPrimaryArtist(track.artist);
     let vid = extractVideoId(track.sourceId || track.youtubeId || track.id);
-    if (!vid) {
-      const query = new URLSearchParams({
-        trackId: track.id,
-        title: track.title,
-        artist: track.artist,
-      }).toString();
-      const resolved = await fetchJson<{ videoId?: string }>(`/api/youtube/search?${query}`, 4500);
+
+    // 1. Mobile Native Zero-Block Pipeline: race Direct JioSaavn 320k AAC & Direct Residential YouTube Innertube (or vid search)
+    if (Platform.OS !== 'web') {
+      const saavnPromise = resolveSaavnCdnDirectly(track, failedSet).catch(() => null);
+      const vidPromise = vid
+        ? Promise.resolve(vid)
+        : fetchJson<{ videoId?: string }>(
+            `/api/youtube/search?${new URLSearchParams({
+              trackId: track.id,
+              title: track.title,
+              artist: track.artist,
+            }).toString()}`,
+            4200
+          )
+            .then((r) => extractVideoId(r?.videoId))
+            .catch(() => null);
+
+      const directSaavn = await saavnPromise;
+      if (directSaavn && !failedSet?.has(directSaavn.url)) {
+        streamUrlCache.set(track.id, directSaavn);
+        return directSaavn;
+      }
+
+      vid = await vidPromise;
+      if (vid) {
+        const directYt = await resolveDirectYouTubeInnertubeAudio(vid, failedSet);
+        if (directYt && !failedSet?.has(directYt.url)) {
+          streamUrlCache.set(track.id, directYt);
+          return directYt;
+        }
+      }
+    } else if (!vid && cleanTitle) {
+      const resolved = await fetchJson<{ videoId?: string }>(
+        `/api/youtube/search?${new URLSearchParams({
+          trackId: track.id,
+          title: track.title,
+          artist: track.artist,
+        }).toString()}`,
+        4200
+      ).catch(() => null);
       vid = extractVideoId(resolved?.videoId);
     }
 
-    const cleanTitle = getCleanTitle(track.title) || track.title;
-    const primaryArtist = getPrimaryArtist(track.artist);
-
+    // 2. Fallback to NeoTunes Server API JSON CDN or Verified Streaming Proxy
     if (vid || cleanTitle) {
       const params = new URLSearchParams({
         ...(vid ? { videoId: vid } : {}),
@@ -1186,34 +1407,55 @@ export async function resolveTrackStreamUrl(
         artist: primaryArtist,
       }).toString();
 
-      // Try single fast JSON resolution to obtain direct CDN URL when serverless resolves JioSaavn
-      if (!forceProxy) {
-        const jsonHit = await fetchJson<{ url?: string; directSafe?: boolean }>(
-          `/api/stream?${params}&mode=json`,
-          4000
-        );
-        if (jsonHit?.url && jsonHit.directSafe) {
-          streamUrlCache.set(track.id, {
-            url: jsonHit.url,
-            expiresAt: Date.now() + STREAM_CACHE_TTL_MS,
-            isDirectCdn: true,
-          });
-          return jsonHit.url;
-        }
+      const jsonHit = await fetchJson<{ url?: string; directSafe?: boolean; mimeType?: string }>(
+        `/api/stream?${params}&mode=json`,
+        3600
+      );
+
+      if (jsonHit?.url && jsonHit.directSafe && !failedSet?.has(jsonHit.url)) {
+        const resolvedDirect: ResolvedAudioStream = {
+          url: jsonHit.url,
+          headers: { 'User-Agent': MOBILE_UA },
+          source: 'jiosaavn',
+          qualityLabel: '320k AAC • Direct CDN',
+          bitrateKbps: 320,
+          expiresAt: Date.now() + STREAM_CACHE_TTL_MS,
+        };
+        streamUrlCache.set(track.id, resolvedDirect);
+        return resolvedDirect;
       }
 
-      if (vid) {
+      // Only return proxy URL if server confirmed a real upstream stream exists (avoids 404 ExoPlayer Source error!)
+      if (jsonHit?.url && vid) {
         const proxyUrl = `${API_BASE_URL}/api/stream?${params}`;
-        streamUrlCache.set(track.id, {
-          url: proxyUrl,
-          expiresAt: Date.now() + STREAM_CACHE_TTL_MS,
-          isDirectCdn: false,
-        });
-        return proxyUrl;
+        if (!failedSet?.has(proxyUrl)) {
+          const proxyRes: ResolvedAudioStream = {
+            url: proxyUrl,
+            source: 'proxy',
+            qualityLabel: jsonHit.mimeType?.includes('mp4') ? '160k AAC • Cloud Proxy' : 'Opus • Cloud Proxy',
+            bitrateKbps: 160,
+            expiresAt: Date.now() + STREAM_CACHE_TTL_MS,
+          };
+          streamUrlCache.set(track.id, proxyRes);
+          return proxyRes;
+        }
       }
     }
 
-    return track.previewUrl || null;
+    // 3. Final safety net: preview clip if non-failed
+    if (track.previewUrl && !failedSet?.has(track.previewUrl)) {
+      const previewRes: ResolvedAudioStream = {
+        url: track.previewUrl,
+        source: 'preview',
+        qualityLabel: '128k Preview',
+        bitrateKbps: 128,
+        expiresAt: Date.now() + STREAM_CACHE_TTL_MS,
+      };
+      streamUrlCache.set(track.id, previewRes);
+      return previewRes;
+    }
+
+    return null;
   })();
 
   inFlightStreamResolutions.set(cacheKey, task);
@@ -1224,11 +1466,19 @@ export async function resolveTrackStreamUrl(
   }
 }
 
+export async function resolveTrackStreamUrl(
+  track: Track,
+  options?: { forceProxyFallback?: boolean }
+): Promise<string | null> {
+  const res = await resolveTrackStream(track, options);
+  return res?.url ?? null;
+}
+
 export function prefetchTrackStreamUrl(track?: Track | null): void {
   if (!track) return;
   const cached = streamUrlCache.get(track.id);
   if (cached && cached.expiresAt > Date.now()) return;
-  resolveTrackStreamUrl(track).catch(() => {});
+  resolveTrackStream(track).catch(() => {});
 }
 
 export async function fetchUpNextTracks(videoId: string): Promise<Track[]> {

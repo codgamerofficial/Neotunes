@@ -16,9 +16,91 @@ interface CachedAudioStream {
 }
 
 const IOS_USER_AGENT =
-  'com.google.ios.youtube/20.11.6 (iPhone10,4; U; CPU iOS 16_7_7 like Mac OS X)';
+  'com.google.ios.youtube/20.11.6 (iPhone16,2; U; CPU iOS 18_3_1 like Mac OS X)';
+const ANDROID_USER_AGENT =
+  'com.google.android.youtube/20.10.38 (Linux; U; Android 14; en_US; Pixel 8 Build/UQ1A.240205.004) gzip';
 const ANDROID_VR_USER_AGENT =
   'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip';
+
+async function resolveDirectInnertubeHttp(videoId: string, now: number): Promise<CachedAudioStream | null> {
+  const specs = [
+    {
+      ua: IOS_USER_AGENT,
+      clientNameHeader: '5',
+      clientVersion: '20.11.6',
+      client: {
+        clientName: 'IOS',
+        clientVersion: '20.11.6',
+        deviceModel: 'iPhone16,2',
+        osVersion: '18.3.1.22D72',
+        hl: 'en',
+        gl: 'IN',
+      },
+    },
+    {
+      ua: ANDROID_USER_AGENT,
+      clientNameHeader: '3',
+      clientVersion: '20.10.38',
+      client: {
+        clientName: 'ANDROID',
+        clientVersion: '20.10.38',
+        androidSdkVersion: 34,
+        hl: 'en',
+        gl: 'IN',
+      },
+    },
+  ];
+
+  for (const spec of specs) {
+    try {
+      const res = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': spec.ua,
+          'X-YouTube-Client-Name': spec.clientNameHeader,
+          'X-YouTube-Client-Version': spec.clientVersion,
+        },
+        body: JSON.stringify({
+          videoId,
+          context: { client: spec.client },
+          contentCheckOk: true,
+          racyCheckOk: true,
+        }),
+        signal: AbortSignal.timeout(2200),
+      });
+      if (!res.ok) continue;
+      const payload = await res.json();
+      const formats = [
+        ...(payload?.streamingData?.adaptiveFormats || []),
+        ...(payload?.streamingData?.formats || []),
+      ].filter((f: any) => f?.url && typeof f.mimeType === 'string' && f.mimeType.startsWith('audio/'));
+      if (formats.length === 0) continue;
+
+      formats.sort((a: any, b: any) => {
+        const aMp4 = String(a.mimeType).includes('audio/mp4') ? 1 : 0;
+        const bMp4 = String(b.mimeType).includes('audio/mp4') ? 1 : 0;
+        if (aMp4 !== bMp4) return bMp4 - aMp4;
+        return (Number(b.bitrate) || 0) - (Number(a.bitrate) || 0);
+      });
+
+      const chosen = formats[0];
+      if (!chosen?.url) continue;
+
+      return {
+        url: chosen.url,
+        mimeType: String(chosen.mimeType).split(';')[0] || 'audio/mp4',
+        contentLength: chosen.contentLength ? Number(chosen.contentLength) : null,
+        userAgent: spec.ua,
+        expiresAt: now + 20 * 60 * 1000,
+        directSafe: false,
+      };
+    } catch {
+      // Try next Innertube profile
+    }
+  }
+  return null;
+}
 
 // Global cache survives hot reloads & keeps range scrubbing instantaneous
 const globalStreamCache: Map<string, CachedAudioStream> =
@@ -43,10 +125,14 @@ async function resolveAudioStream(
 
   const ytPromise = /^[a-zA-Z0-9_-]{11}$/.test(videoId)
     ? (async (): Promise<CachedAudioStream | null> => {
+        const directHttpHit = await resolveDirectInnertubeHttp(videoId, now);
+        if (directHttpHit) return directHttpHit;
+
         try {
           const yt = await getInnertube();
-          const attempts: Array<{ client: 'IOS' | 'ANDROID_VR'; ua: string }> = [
+          const attempts: Array<{ client: 'IOS' | 'ANDROID' | 'ANDROID_VR'; ua: string }> = [
             { client: 'IOS', ua: IOS_USER_AGENT },
+            { client: 'ANDROID', ua: ANDROID_USER_AGENT },
             { client: 'ANDROID_VR', ua: ANDROID_VR_USER_AGENT },
           ];
           for (const { client, ua } of attempts) {

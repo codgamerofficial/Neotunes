@@ -240,6 +240,29 @@ export async function resolveJioSaavnStreamByMeta(
     }
   }
 
+  // Fallback for YouTube re-uploads / Lo-Fi channels (e.g. "Holud Pakhi - LoFi" by "DJ Rik, BiKi" matching JioSaavn's "Holud Pakhi - LoFi" by "Cactus")
+  if (attempts[0]?.q !== cleanTitle) {
+    const titleOnlyData = await fetchSaavnJson<{ results?: any[] }>(
+      { __call: 'search.getResults', includeMetaTags: '1', q: cleanTitle },
+      2600
+    );
+    const titleResults = Array.isArray(titleOnlyData?.results) ? titleOnlyData.results : [];
+    const exactMatch = titleResults.find((item: any) => {
+      if (!item?.encrypted_media_url) return false;
+      const songTitle = String(item?.song || item?.title || '');
+      const singers = extractSaavnArtists(item);
+      const normCandTitle = normalizeMatchText(songTitle);
+      const exactTitleMatch =
+        normCandTitle === cleanTitle ||
+        (cleanTitle.split(' ').length >= 3 && normCandTitle.startsWith(cleanTitle));
+      return exactTitleMatch && isCleanOriginalAudioMatch(title, '', songTitle, singers);
+    });
+    if (exactMatch?.encrypted_media_url) {
+      const stream = await resolveJioSaavnDirectStream(exactMatch.encrypted_media_url);
+      if (stream) return stream;
+    }
+  }
+
   return null;
 }
 

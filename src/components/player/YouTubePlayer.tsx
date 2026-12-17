@@ -679,10 +679,11 @@ export default function YouTubePlayer() {
         };
 
         // Try direct public CDN audio first on non-Android desktop/web so track loads & seeks without serverless proxy overhead
+        let serverStreamConfirmedUnavailable = false;
         if (currentTrack.source !== 'local' && !(typeof window !== 'undefined' && (window as any).Capacitor?.Plugins?.AudioDevice)) {
           try {
             const jsonUrl = `${buildProxyUrl(resolvedYoutubeId)}&mode=json`;
-            const jsonRes = await fetch(jsonUrl, { signal: AbortSignal.timeout(2600) });
+            const jsonRes = await fetch(jsonUrl, { signal: AbortSignal.timeout(2800) });
             if (activeTrackIdRef.current !== requestTrackId) return;
             if (jsonRes.ok) {
               const meta = await jsonRes.json();
@@ -698,6 +699,8 @@ export default function YouTubePlayer() {
                 directBitDepth = 16;
                 directLossless = false;
               }
+            } else if (jsonRes.status === 404 && resolvedYoutubeId) {
+              serverStreamConfirmedUnavailable = true;
             }
           } catch { }
         }
@@ -729,7 +732,7 @@ export default function YouTubePlayer() {
 
         if (activeTrackIdRef.current !== requestTrackId) return;
 
-        if (!directUrl && resolvedYoutubeId) {
+        if (!directUrl && resolvedYoutubeId && !serverStreamConfirmedUnavailable) {
           const nativeHit = await resolveNativeAndroidStream(resolvedYoutubeId);
           if (activeTrackIdRef.current !== requestTrackId) return;
           if (nativeHit?.url) {

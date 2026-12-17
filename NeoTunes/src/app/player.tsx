@@ -65,6 +65,7 @@ export default function PlayerScreen() {
   const queue = usePlayerStore((s) => s.queue);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const isLoadingStream = usePlayerStore((s) => s.isLoadingStream);
+  const isBuffering = usePlayerStore((s) => s.isBuffering);
   const progressSec = usePlayerStore((s) => s.progressSec);
   const durationSec = usePlayerStore((s) => s.durationSec);
   const shuffle = usePlayerStore((s) => s.shuffle);
@@ -72,6 +73,7 @@ export default function PlayerScreen() {
   const playbackRate = usePlayerStore((s) => s.playbackRate);
   const volume = usePlayerStore((s) => s.volume);
   const streamError = usePlayerStore((s) => s.streamError);
+  const streamQualityLabel = usePlayerStore((s) => s.streamQualityLabel);
   const lyrics = usePlayerStore((s) => s.lyrics);
   const lyricsSynced = usePlayerStore((s) => s.lyricsSynced);
   const lyricsLoading = usePlayerStore((s) => s.lyricsLoading);
@@ -294,12 +296,19 @@ export default function PlayerScreen() {
           >
             {/* Status Pill */}
             <View style={styles.streamBadge}>
-              <Ionicons name="pulse" size={13} color={accent.primary} />
-              <Text style={styles.streamBadgeText}>
-                {isLockScreenSupported
-                  ? 'Background & Lockscreen Active'
-                  : 'Expo Go Audio • Build APK for Lockscreen'}{' '}
-                • {currentTrack.isLossless ? 'Hi-Res AAC' : 'Standard'}
+              <Ionicons
+                name={streamError ? 'warning-outline' : 'pulse'}
+                size={13}
+                color={streamError ? '#FF9F9A' : accent.primary}
+              />
+              <Text style={styles.streamBadgeText} numberOfLines={1}>
+                {isLoadingStream
+                  ? 'Connecting Direct Audio Stream...'
+                  : streamQualityLabel
+                    ? `${isLockScreenSupported ? 'Background & Lockscreen' : 'Expo Audio'} • ${streamQualityLabel}`
+                    : `${isLockScreenSupported ? 'Background & Lockscreen Active' : 'Expo Go Audio'} • ${
+                        currentTrack.isLossless ? 'Hi-Res AAC' : 'Direct Audio'
+                      }`}
               </Text>
             </View>
 
@@ -372,7 +381,10 @@ export default function PlayerScreen() {
                 {...seekPanResponder.panHandlers}
                 style={styles.scrubHitArea}
               >
-                <View style={[styles.scrubTrack, dragSec !== null && { height: 8, borderRadius: 4 }]}>
+                <View
+                  pointerEvents="none"
+                  style={[styles.scrubTrack, dragSec !== null && { height: 8, borderRadius: 4 }]}
+                >
                   <View style={[styles.scrubFill, { width: `${pct}%`, backgroundColor: '#FFF' }]} />
                 </View>
                 <View
@@ -390,7 +402,7 @@ export default function PlayerScreen() {
                 <Text style={[styles.timeText, dragSec !== null && { color: accent.primary, fontWeight: '800' }]}>
                   {formatDuration(displayedSec)}
                 </Text>
-                <Text style={styles.timeText}>
+                <Text style={[styles.timeText, styles.timeTextRight]}>
                   -{formatDuration(Math.max(0, durationSec - displayedSec))}
                 </Text>
               </View>
@@ -418,7 +430,7 @@ export default function PlayerScreen() {
                 }}
                 style={styles.playMainBtn}
               >
-                {isLoadingStream ? (
+                {isLoadingStream || isBuffering ? (
                   <ActivityIndicator size="small" color="#05070B" />
                 ) : (
                   <Ionicons
@@ -462,7 +474,7 @@ export default function PlayerScreen() {
                 {...volumePanResponder.panHandlers}
                 style={styles.volTouch}
               >
-                <View style={styles.volTrack}>
+                <View style={styles.volTrack} pointerEvents="none">
                   <View style={[styles.volFill, { width: `${volume * 100}%` }]} />
                 </View>
               </View>
@@ -887,11 +899,18 @@ const styles = StyleSheet.create({
   timeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
   },
   timeText: {
     color: COLORS.textSecondary,
-    fontSize: 11.5,
-    fontVariant: ['tabular-nums'],
+    fontSize: 12,
+    fontWeight: '600',
+    minWidth: 58,
+    paddingHorizontal: 2,
+    includeFontPadding: false,
+  },
+  timeTextRight: {
+    textAlign: 'right',
   },
   transportRow: {
     width: '100%',

@@ -1,12 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import {
+  clearTrackFailureHistory,
   fetchSongRadio,
   fetchTrackLyrics,
   fetchUpNextTracks,
   invalidateTrackStreamCache,
   prefetchTrackStreamUrl,
-  resolveTrackStreamUrl,
+  resolveTrackStream,
 } from '@/services/api';
 import { refreshSupabaseSession, signOutSupabase } from '@/services/auth';
 import { nativeAudioEngine } from '@/services/audioEngine';
@@ -52,6 +53,7 @@ interface PlayerState extends PersistedSlice {
   repeatMode: RepeatMode;
   playbackRate: number;
   streamError: string | null;
+  streamQualityLabel: string | null;
   lyrics: LyricLine[];
   lyricsProvider: string | null;
   lyricsSynced: boolean;
@@ -115,7 +117,9 @@ let engineSubscribed = false;
 let sleepTimeoutId: ReturnType<typeof setTimeout> | null = null;
 let toastTimeoutId: ReturnType<typeof setTimeout> | null = null;
 let persistTimeoutId: ReturnType<typeof setTimeout> | null = null;
-const proxyFallbackAttempted = new Set<string>();
+let activePlaySession = 0;
+const recoveryCountByTrack = new Map<string, number>();
+const lastUrlByTrack = new Map<string, string>();
 
 function persistSlice(state: PlayerState) {
   if (persistTimeoutId) clearTimeout(persistTimeoutId);
@@ -146,25 +150,66 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     nativeAudioEngine.subscribe((status) => {
       const s = get();
       const nextDuration = status.duration > 0 ? status.duration : s.currentTrack?.durationSec || 0;
-      if (status.error && s.currentTrack && !proxyFallbackAttempted.has(s.currentTrack.id)) {
+      if (status.error && s.currentTrack) {
         const failedTrack = s.currentTrack;
-        proxyFallbackAttempted.add(failedTrack.id);
-        invalidateTrackStreamCache(failedTrack.id);
-        resolveTrackStreamUrl(failedTrack, { forceProxyFallback: true })
-          .then((fallbackUrl) => {
-            if (fallbackUrl && get().currentTrack?.id === failedTrack.id) {
-              return nativeAudioEngine.loadAndPlay(failedTrack, fallbackUrl, get().playbackRate, get().volume);
-            }
+        const attempts = recoveryCountByTrack.get(failedTrack.id) ?? 0;
+        if (attempts < 2) {
+          const nextAttempt = attempts + 1;
+          const sessionAtError = activePlaySession;
+          const badUrl = lastUrlByTrack.get(failedTrack.id);
+          recoveryCountByTrack.set(failedTrack.id, nextAttempt);
+          invalidateTrackStreamCache(failedTrack.id, badUrl);
+          set({ isLoadingStream: true, isPlaying: false, streamError: null });
+          resolveTrackStream(failedTrack, {
+            forceProxyFallback: nextAttempt >= 2,
+            failedUrl: badUrl,
           })
-          .catch(() => {});
+            .then(async (fallback) => {
+              if (activePlaySession !== sessionAtError || get().currentTrack?.id !== failedTrack.id) return;
+              if (!fallback) {
+                set({
+                  isLoadingStream: false,
+                  isPlaying: false,
+                  streamError: status.error || 'Audio stream unavailable',
+                });
+                return;
+              }
+              lastUrlByTrack.set(failedTrack.id, fallback.url);
+              await nativeAudioEngine.loadAndPlay(
+                failedTrack,
+                fallback.url,
+                get().playbackRate,
+                get().volume,
+                fallback.headers
+              );
+              if (activePlaySession === sessionAtError && get().currentTrack?.id === failedTrack.id) {
+                set({
+                  isLoadingStream: false,
+                  isPlaying: true,
+                  streamError: null,
+                  streamQualityLabel: fallback.qualityLabel,
+                });
+              }
+            })
+            .catch(() => {
+              if (activePlaySession === sessionAtError && get().currentTrack?.id === failedTrack.id) {
+                set({
+                  isLoadingStream: false,
+                  isPlaying: false,
+                  streamError: status.error || 'Audio playback failed',
+                });
+              }
+            });
+          return;
+        }
       }
 
       set({
-        isPlaying: status.playing,
-        isBuffering: status.isBuffering,
+        isPlaying: status.error ? false : status.playing,
+        isBuffering: status.error ? false : status.isBuffering,
         progressSec: Number.isFinite(status.currentTime) ? status.currentTime : s.progressSec,
         durationSec: nextDuration,
-        ...(status.error ? { streamError: status.error } : {}),
+        ...(status.error ? { streamError: status.error, isLoadingStream: false } : {}),
       });
 
       if (status.didJustFinish) {
@@ -210,6 +255,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     repeatMode: 'off',
     playbackRate: 1.0,
     streamError: null,
+    streamQualityLabel: null,
     lyrics: [],
     lyricsProvider: null,
     lyricsSynced: false,
@@ -270,6 +316,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
 
     playTrack: async (track, contextQueue) => {
       ensureAudioEvents();
+      const mySession = ++activePlaySession;
+      recoveryCountByTrack.delete(track.id);
+      clearTrackFailureHistory(track.id);
+
       const prev = get();
       const baseQueue = contextQueue && contextQueue.length > 0
         ? contextQueue
@@ -284,11 +334,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         queue: baseQueue,
         queueIndex: idx,
         history: nextHistory,
+        isPlaying: false,
         isLoadingStream: true,
         streamError: null,
+        streamQualityLabel: null,
         progressSec: 0,
         durationSec: track.durationSec || 210,
         lyrics: [],
+        lyricsProvider: null,
+        lyricsSynced: false,
         lyricsLoading: true,
       });
       persistSlice(get());
@@ -296,7 +350,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       // Fetch lyrics concurrently
       fetchTrackLyrics(track)
         .then((res) => {
-          if (get().currentTrack?.id === track.id) {
+          if (get().currentTrack?.id === track.id && activePlaySession === mySession) {
             set({
               lyrics: res.lines,
               lyricsProvider: res.providerLabel,
@@ -306,15 +360,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
           }
         })
         .catch(() => {
-          if (get().currentTrack?.id === track.id) {
+          if (get().currentTrack?.id === track.id && activePlaySession === mySession) {
             set({ lyricsLoading: false });
           }
         });
 
       try {
-        const streamUrl = await resolveTrackStreamUrl(track);
-        if (get().currentTrack?.id !== track.id) return;
-        if (!streamUrl) {
+        const resolved = await resolveTrackStream(track);
+        if (get().currentTrack?.id !== track.id || activePlaySession !== mySession) return;
+        if (!resolved?.url) {
           set({
             isLoadingStream: false,
             isPlaying: false,
@@ -323,27 +377,51 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
           return;
         }
 
-        await nativeAudioEngine.loadAndPlay(track, streamUrl, get().playbackRate, get().volume);
-        set({ isLoadingStream: false, isPlaying: true, streamError: null });
+        lastUrlByTrack.set(track.id, resolved.url);
+        await nativeAudioEngine.loadAndPlay(
+          track,
+          resolved.url,
+          get().playbackRate,
+          get().volume,
+          resolved.headers
+        );
+        if (get().currentTrack?.id !== track.id || activePlaySession !== mySession) return;
+        set({
+          isLoadingStream: false,
+          isPlaying: true,
+          streamError: null,
+          streamQualityLabel: resolved.qualityLabel,
+        });
 
-        // Warm upcoming 2 queue tracks cleanly in background so Next transitions instantaneously
-        const upcoming1 = get().queue[get().queueIndex + 1];
-        const upcoming2 = get().queue[get().queueIndex + 2];
+        // Warm adjacent queue tracks cleanly in background for zero-lag skips
+        const q = get().queue;
+        const qi = get().queueIndex;
+        const upcoming1 = q[qi + 1];
+        const upcoming2 = q[qi + 2];
+        const prevT = qi > 0 ? q[qi - 1] : undefined;
         if (upcoming1 && upcoming1.id !== track.id) prefetchTrackStreamUrl(upcoming1);
         if (upcoming2 && upcoming2.id !== track.id) prefetchTrackStreamUrl(upcoming2);
+        if (prevT && prevT.id !== track.id) prefetchTrackStreamUrl(prevT);
 
-        // Top up up-next radio recommendations if playing a single track
-        if (baseQueue.length <= 2 && get().autoplay && track.youtubeId) {
-          fetchUpNextTracks(track.youtubeId).then((upNext) => {
-            const cur = get();
-            if (cur.currentTrack?.id !== track.id || upNext.length === 0) return;
-            const existingIds = new Set(cur.queue.map((t) => t.id));
-            const merged = [...cur.queue, ...upNext.filter((t) => !existingIds.has(t.id)).slice(0, 12)];
-            set({ queue: merged });
-          });
+        // Top up up-next radio recommendations automatically across all catalog sources
+        if (baseQueue.length <= 2 && get().autoplay) {
+          const recPromise = track.youtubeId
+            ? fetchUpNextTracks(track.youtubeId)
+            : fetchSongRadio(track);
+          recPromise
+            .then((upNext) => {
+              const cur = get();
+              if (cur.currentTrack?.id !== track.id || upNext.length === 0) return;
+              const existingIds = new Set(cur.queue.map((t) => t.id));
+              const merged = [...cur.queue, ...upNext.filter((t) => !existingIds.has(t.id)).slice(0, 12)];
+              set({ queue: merged });
+              const firstAdded = merged[cur.queue.length];
+              if (firstAdded) prefetchTrackStreamUrl(firstAdded);
+            })
+            .catch(() => {});
         }
       } catch (err: any) {
-        if (get().currentTrack?.id === track.id) {
+        if (get().currentTrack?.id === track.id && activePlaySession === mySession) {
           set({
             isLoadingStream: false,
             isPlaying: false,

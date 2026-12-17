@@ -198,7 +198,10 @@ const styles = StyleSheet.create({
   duration: {
     color: COLORS.textMuted,
     fontSize: 11,
-    fontVariant: ['tabular-nums'],
+    minWidth: 42,
+    textAlign: 'right',
+    paddingRight: 2,
+    includeFontPadding: false,
     marginRight: 2,
   },
   iconBtn: {

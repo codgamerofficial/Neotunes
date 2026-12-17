@@ -79,13 +79,23 @@ class NativeAudioEngine {
     };
   }
 
-  async loadAndPlay(track: Track, streamUrl: string, rate = 1.0, volume = 1.0): Promise<void> {
+  async loadAndPlay(
+    track: Track,
+    streamUrl: string,
+    rate = 1.0,
+    volume = 1.0,
+    headers?: Record<string, string>
+  ): Promise<void> {
     await this.ensureInitialized();
     const player = this.getOrCreatePlayer();
     this.currentTrackKey = `${track.id}:${Date.now()}`;
     this.lastFinishedTrackKey = null;
 
-    player.replace({ uri: streamUrl, name: track.title });
+    player.replace({
+      uri: streamUrl,
+      name: track.title,
+      ...(headers && Object.keys(headers).length > 0 ? { headers } : {}),
+    });
     player.volume = Math.max(0, Math.min(1, volume));
     player.setPlaybackRate(Math.max(0.5, Math.min(2.0, rate)), 'high');
 
