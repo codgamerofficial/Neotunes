@@ -84,7 +84,7 @@ export default function AboutPage() {
 
           <div className="flex items-center gap-2 text-[11px] font-bold">
             <span className="px-3 py-1 rounded-full bg-white/[0.08] border border-[var(--border-subtle)]">
-              v1.0.0
+              v1.0.1
             </span>
             <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
               MIT Open Source
@@ -171,7 +171,7 @@ export default function AboutPage() {
               title: 'Android App (APK & AAB)',
               desc: 'Native foreground DAC playback, lock-screen seek scrubber, and full-bleed Kinetic Lyrics Stage (Android 7–15).',
               href: 'https://github.com/codgamerofficial/Neotunes/releases',
-              badge: 'v1.0.0 Signed',
+              badge: 'v1.0.1 Signed',
             },
             {
               icon: Monitor,

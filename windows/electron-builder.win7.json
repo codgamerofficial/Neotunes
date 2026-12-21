@@ -44,7 +44,7 @@
     ]
   },
   "nsis": {
-    "artifactName": "NeoTunes-Setup-1.0.0-Win7-8-Universal.${ext}",
+    "artifactName": "NeoTunes-Setup-${version}-Win7-8-Universal.${ext}",
     "oneClick": false,
     "perMachine": false,
     "allowElevation": true,
@@ -54,6 +54,6 @@
     "shortcutName": "NeoTunes"
   },
   "portable": {
-    "artifactName": "NeoTunes-Portable-1.0.0-Win7-8-${arch}.${ext}"
+    "artifactName": "NeoTunes-Portable-${version}-Win7-8-${arch}.${ext}"
   }
 }
