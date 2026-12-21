@@ -40,7 +40,9 @@ const VARIANT_FLAGS = [
   'lofi',
   'lo-fi',
   'remix',
+  'remake',
   'cover',
+  'ai cover',
   'karaoke',
   'instrumental',
   '8d',
@@ -49,27 +51,105 @@ const VARIANT_FLAGS = [
   'sped up',
   'nightcore',
   'live',
+  'concert',
+  'flip',
+  'bootleg',
+  'mashup',
+  'rework',
+  'tribute',
+  'parody',
+  'type beat',
+  'phonk',
 ];
 
-function checkCleanTrackMatch(
+function stripPipeTitle(s: string): string {
+  return String(s || '').split(/\s*\|\s*/)[0]?.trim() || String(s || '').trim();
+}
+
+function compactArtistName(s: string): string {
+  return String(s || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\btopic\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, '')
+    .trim();
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hasBoundedVariantFlag(text: string, flag: string): boolean {
+  const lower = String(text || '').toLowerCase();
+  const check = (term: string) =>
+    new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(term)}(?:[^a-z0-9]|$)`, 'i').test(lower);
+  if (check(flag)) return true;
+  if (flag === 'lo-fi') return check('lofi');
+  if (flag === 'lofi') return check('lo-fi');
+  return false;
+}
+
+const OPEN_ARTIST_SEP = /\s*(?:,|&|\/|\||•|\band\b|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bwith\b|\bx\b)\s*/i;
+const OPEN_GENERIC_ARTISTS = new Set(['youtube', 'various artists', 'unknown artist', 'artist']);
+
+function splitOpenArtists(raw: string): string[] {
+  return String(raw || '')
+    .split(OPEN_ARTIST_SEP)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 2 && !OPEN_GENERIC_ARTISTS.has(s.toLowerCase()));
+}
+
+function hasStrictOpenArtistMatch(queryArtist: string, candUser: string, candTitle: string): boolean {
+  const qList = splitOpenArtists(queryArtist);
+  if (qList.length === 0) return false;
+
+  const candArtistList = splitOpenArtists(candUser);
+  const candTitleParts = candTitle
+    ? candTitle.split(/\s*(?:[-–—|•,/&]|\bfeat\.?\b|\bft\.?\b|\bwith\b)\s*/i).map((s) => s.trim()).filter(Boolean)
+    : [];
+  const exactCompacts = new Set([...candArtistList, ...candTitleParts].map(compactArtistName).filter(Boolean));
+  const candCompact = compactArtistName(`${candUser} ${candTitle}`);
+  const candWords = new Set(normalizeMatchText(`${candUser} ${candTitle}`).split(' ').filter(Boolean));
+
+  for (const qArt of qList) {
+    const qCompact = compactArtistName(qArt);
+    const qWords = normalizeMatchText(qArt).split(' ').filter((w) => w.length >= 2);
+    if (!qCompact) continue;
+    // Exact boundary-aware comparison accepts identical short artist names (e.g. Sia, U2, BTS, NF)
+    if (exactCompacts.has(qCompact)) return true;
+    if (qCompact.length >= 4 && candCompact.includes(qCompact)) return true;
+    if (qWords.length >= 2 && qWords.every((w) => candWords.has(w))) return true;
+  }
+  return false;
+}
+
+export function checkCleanTrackMatch(
   queryTitle: string,
   queryArtist: string,
   candTitle: string,
   candUser: string,
-  options: { requireArtistOnShortTitle?: boolean; candDurationSec?: number; expectedDurationSec?: number } = {}
+  options: { candDurationSec?: number; expectedDurationSec?: number; maxDurationDiffSec?: number } = {}
 ): number {
-  const normQ = normalizeMatchText(queryTitle);
-  const normC = normalizeMatchText(candTitle);
+  const fullQueryTitle = String(queryTitle || '');
+  const fullCandTitle = String(candTitle || '');
+  const qBase = stripPipeTitle(fullQueryTitle);
+  const cBase = stripPipeTitle(fullCandTitle);
+  const normQ = normalizeMatchText(qBase);
+  const normC = normalizeMatchText(cBase);
   if (!normQ || !normC) return -1;
 
-  const qLower = queryTitle.toLowerCase();
-  const cLower = `${candTitle} ${candUser}`.toLowerCase();
-
+  // Check full titles with bounded token matching so pipe metadata keeps version labels
+  // while artist substrings (e.g. Olivia, Oliver, Flipp) never trigger false rejections
   for (const flag of VARIANT_FLAGS) {
-    const qHas = qLower.includes(flag) || (flag === 'lo-fi' && qLower.includes('lofi')) || (flag === 'lofi' && qLower.includes('lo-fi'));
-    const cHas = cLower.includes(flag);
+    const qHas = hasBoundedVariantFlag(fullQueryTitle, flag);
+    const cHas = hasBoundedVariantFlag(fullCandTitle, flag);
     if (cHas && !qHas) return -1;
-    if (qHas && !cHas && ['slowed', 'lofi', 'lo-fi', 'remix', 'instrumental', 'acoustic', 'sped up'].includes(flag)) {
+    if (
+      qHas &&
+      !cHas &&
+      ['slowed', 'lofi', 'lo-fi', 'remix', 'instrumental', 'acoustic', 'sped up', 'phonk', 'live'].includes(flag)
+    ) {
       return -1;
     }
   }
@@ -82,23 +162,21 @@ function checkCleanTrackMatch(
   let score = 0;
   if (normC === normQ) score += 70;
   else if (normC.includes(normQ)) score += 52;
-  else if (ratio >= 0.78) score += Math.round(45 * ratio);
+  else if (ratio >= 0.85) score += Math.round(48 * ratio);
   else return -1;
 
-  const cleanArt = normalizeMatchText(queryArtist.split(/[,&]|feat\.|ft\.|\|/i)[0] || '');
-  const candArt = normalizeMatchText(`${candUser} ${candTitle}`);
-  if (cleanArt && !['youtube', 'various artists', 'unknown artist', 'artist'].includes(cleanArt)) {
-    const aTokens = cleanArt.split(' ').filter((w) => w.length >= 3);
-    const artHit = aTokens.some((w) => candArt.includes(w));
-    if (artHit) score += 30;
-    else if (options.requireArtistOnShortTitle && qTokens.length <= 2) return -1;
+  // Always verify strict full artist identity (blocks surname-only & wrong-artist uploads!)
+  if (!hasStrictOpenArtistMatch(queryArtist, candUser, candTitle)) {
+    return -1;
   }
+  score += 35;
 
+  const maxDiff = options.maxDurationDiffSec ?? 18;
   if (options.expectedDurationSec && options.expectedDurationSec > 20 && options.candDurationSec) {
     const diff = Math.abs(options.expectedDurationSec - options.candDurationSec);
-    if (diff > 65) return -1;
-    if (diff <= 10) score += 25;
-    else if (diff <= 25) score += 10;
+    if (diff > maxDiff) return -1;
+    if (diff <= 5) score += 25;
+    else if (diff <= 12) score += 12;
   }
 
   return score;
@@ -155,7 +233,7 @@ export async function resolveSoundCloudStreamByMeta(
     const candidates = Array.isArray(json?.collection) ? json.collection : [];
 
     const scored = candidates
-      .filter((item: any) => item?.duration > 40_000 && item?.policy !== 'BLOCK' && item?.policy !== 'SNIPPET')
+      .filter((item: any) => item?.duration > 40_000 && item?.policy !== 'BLOCK' && item?.policy !== 'SNIPPET' && item?.policy !== 'SNIP')
       .map((item: any) => ({
         item,
         score: checkCleanTrackMatch(
@@ -164,13 +242,13 @@ export async function resolveSoundCloudStreamByMeta(
           String(item.title || ''),
           String(item.user?.username || item.user?.full_name || ''),
           {
-            requireArtistOnShortTitle: false,
             candDurationSec: Math.round((item.duration || 0) / 1000),
             expectedDurationSec,
+            maxDurationDiffSec: 18,
           }
         ) + (item.policy === 'ALLOW' ? 12 : 0),
       }))
-      .filter((x: any) => x.score >= 45)
+      .filter((x: any) => x.score >= 85)
       .sort((a: any, b: any) => b.score - a.score);
 
     for (const { item } of scored.slice(0, 2)) {
@@ -252,12 +330,12 @@ export async function resolveAudiusStreamByMeta(
         String(item?.title || ''),
         String(item?.user?.name || item?.user?.handle || ''),
         {
-          requireArtistOnShortTitle: true,
           candDurationSec: Number(item?.duration) || undefined,
           expectedDurationSec,
+          maxDurationDiffSec: 18,
         }
       );
-      if (score >= 70 && item?.id) {
+      if (score >= 95 && item?.id) {
         const streamUrl = `${host}/v1/tracks/${encodeURIComponent(String(item.id))}/stream?app_name=NeoTunes`;
         return {
           url: streamUrl,
@@ -302,9 +380,9 @@ export async function resolveArchiveFlacByMeta(
     for (const doc of docs) {
       const creator = Array.isArray(doc.creator) ? doc.creator.join(', ') : String(doc.creator || '');
       const score = checkCleanTrackMatch(title, artist, String(doc.title || ''), creator, {
-        requireArtistOnShortTitle: true,
+        maxDurationDiffSec: 18,
       });
-      if (score < 70 || !doc.identifier) continue;
+      if (score < 95 || !doc.identifier) continue;
 
       const meta = await fetch(`https://archive.org/metadata/${encodeURIComponent(doc.identifier)}/files`, {
         signal: AbortSignal.timeout(2600),

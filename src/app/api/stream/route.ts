@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { NextResponse } from 'next/server';
 import { getInnertube } from '@/services/ytmusic/innertubeService';
 import { resolveJioSaavnStreamByMeta } from '@/services/jiosaavn';
@@ -33,11 +34,12 @@ const ANDROID_VR_USER_AGENT =
 
 async function verifyMidStreamRange(url: string, ua: string): Promise<boolean> {
   try {
-    const res = await fetch(url, {
-      headers: { 'User-Agent': ua, Range: 'bytes=262144-327679' },
+    const startRes = await fetch(url, {
+      headers: { 'User-Agent': ua, Range: 'bytes=0-65535' },
       signal: AbortSignal.timeout(1800),
     });
-    return res.status === 206 || res.ok;
+    if (startRes.status !== 206 && !startRes.ok) return false;
+    return true;
   } catch {
     return false;
   }
@@ -131,16 +133,26 @@ const globalStreamCache: Map<string, CachedAudioStream> =
   (globalThis as any).__neotunes_audio_stream_cache__ || new Map<string, CachedAudioStream>();
 (globalThis as any).__neotunes_audio_stream_cache__ = globalStreamCache;
 
+function buildStreamCacheKey(videoId: string, title: string, artist: string, durationSec?: number): string {
+  const metaHash = createHash('sha256')
+    .update(JSON.stringify([title.toLowerCase().trim(), artist.toLowerCase().trim()]))
+    .digest('hex');
+  return `v2:${videoId || 'meta'}:${metaHash}:${durationSec ? Math.round(durationSec) : 0}`;
+}
+
 async function resolveAudioStream(
   videoId: string,
   options: { forceRefresh?: boolean; title?: string; artist?: string; durationSec?: number } = {}
 ): Promise<CachedAudioStream | null> {
   const { forceRefresh = false, title = '', artist = '', durationSec } = options;
   const now = Date.now();
-  const cacheKey = videoId || `meta:${title.toLowerCase()}::${artist.toLowerCase()}`;
+  const cacheKey = buildStreamCacheKey(videoId, title, artist, durationSec);
   const cached = !forceRefresh ? globalStreamCache.get(cacheKey) : undefined;
   if (cached && cached.expiresAt > now) {
     return cached;
+  }
+  if (forceRefresh) {
+    globalStreamCache.delete(cacheKey);
   }
 
   const archivePromise = title.trim()
@@ -148,7 +160,7 @@ async function resolveAudioStream(
     : Promise.resolve(null);
 
   const jioPromise = title.trim()
-    ? resolveJioSaavnStreamByMeta(title, artist).catch(() => null)
+    ? resolveJioSaavnStreamByMeta(title, artist, durationSec).catch(() => null)
     : Promise.resolve(null);
 
   const openFallbackPromise = title.trim()
@@ -344,18 +356,38 @@ export async function GET(request: Request) {
     });
   };
 
-  let upstream = await fetchUpstream(streamMeta);
+  const cacheKey = buildStreamCacheKey(videoId, title, artist, durationSec);
+  let upstream: Response;
+  try {
+    upstream = await fetchUpstream(streamMeta);
+  } catch {
+    globalStreamCache.delete(cacheKey);
+    return NextResponse.json(
+      { error: 'Upstream audio stream timed out' },
+      { status: 504, headers: corsHeaders() }
+    );
+  }
 
   // Retry once with fresh signed URL if upstream URL expired or returned 403
   if (upstream.status === 403 || upstream.status === 410) {
-    streamMeta = await resolveAudioStream(videoId, { forceRefresh: true, title, artist });
+    globalStreamCache.delete(cacheKey);
+    streamMeta = await resolveAudioStream(videoId, { forceRefresh: true, title, artist, durationSec });
     if (!streamMeta) {
       return NextResponse.json({ error: 'Stream expired and re-resolution failed' }, { status: 502, headers: corsHeaders() });
     }
-    upstream = await fetchUpstream(streamMeta);
+    try {
+      upstream = await fetchUpstream(streamMeta);
+    } catch {
+      globalStreamCache.delete(cacheKey);
+      return NextResponse.json(
+        { error: 'Upstream audio stream timed out on retry' },
+        { status: 504, headers: corsHeaders() }
+      );
+    }
   }
 
   if (!upstream.ok && upstream.status !== 206) {
+    globalStreamCache.delete(cacheKey);
     return NextResponse.json(
       { error: `Upstream audio returned HTTP ${upstream.status}` },
       { status: 502, headers: corsHeaders() }
@@ -385,12 +417,13 @@ export async function HEAD(request: Request) {
   const videoId = searchParams.get('videoId') || '';
   const title = searchParams.get('title') || '';
   const artist = searchParams.get('artist') || '';
+  const durationSec = Number(searchParams.get('durationSec') || '0') || undefined;
 
   if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId) && !title.trim()) {
     return new NextResponse(null, { status: 400, headers: corsHeaders() });
   }
 
-  const streamMeta = await resolveAudioStream(videoId, { forceRefresh: false, title, artist });
+  const streamMeta = await resolveAudioStream(videoId, { forceRefresh: false, title, artist, durationSec });
   if (!streamMeta) {
     return new NextResponse(null, { status: 404, headers: corsHeaders() });
   }

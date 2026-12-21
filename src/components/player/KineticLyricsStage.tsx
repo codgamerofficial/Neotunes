@@ -113,7 +113,9 @@ export default function KineticLyricsStage({
   const isSecondScreen = mode === 'second-screen';
 
   const storeState = usePlaybackStore();
-  const track: Track | null = isSecondScreen ? syncedSnapshot?.track ?? null : storeState.currentTrack;
+  const track: Track | null = isSecondScreen
+    ? syncedSnapshot?.track ?? null
+    : storeState.currentTrack || storeState.history[0] || null;
   const isPlaying = isSecondScreen ? Boolean(syncedSnapshot?.isPlaying) : storeState.isPlaying;
   const duration = isSecondScreen ? (syncedSnapshot?.duration ?? 0) : storeState.duration;
   const seekNonce = isSecondScreen ? (syncedSnapshot?.seekNonce ?? 0) : storeState.seekNonce;
@@ -267,7 +269,8 @@ export default function KineticLyricsStage({
     });
     if (selectedProvider) qs.set('provider', selectedProvider);
 
-    fetch(`/api/lyrics?${qs.toString()}`)
+    const controller = new AbortController();
+    fetch(`/api/lyrics?${qs.toString()}`, { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (cancelled) return;
@@ -283,8 +286,8 @@ export default function KineticLyricsStage({
         setTimingKind(data.timingKind || 'plain');
         if (Array.isArray(data.availableProviders)) setAvailableProviders(data.availableProviders);
       })
-      .catch(() => {
-        if (!cancelled) setLines([]);
+      .catch((err) => {
+        if (!cancelled && err?.name !== 'AbortError') setLines([]);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -292,6 +295,7 @@ export default function KineticLyricsStage({
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [
     track?.id,

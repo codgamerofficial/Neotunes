@@ -38,6 +38,7 @@ export default function ImmersivePlayer({ initialTrack }: ImmersivePlayerProps) 
   const router = useRouter();
   const {
     currentTrack,
+    history,
     isPlaying,
     progress,
     duration,
@@ -45,8 +46,8 @@ export default function ImmersivePlayer({ initialTrack }: ImmersivePlayerProps) 
     seekTo,
   } = usePlaybackStore();
 
-  // Active track (from global store or fallback prop)
-  const track = currentTrack || initialTrack || null;
+  // Active track (from global store, explicit prop, or last persisted played track on hard nav)
+  const track = currentTrack || initialTrack || history[0] || null;
   const artworkUrl = track ? resolveArtwork(track) : null;
 
   // Adaptive Ambient Theme

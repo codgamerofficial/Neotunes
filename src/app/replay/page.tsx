@@ -498,7 +498,7 @@ export default function ReplayPage() {
                           </div>
                         </div>
                         <div className="text-right shrink-0">
-                          <div className="text-xs font-bold">{t.plays} plays</div>
+                          <div className="text-xs font-bold">{t.plays} {t.plays === 1 ? 'play' : 'plays'}</div>
                           <div className="text-[10px]" style={{ color: 'var(--textSecondary)' }}>
                             {formatHoursMinutes(t.ms)}
                           </div>
@@ -541,7 +541,7 @@ export default function ReplayPage() {
                           <div className="min-w-0 flex-1">
                             <div className="text-xs sm:text-sm font-bold truncate">{a.name}</div>
                             <div className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
-                              {a.plays} plays • {formatHoursMinutes(a.ms)}
+                              {a.plays} {a.plays === 1 ? 'play' : 'plays'} • {formatHoursMinutes(a.ms)}
                             </div>
                           </div>
                         </button>

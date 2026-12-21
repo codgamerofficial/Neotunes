@@ -136,13 +136,13 @@ export default function MiniPlayer() {
 
   return (
     <>
-      {/* Desktop NeoTunes Floating Liquid Glass Pill Player */}
+      {/* Desktop NeoTunes Obsidian Prism Floating Dock Player */}
       <div
-        className={`hidden md:flex pointer-events-none fixed bottom-5 right-0 z-40 justify-center px-5 transition-[left,padding-inline-end] duration-300 ease-[cubic-bezier(0.215,0.61,0.355,1)] ${isSidebarOpen ? 'left-[248px]' : 'left-[72px]'
+        className={`hidden md:flex pointer-events-none fixed bottom-4 right-0 z-40 justify-center px-6 transition-[left,padding-inline-end] duration-300 ease-[cubic-bezier(0.215,0.61,0.355,1)] ${isSidebarOpen ? 'left-[256px]' : 'left-[84px]'
           } ${neoSidePanel ? 'pr-[340px]' : ''}`}
       >
         <div
-          className="glass-pill pointer-events-auto relative grid h-[58px] w-[min(720px,100%)] grid-cols-[172px_minmax(180px,1fr)_auto] items-center rounded-full px-4 text-[var(--systemPrimary)]"
+          className="neo-prism-surface pointer-events-auto relative grid h-[64px] w-[min(780px,100%)] grid-cols-[168px_minmax(200px,1fr)_auto] items-center rounded-[24px] px-4 text-[var(--systemPrimary)]"
           role="region"
           aria-label="Floating Audio Player"
         >
@@ -251,7 +251,7 @@ export default function MiniPlayer() {
                     </div>
                   </div>
 
-                  <span className="hidden xl:inline text-[10px] font-mono text-[var(--systemTertiary)] tabular-nums shrink-0 opacity-0 group-hover/lcd:opacity-100 transition-opacity">
+                  <span className="hidden lg:inline text-[10px] font-mono text-[var(--systemTertiary)] tabular-nums shrink-0 opacity-80 group-hover/lcd:opacity-100 transition-opacity">
                     {formatTime(progress)} / {formatTime(duration)}
                   </span>
                 </div>

@@ -73,7 +73,7 @@ export function NeoSidebar({
 
   return (
     <aside
-      className={`hidden md:flex flex-col h-full glass-material border-r border-[var(--labelDivider)] select-none shrink-0 relative z-30 transition-[width] duration-200 ease-out overflow-hidden ${isOpen ? 'w-[248px]' : 'w-[72px]'
+      className={`hidden md:flex flex-col md:h-[calc(100%-24px)] md:my-3 md:ml-3 md:rounded-[26px] neo-floating-rail border border-[var(--border-subtle)] select-none shrink-0 relative z-30 transition-[width] duration-200 ease-out overflow-hidden ${isOpen ? 'w-[244px]' : 'w-[72px]'
         }`}
       aria-label="Sidebar Navigation"
     >

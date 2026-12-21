@@ -99,23 +99,36 @@ export function Artwork({
     .join('')
     .toUpperCase();
 
+  const showBrandLabel =
+    size === 'large' || size === 'xlarge' || variant === 'hero' || variant === 'card';
+
   const renderFallback = () => {
     if (fallback) return fallback;
 
     return (
-      <div className="relative w-full h-full flex flex-col items-center justify-center bg-[var(--surface-elevated)] p-2 overflow-hidden select-none">
+      <div
+        className={`relative w-full h-full flex flex-col items-center justify-center bg-[var(--surface-elevated)] overflow-hidden select-none ${
+          showBrandLabel ? 'p-2' : 'p-0.5'
+        }`}
+      >
         <div
           className="absolute inset-0 opacity-25 pointer-events-none"
           style={{
             background: 'radial-gradient(circle at center, var(--keyColor) 0%, transparent 72%)',
           }}
         />
-        <span className="relative z-10 font-bold tracking-wider text-[var(--systemPrimary)] text-xs sm:text-sm">
+        <span
+          className={`relative z-10 font-bold tracking-wider text-[var(--systemPrimary)] leading-none ${
+            showBrandLabel ? 'text-sm sm:text-base' : 'text-[11px]'
+          }`}
+        >
           {initials || 'NT'}
         </span>
-        <span className="relative z-10 text-[8px] font-bold uppercase text-[var(--keyColor)] tracking-widest pt-0.5 opacity-90">
-          NEOTUNES
-        </span>
+        {showBrandLabel && (
+          <span className="relative z-10 text-[8px] font-bold uppercase text-[var(--keyColor)] tracking-widest pt-0.5 opacity-90">
+            NEOTUNES
+          </span>
+        )}
       </div>
     );
   };
@@ -132,6 +145,7 @@ export function Artwork({
         <img
           src={validatedUrl}
           alt={trackTitle}
+          referrerPolicy="no-referrer"
           className={`w-full h-full object-cover transition-opacity duration-300 ${shapeClass}`}
           loading="lazy"
           onError={() => setStatus('failed')}

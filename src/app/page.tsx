@@ -12,6 +12,8 @@ import {
   BarChart3,
   ChevronRight,
   Disc3,
+  Mic2,
+  DownloadCloud,
 } from 'lucide-react';
 import { usePlaybackStore } from '@/store/playback-store';
 import { createClientBrowser } from '@/lib/supabase-browser';
@@ -130,7 +132,35 @@ export default function HomePage() {
 
   const recentsList = (history.length > 0 ? history : madeForYouTracks.length > 0 ? madeForYouTracks : trendingTracks).slice(0, 12);
   const topPickLead = featuredTrack || trendingTracks[0] || madeForYouTracks[0] || null;
-  const extraPicks = (trendingTracks.length > 0 ? trendingTracks : madeForYouTracks).slice(0, 4);
+  const extraPicks = (() => {
+    const pool = [...trendingTracks, ...madeForYouTracks, ...newReleases];
+    const seenIds = new Set<string>();
+    const seenArt = new Set<string>();
+    if (topPickLead) {
+      seenIds.add(topPickLead.id);
+      const leadArt = resolveArtwork(topPickLead);
+      if (leadArt) seenArt.add(leadArt);
+    }
+    const picked: Track[] = [];
+    for (const t of pool) {
+      if (picked.length >= 4) break;
+      if (seenIds.has(t.id)) continue;
+      const art = resolveArtwork(t);
+      if (art && seenArt.has(art)) continue;
+      seenIds.add(t.id);
+      if (art) seenArt.add(art);
+      picked.push(t);
+    }
+    if (picked.length < 4) {
+      for (const t of pool) {
+        if (picked.length >= 4) break;
+        if (seenIds.has(t.id)) continue;
+        seenIds.add(t.id);
+        picked.push(t);
+      }
+    }
+    return picked;
+  })();
 
   const handleStartDiscovery = async () => {
     if (madeForYouTracks.length > 0) {
@@ -147,37 +177,172 @@ export default function HomePage() {
   };
 
   return (
-    <div className="px-4 py-3 sm:p-8 lg:px-10 max-w-7xl mx-auto space-y-7 sm:space-y-9 font-sans select-none">
-      {/* Desktop Hero Header + Quick Filter Chips */}
-      <div className="hidden md:flex items-end justify-between gap-4 border-b border-[var(--labelDivider)] pb-5">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 mb-2 rounded-full bg-gradient-to-r from-[#F5C451]/15 to-[#00E5FF]/15 border border-[#F5C451]/35 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#FFE28A]">
-            <Sparkles className="h-3 w-3 text-[#F5C451]" />
-            <span>NeoTunes &apos;27 • Zero-Ad Lossless Studio</span>
+    <div className="px-4 py-3 sm:p-6 lg:px-8 max-w-[1380px] mx-auto space-y-8 sm:space-y-10 font-sans select-none">
+      {/* ── OBSIDIAN PRISM '27 EDITORIAL BENTO HERO ── */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Left: Dynamic Spotlight Stage (always dark base so white copy stays legible while loading or without art) */}
+        <div
+          className="lg:col-span-8 relative overflow-hidden rounded-[28px] border border-white/10 min-h-[235px] sm:min-h-[255px] flex flex-col justify-between p-5 sm:p-7 shadow-2xl"
+          style={{
+            background:
+              'linear-gradient(125deg, #0b0e18 0%, #14192b 58%, color-mix(in srgb, var(--keyColor) 26%, #090b12) 100%)',
+          }}
+        >
+          {topPickLead && resolveArtwork(topPickLead) && (
+            <>
+              <img
+                src={resolveArtwork(topPickLead)!}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-125 blur-3xl opacity-[0.28]"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(120deg, rgba(6,7,12,0.88) 0%, rgba(6,7,12,0.68) 55%, rgba(6,7,12,0.45) 100%)',
+                }}
+              />
+            </>
+          )}
+
+          <div className="relative z-10 flex items-center justify-between gap-3">
+            <div
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[10px] font-extrabold uppercase tracking-[0.16em]"
+              style={{
+                backgroundColor: 'rgba(var(--keyColor-rgb), 0.14)',
+                borderColor: 'rgba(var(--keyColor-rgb), 0.30)',
+                color: 'var(--keyColor)',
+              }}
+            >
+              <Sparkles className="h-3 w-3" />
+              <span>NeoTunes &apos;27 • Lossless • Zero Ads</span>
+            </div>
+            <span className="hidden sm:inline text-[11px] font-semibold text-white/60">
+              {greeting}, {userName}
+            </span>
           </div>
-          <h1 className="text-[32px] lg:text-[36px] font-black tracking-tight leading-[1.1] text-[var(--systemPrimary)]">
-            {greeting}, {userName}
-          </h1>
-          <p className="text-[13px] text-[var(--systemSecondary)] mt-1.5">
-            24-Bit FLAC &amp; 320k AAC • Zero Ads • Background Playback • Studio DSP
-          </p>
+
+          <div className="relative z-10 mt-5 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+            <div className="flex items-center gap-4 min-w-0">
+              {topPickLead ? (
+                <button
+                  type="button"
+                  onClick={() => playTrack(topPickLead, trendingTracks.length > 0 ? trendingTracks : [topPickLead])}
+                  className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden shrink-0 ring-1 ring-white/20 shadow-2xl group cursor-pointer"
+                >
+                  <Artwork
+                    track={topPickLead}
+                    source={resolveArtwork(topPickLead) || undefined}
+                    size="medium"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    alt={topPickLead.title}
+                  />
+                  <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                    <Play className="h-6 w-6 text-white fill-current ml-0.5" />
+                  </span>
+                </button>
+              ) : (
+                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white/10 animate-shimmer shrink-0" />
+              )}
+
+              <div className="min-w-0 space-y-1">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/60">
+                  {topPickLead ? 'Spotlight Selection' : `${greeting}, ${userName}`}
+                </p>
+                <h1 className="text-xl sm:text-2xl lg:text-[28px] font-black tracking-tight leading-snug text-white line-clamp-2">
+                  {topPickLead ? topPickLead.title : 'Pure Fidelity, Built For 2027'}
+                </h1>
+                <p className="text-xs sm:text-sm text-white/75 line-clamp-2">
+                  {topPickLead
+                    ? `${getArtistName(topPickLead.artists || topPickLead.artist)} • Studio 320k / FLAC Ready`
+                    : '24-Bit FLAC, 320k AAC & Word-Synced Kinetic Lyrics'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (topPickLead) playTrack(topPickLead, trendingTracks.length > 0 ? trendingTracks : [topPickLead]);
+                  else handleStartDiscovery();
+                }}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] text-xs font-extrabold shadow-lg hover:brightness-110 cursor-pointer ios-press"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" /> Play Now
+              </button>
+              <button
+                type="button"
+                onClick={handleStartDiscovery}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/16 border border-white/15 text-white text-xs font-semibold backdrop-blur-md cursor-pointer ios-press"
+              >
+                <Disc3 className="h-3.5 w-3.5" /> Station
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => router.push('/replay')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full ios-glass-capsule text-[var(--systemPrimary)] text-xs font-semibold cursor-pointer ios-press"
-          >
-            <BarChart3 className="h-3.5 w-3.5 text-[var(--keyColor)]" /> Replay
-          </button>
-          <button
-            onClick={() => router.push('/jam')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--keyColorBG)] text-[var(--keyColorText)] text-xs font-bold cursor-pointer ios-press shadow-md"
-          >
-            <Radio className="h-3.5 w-3.5" /> Listen Together
-          </button>
+        {/* Right: 2×2 Studio Quick Launch Bento */}
+        <div className="lg:col-span-4 grid grid-cols-2 gap-3">
+          {[
+            {
+              title: "Discovery '27",
+              subtitle: 'Smart station',
+              icon: Disc3,
+              accent: '#F5C451',
+              onClick: handleStartDiscovery,
+            },
+            {
+              title: 'Kinetic Lyrics',
+              subtitle: 'Live sing stage',
+              icon: Mic2,
+              accent: '#fa586a',
+              onClick: () => router.push('/lyrics'),
+            },
+            {
+              title: 'Import Mix',
+              subtitle: 'Spotify & CSV',
+              icon: DownloadCloud,
+              accent: '#38bdf8',
+              onClick: () => router.push('/spotify'),
+            },
+            {
+              title: 'Jam Room',
+              subtitle: 'Listen live',
+              icon: Radio,
+              accent: '#34d399',
+              onClick: () => router.push('/jam'),
+            },
+          ].map((tile) => {
+            const Icon = tile.icon;
+            return (
+              <button
+                key={tile.title}
+                type="button"
+                onClick={tile.onClick}
+                className="neo-bento-tile rounded-[22px] p-4 text-left flex flex-col justify-between min-h-[116px] cursor-pointer group"
+              >
+                <span
+                  className="h-9 w-9 rounded-xl flex items-center justify-center transition-transform duration-200 group-hover:scale-105"
+                  style={{ backgroundColor: `${tile.accent}22`, color: tile.accent }}
+                >
+                  <Icon className="h-4 w-4" />
+                </span>
+                <div className="space-y-0.5 pt-2">
+                  <div className="text-[13px] font-bold text-[var(--systemPrimary)] truncate">
+                    {tile.title}
+                  </div>
+                  <div className="text-[11px] text-[var(--systemSecondary)] truncate">
+                    {tile.subtitle}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
         </div>
-      </div>
+      </section>
 
       {/* Quick Filter Pills (Mobile + Desktop) */}
       <div className="flex items-center gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 pr-6 sm:mx-0 sm:px-0 pb-1">
@@ -295,7 +460,7 @@ export default function HomePage() {
           </motion.button>
 
           {/* Additional Picks in Snap Rail */}
-          {extraPicks.slice(1).map((trk, idx) => (
+          {extraPicks.map((trk, idx) => (
             <motion.button
               key={`${trk.id}_pick_${idx}`}
               type="button"
@@ -460,13 +625,12 @@ export default function HomePage() {
                 key={m.id}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => router.push(`/search?q=${encodeURIComponent(m.query)}`)}
-                className="relative h-20 rounded-2xl overflow-hidden text-left flex items-center gap-3 px-3.5 cursor-pointer bg-[var(--surface-glass)] border border-[var(--border-subtle)] hover:border-white/20 transition-all"
+                className="neo-bento-tile relative h-[84px] rounded-[22px] overflow-hidden text-left flex items-center gap-3.5 px-4 cursor-pointer"
+                style={{
+                  background: `radial-gradient(circle at 0% 50%, ${m.color}28, transparent 58%), var(--surface-glass)`,
+                }}
               >
-                <span
-                  className="absolute left-0 top-0 bottom-0 w-1.5"
-                  style={{ backgroundColor: m.color }}
-                />
-                <div className="p-2.5 rounded-xl bg-white/[0.07] shrink-0" style={{ color: m.color }}>
+                <div className="p-2.5 rounded-xl shrink-0" style={{ backgroundColor: `${m.color}22`, color: m.color }}>
                   <Icon className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">

@@ -246,6 +246,24 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <ToastProvider>
       <div className="flex h-dvh w-full bg-[var(--pageBG)] text-[var(--systemPrimary)] overflow-hidden font-sans select-none relative">
+        {/* Obsidian Prism '27 Ambient Atmosphere */}
+        {!reduceMotion && (
+          <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+            <div
+              className="neo-aurora-orb -top-36 -left-24 w-[520px] h-[520px] opacity-[0.16]"
+              style={{ background: 'radial-gradient(circle, rgba(var(--keyColor-rgb), 0.85), transparent 68%)' }}
+            />
+            <div
+              className="neo-aurora-orb -bottom-44 right-[12%] w-[560px] h-[560px] opacity-[0.11]"
+              style={{ background: 'radial-gradient(circle, #38bdf8, transparent 70%)' }}
+            />
+            <div
+              className="neo-aurora-orb top-[28%] -right-28 w-[420px] h-[420px] opacity-[0.09]"
+              style={{ background: 'radial-gradient(circle, #f5c451, transparent 70%)' }}
+            />
+          </div>
+        )}
+
         <NeoSidebar
           isOpen={isSidebarOpen}
           onToggle={toggleSidebar}
@@ -351,7 +369,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           )}
 
           <main
-            className={`flex-1 relative ${isPlayerView || isLyricsStageRoute ? 'h-full min-h-0 overflow-hidden pb-0' : 'overflow-y-auto overflow-x-hidden scrollbar-none pb-[calc(152px+env(safe-area-inset-bottom,12px))] md:pb-28 overscroll-y-contain'
+            className={`flex-1 relative ${isPlayerView || isLyricsStageRoute ? 'h-full min-h-0 overflow-hidden pb-0' : 'overflow-y-auto overflow-x-hidden scrollbar-none pb-[calc(160px+env(safe-area-inset-bottom,12px))] md:pb-36 overscroll-y-contain'
               }`}
           >
             {isPlayerView || reduceMotion ? (

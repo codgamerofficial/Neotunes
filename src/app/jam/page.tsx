@@ -141,7 +141,7 @@ export default function JamLobbyPage() {
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-1 font-mono text-xs text-[var(--systemSecondary)]">
               <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[var(--systemQuinary)] border border-[var(--border-subtle)]">
                 <Users className="h-3.5 w-3.5 text-[#00E5FF]" />
-                <span className="text-[var(--systemPrimary)] font-bold">{totalListeners + 140}</span> Listeners Live
+                <span className="text-[var(--systemPrimary)] font-bold">{totalListeners}</span> Listeners Live
               </div>
               <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[var(--systemQuinary)] border border-[var(--border-subtle)]">
                 <Radio className="h-3.5 w-3.5 text-[var(--keyColor)]" />

@@ -201,7 +201,10 @@ export default function YouTubePlayer() {
 
   const cleanTitle = (title: string) => {
     if (!title) return 'NeoTunes Track';
-    return title.split('_')[0].split('ft.')[0].split('(Official')[0].split('|')[0].trim();
+    return title
+      .split(/\s*\|\s*/)[0]!
+      .replace(/\s*[([][^)\]]*(official|video|audio|lyric|visualizer)[^)\]]*[)\]]/gi, '')
+      .trim() || title.trim();
   };
 
   // 15-Second Connection Timeout Safeguard
@@ -425,8 +428,15 @@ export default function YouTubePlayer() {
               errorCountRef.current += 1;
               store.setPlaybackStatus('loading', `Resolving fallback stream (Code ${event.data})...`);
               try {
-                const query = `${curTrack.title} ${getArtistName(curTrack.artists || curTrack.artist)}`;
-                const res = await fetch(`/api/youtube/search?q=${encodeURIComponent(query)}`);
+                const artistName = getArtistName(curTrack.artists || curTrack.artist);
+                const durSec = curTrack.duration || Math.round((curTrack.durationMs || 0) / 1000) || 0;
+                const qp = new URLSearchParams({
+                  q: `${curTrack.title} ${artistName}`.trim(),
+                  title: curTrack.title,
+                  artist: artistName,
+                  ...(durSec > 0 ? { durationSec: String(Math.round(durSec)) } : {}),
+                });
+                const res = await fetch(`/api/youtube/search?${qp.toString()}`);
                 if (res.ok) {
                   const data = await res.json();
                   const altId = data.videoId;
@@ -629,11 +639,13 @@ export default function YouTubePlayer() {
         }
       }
 
-      // 2. Try enabled NeoTunes HTTP Addons before YouTube
-      if (!directUrl && addons.some((a) => a.enabled)) {
+      // 2. Try user-installed external HTTP Addons before /api/stream
+      // (Skip built-in neotunes_open_lossless here because /api/stream already runs strict-verified Archive FLAC + Audius + JioSaavn + SoundCloud in parallel!)
+      const externalAddons = addons.filter((a) => a.enabled && a.id !== 'neotunes_open_lossless');
+      if (!directUrl && externalAddons.length > 0) {
         const tier = settings.audioQuality === 'very_high' ? 'LOSSLESS' : settings.audioQuality === 'high' ? 'HIGH' : 'LOW';
         const addonHit = await resolveTrackFromAddons(
-          addons,
+          externalAddons,
           {
             title: currentTrack.title,
             artist: getArtistName(currentTrack.artists || currentTrack.artist),
@@ -659,6 +671,13 @@ export default function YouTubePlayer() {
       let directIsCorsSafe = true;
       let directIsHls = false;
       let directFallbackProxyUrl: string | null = null;
+      const targetDurationSec = Math.round(currentTrack.duration || (currentTrack.durationMs || 0) / 1000);
+      const isCachedIdDurationCompatible = (cachedId?: string) => {
+        if (!cachedId || cachedId.length !== 11) return false;
+        if (targetDurationSec <= 0) return true;
+        const cachedDur = store.streamCacheDur?.[currentTrack.id] || 0;
+        return cachedDur > 0 && Math.abs(cachedDur - targetDurationSec) <= 15;
+      };
       if (!directUrl) {
         if (currentTrack.sourceId && currentTrack.sourceId.length === 11) {
           resolvedYoutubeId = currentTrack.sourceId;
@@ -666,7 +685,7 @@ export default function YouTubePlayer() {
           resolvedYoutubeId = currentTrack.id.replace('yt_', '');
         } else if (currentTrack.id?.startsWith('ytm_') && currentTrack.id.replace('ytm_', '').length === 11) {
           resolvedYoutubeId = currentTrack.id.replace('ytm_', '');
-        } else if (store.streamCache[currentTrack.id]?.length === 11) {
+        } else if (isCachedIdDurationCompatible(store.streamCache[currentTrack.id])) {
           resolvedYoutubeId = store.streamCache[currentTrack.id];
         }
 
@@ -676,8 +695,8 @@ export default function YouTubePlayer() {
           if (vid) qp.set('videoId', vid);
           if (currentTrack.title) qp.set('title', currentTrack.title);
           if (artistForQuery) qp.set('artist', artistForQuery);
-          if (currentTrack.duration && currentTrack.duration > 0) {
-            qp.set('durationSec', String(Math.round(currentTrack.duration)));
+          if (targetDurationSec > 0) {
+            qp.set('durationSec', String(targetDurationSec));
           }
           return `/api/stream?${qp.toString()}`;
         };
@@ -723,10 +742,16 @@ export default function YouTubePlayer() {
             store.setIsLoadingStream(true);
             store.setPlaybackStatus('connecting');
             try {
+              const durSec = currentTrack.duration || Math.round((currentTrack.durationMs || 0) / 1000) || 0;
               const q = `${currentTrack.title} ${artistForQuery}`.trim();
-              const res = await fetch(
-                `/api/youtube/search?q=${encodeURIComponent(q)}&title=${encodeURIComponent(currentTrack.title)}&artist=${encodeURIComponent(artistForQuery)}&trackId=${encodeURIComponent(currentTrack.id)}`
-              );
+              const qp = new URLSearchParams({
+                q,
+                title: currentTrack.title,
+                artist: artistForQuery,
+                trackId: currentTrack.id,
+                ...(durSec > 0 ? { durationSec: String(Math.round(durSec)) } : {}),
+              });
+              const res = await fetch(`/api/youtube/search?${qp.toString()}`);
               if (activeTrackIdRef.current !== requestTrackId) return;
               const data = await res.json();
               const vid =
@@ -735,7 +760,7 @@ export default function YouTubePlayer() {
                 (data.track?.sourceId?.length === 11 ? data.track.sourceId : '');
               if (vid) {
                 resolvedYoutubeId = vid;
-                store.cacheStreamSource(currentTrack.id, vid);
+                store.cacheStreamSource(currentTrack.id, vid, targetDurationSec);
               }
             } catch { }
             resolvingIdRef.current = null;
@@ -744,10 +769,10 @@ export default function YouTubePlayer() {
 
         if (activeTrackIdRef.current !== requestTrackId) return;
 
-        if (!directUrl && resolvedYoutubeId && !serverStreamConfirmedUnavailable) {
-          const nativeHit = await resolveNativeAndroidStream(resolvedYoutubeId);
+        if (!directUrl && !serverStreamConfirmedUnavailable && currentTrack.source !== 'local' && (resolvedYoutubeId || currentTrack.title.trim())) {
+          const nativeHit = resolvedYoutubeId ? await resolveNativeAndroidStream(resolvedYoutubeId) : null;
           if (activeTrackIdRef.current !== requestTrackId) return;
-          if (nativeHit?.url) {
+          if (nativeHit?.url && resolvedYoutubeId) {
             directUrl = `/_native_audio?videoId=${encodeURIComponent(resolvedYoutubeId)}`;
             directSourceName = 'NeoTunes Native Audio';
             directCodec = 'AAC-LC • Lock-Screen Safe';
@@ -757,6 +782,7 @@ export default function YouTubePlayer() {
             directBitDepth = 16;
             directLossless = false;
           } else {
+            // Also reaches /api/stream for metadata-only tracks (open-provider matches) when YouTube search finds no match
             directUrl = buildProxyUrl(resolvedYoutubeId);
             directSourceName = 'NeoTunes Direct Audio';
             directCodec = 'AAC-LC • Background Safe';
@@ -808,7 +834,10 @@ export default function YouTubePlayer() {
 
         // If CDN direct stream or Android /_native_audio proxy failed during load, cascade cleanly to /api/stream
         if (!playOutcome.ok && (directFallbackProxyUrl || (directUrl.includes('/_native_audio') && resolvedYoutubeId))) {
-          const fallbackProxyUrl = directFallbackProxyUrl || `/api/stream?videoId=${encodeURIComponent(resolvedYoutubeId || '')}&title=${encodeURIComponent(currentTrack.title)}&artist=${encodeURIComponent(getArtistName(currentTrack.artists || currentTrack.artist))}`;
+          const durSec = currentTrack.duration || Math.round((currentTrack.durationMs || 0) / 1000) || 0;
+          const fallbackProxyUrl =
+            directFallbackProxyUrl ||
+            `/api/stream?videoId=${encodeURIComponent(resolvedYoutubeId || '')}&title=${encodeURIComponent(currentTrack.title)}&artist=${encodeURIComponent(getArtistName(currentTrack.artists || currentTrack.artist))}${durSec > 0 ? `&durationSec=${Math.round(durSec)}` : ''}`;
           playOutcome = await neoAudioGraph.loadAndPlay(fallbackProxyUrl, {
             crossfadeSec: fadeSec,
             playbackRate: store.playbackRate,
@@ -860,7 +889,7 @@ export default function YouTubePlayer() {
           targetId = currentTrack.sourceId;
         } else if (currentTrack.id?.startsWith('yt_') && currentTrack.id.replace('yt_', '').length === 11) {
           targetId = currentTrack.id.replace('yt_', '');
-        } else if (store.streamCache[currentTrack.id]?.length === 11) {
+        } else if (isCachedIdDurationCompatible(store.streamCache[currentTrack.id])) {
           targetId = store.streamCache[currentTrack.id];
         }
       }
@@ -873,10 +902,16 @@ export default function YouTubePlayer() {
 
         try {
           const artistName = getArtistName(currentTrack.artists || currentTrack.artist);
+          const durSec = currentTrack.duration || Math.round((currentTrack.durationMs || 0) / 1000) || 0;
           const q = `${currentTrack.title} ${artistName}`.trim();
-          const res = await fetch(
-            `/api/youtube/search?q=${encodeURIComponent(q)}&title=${encodeURIComponent(currentTrack.title)}&artist=${encodeURIComponent(artistName)}&trackId=${encodeURIComponent(currentTrack.id)}`
-          );
+          const qp = new URLSearchParams({
+            q,
+            title: currentTrack.title,
+            artist: artistName,
+            trackId: currentTrack.id,
+            ...(durSec > 0 ? { durationSec: String(Math.round(durSec)) } : {}),
+          });
+          const res = await fetch(`/api/youtube/search?${qp.toString()}`);
           if (activeTrackIdRef.current !== requestTrackId) return;
 
           const data = await res.json();
@@ -887,13 +922,19 @@ export default function YouTubePlayer() {
 
           if (vid) {
             targetId = vid;
-            store.cacheStreamSource(currentTrack.id, vid);
+            store.cacheStreamSource(currentTrack.id, vid, targetDurationSec);
           } else {
-            const retryRes = await fetch(`/api/youtube/search?q=${encodeURIComponent(cleanTitle(currentTrack.title))}`);
+            const retryQp = new URLSearchParams({
+              q: cleanTitle(currentTrack.title),
+              title: cleanTitle(currentTrack.title),
+              artist: artistName,
+              ...(targetDurationSec > 0 ? { durationSec: String(targetDurationSec) } : {}),
+            });
+            const retryRes = await fetch(`/api/youtube/search?${retryQp.toString()}`);
             const retryData = await retryRes.json();
             if (retryData.videoId?.length === 11) {
               targetId = retryData.videoId;
-              store.cacheStreamSource(currentTrack.id, retryData.videoId);
+              store.cacheStreamSource(currentTrack.id, retryData.videoId, targetDurationSec);
             } else {
               throw new Error('No playable stream matched');
             }

@@ -27,9 +27,9 @@ import {
 
 const redis = (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN)
   ? new Redis({
-      url: process.env.UPSTASH_REDIS_REST_URL,
-      token: process.env.UPSTASH_REDIS_REST_TOKEN,
-    })
+    url: process.env.UPSTASH_REDIS_REST_URL,
+    token: process.env.UPSTASH_REDIS_REST_TOKEN,
+  })
   : null;
 
 const SEARCH_MEM_CACHE = new Map<string, { expiresAt: number; payload: GroupedSearchResults }>();
@@ -141,7 +141,7 @@ export async function GET(request: Request) {
   // Stage 2: Spell Correction
   let correctedQuery = query;
   let didYouMean = false;
-  
+
   if (!force) {
     const spellCheck = correctSpelling(normalizedQuery);
     if (spellCheck.changed) {
@@ -623,19 +623,27 @@ export async function GET(request: Request) {
       }
     });
 
-    // Format Top Artist details (only if query is an actual artist search)
+    // Format Top Artist details — avoid substring collisions with song titles
+    // (e.g. "The Blinding Lights" vs "Blinding Lights", "Pankaj Kesariya" vs "Kesariya")
+    const normQueryForArtist = normalizeString(correctedQuery);
+    const hasExactSongTitleMatch =
+      songs.length > 0 &&
+      canonicalSongKey(songs[0]!.title) === canonicalSongKey(correctedQuery);
+    const isStrongArtistMatch = (artistName: string): boolean => {
+      const normA = normalizeString(artistName || '');
+      if (!normA || !normQueryForArtist) return false;
+      if (normA === normQueryForArtist || getSimilarity(normQueryForArtist, normA) >= 0.88) return true;
+      // Only treat substring artist match as valid when the query isn't already an exact song title
+      if (!hasExactSongTitleMatch && (normQueryForArtist.includes(normA) || (normA.includes(normQueryForArtist) && normA.length <= normQueryForArtist.length + 6))) {
+        return getSimilarity(normQueryForArtist, normA) >= 0.65;
+      }
+      return false;
+    };
+
     let topArtist: TopArtist | null = spotifyTopArtist;
 
     if (topArtist) {
-      const normQ = normalizeString(correctedQuery);
-      const normA = normalizeString(topArtist.name);
-      const isArtistMatch =
-        normQ === normA ||
-        normQ.includes(normA) ||
-        normA.includes(normQ) ||
-        getSimilarity(normQ, normA) >= 0.6;
-
-      if (!isArtistMatch) {
+      if (!isStrongArtistMatch(topArtist.name)) {
         topArtist = null;
       } else {
         topArtist.country = topArtist.country || 'IN';
@@ -648,11 +656,9 @@ export async function GET(request: Request) {
     }
 
     if (!topArtist && artistsList.length > 0) {
-      const normQ = normalizeString(correctedQuery);
-      const matchedArtist = artistsList.find((a: any) => {
-        const normA = normalizeString(a.name || '');
-        return normQ === normA || normQ.includes(normA) || normA.includes(normQ) || getSimilarity(normQ, normA) >= 0.6;
-      }) || (parsedSearch.intent === 'artist' ? artistsList[0] : null);
+      const matchedArtist =
+        artistsList.find((a: any) => isStrongArtistMatch(a.name || '')) ||
+        (parsedSearch.intent === 'artist' && !hasExactSongTitleMatch ? artistsList[0] : null);
 
       if (matchedArtist) {
         const artImg = matchedArtist.coverUrl || matchedArtist.images?.[0]?.url || matchedArtist.avatarUrl || matchedArtist.imageUrl || '';
@@ -701,7 +707,7 @@ export async function GET(request: Request) {
     if (semanticIntent.intent !== 'general') {
       let emoji = '🤖';
       let gradient = 'from-cyan-500 via-purple-600 to-indigo-500';
-      
+
       if (semanticIntent.intent === 'mood') {
         if (semanticIntent.vibe === 'sleep') { emoji = '☁️'; gradient = 'from-slate-800 via-slate-900 to-neutral-900'; }
         if (semanticIntent.vibe === 'gym' || semanticIntent.vibe === 'workout') { emoji = '⚡'; gradient = 'from-red-500 via-orange-600 to-amber-500'; }
@@ -733,7 +739,7 @@ export async function GET(request: Request) {
 
     if (totalResults === 0) {
       console.log('No search results found from providers. Fetching fallback suggestions...');
-      
+
       // 1. Fetch Suggested Artists from local database
       try {
         const topLocalArtists = await sql`
@@ -748,7 +754,7 @@ export async function GET(request: Request) {
             try {
               const imgs = typeof a.images === 'string' ? JSON.parse(a.images) : a.images;
               coverUrl = imgs?.[0]?.url || '';
-            } catch {}
+            } catch { }
           }
           return {
             id: a.id,
@@ -783,7 +789,7 @@ export async function GET(request: Request) {
             try {
               const imgs = typeof row.album_images === 'string' ? JSON.parse(row.album_images) : row.album_images;
               coverUrl = imgs?.[0]?.url || '';
-            } catch {}
+            } catch { }
           }
           return {
             id: row.id,
@@ -810,17 +816,25 @@ export async function GET(request: Request) {
       }
     }
 
-    // Determine Top Result: prefer exact song match when user queries artist + song title (e.g. "guru randhawa Paris")
+    // Determine Top Result: prefer exact song match when user queries song title or artist + song title.
+    // Only let an artist with the same name as a song title beat the song if top songs actually feature that artist.
     let topResult: { type: 'artist' | 'song' | 'album' | 'playlist'; data: any } | null = null;
     const normQ = normalizeString(correctedQuery);
     const normTopArtist = topArtist ? normalizeString(topArtist.name) : '';
-    const isPureArtistQuery =
+    const isExactArtistQuery =
       Boolean(topArtist) &&
-      (normTopArtist === normQ || normTopArtist.includes(normQ) || getSimilarity(normQ, normTopArtist) >= 0.85);
+      (normTopArtist === normQ || getSimilarity(normQ, normTopArtist) >= 0.9);
+    const topSongsFeatureTopArtist =
+      Boolean(topArtist) &&
+      songs.slice(0, 3).some((s) => {
+        const sArt = normalizeString(s.artist?.name || '');
+        return Boolean(normTopArtist) && (sArt === normTopArtist || sArt.includes(normTopArtist) || normTopArtist.includes(sArt));
+      });
     const topSongStrongMatch =
-      songs.length > 0 && ((songs[0]!.score || 0) >= 88 || parsedSearch.entities?.track);
+      songs.length > 0 &&
+      (hasExactSongTitleMatch || (songs[0]!.score || 0) >= 88 || Boolean(parsedSearch.entities?.track));
 
-    if (isPureArtistQuery && topArtist) {
+    if (isExactArtistQuery && topArtist && (!hasExactSongTitleMatch || topSongsFeatureTopArtist)) {
       topResult = { type: 'artist', data: topArtist };
     } else if (songs.length > 0 && topSongStrongMatch) {
       topResult = { type: 'song', data: songs[0] };
@@ -1113,7 +1127,7 @@ async function searchDeezerFallback(query: string): Promise<{ tracks: UnifiedSea
     const tracks: UnifiedSearchTrack[] = items.map((item: any) => {
       const artId = `dz_${item.artist?.id || 'artist'}`;
       const cover = item.album?.cover_xl || item.album?.cover_big || item.album?.cover_medium || '';
-      
+
       if (item.artist && !artistsMap.has(artId)) {
         artistsMap.set(artId, {
           id: artId,
@@ -1162,8 +1176,8 @@ async function searchDeezerFallback(query: string): Promise<{ tracks: UnifiedSea
       };
     });
 
-    return { 
-      tracks, 
+    return {
+      tracks,
       topArtist,
       artists: Array.from(artistsMap.values()),
       albums: Array.from(albumsMap.values()),
@@ -1201,7 +1215,7 @@ async function searchSpotify(query: string): Promise<{ tracks: UnifiedSearchTrac
     }
 
     const data = await response.json();
-    
+
     let topArtist: TopArtist | null = null;
     const spotifyArtists = data.artists?.items || [];
     if (spotifyArtists.length > 0) {
@@ -1303,8 +1317,8 @@ async function searchSpotify(query: string): Promise<{ tracks: UnifiedSearchTrac
       trackCount: p.tracks?.total || 0
     }));
 
-    return { 
-      tracks, 
+    return {
+      tracks,
       topArtist,
       artists: parsedArtists,
       albums: parsedAlbums,
@@ -1318,8 +1332,8 @@ async function searchSpotify(query: string): Promise<{ tracks: UnifiedSearchTrac
 
 // Helper to query local database with Trigram fuzzy match & script matches
 async function searchLocalDatabase(
-  query: string, 
-  searchTerms: string[], 
+  query: string,
+  searchTerms: string[],
   expandedSynonyms: string[]
 ): Promise<UnifiedSearchTrack[]> {
   if (!isDbAvailable()) return [];
@@ -1362,7 +1376,7 @@ async function searchLocalDatabase(
         try {
           const imgs = typeof row.album_images === 'string' ? JSON.parse(row.album_images) : row.album_images;
           coverUrl = imgs?.[0]?.url || '';
-        } catch {}
+        } catch { }
       }
 
       let avatarUrl = '';
@@ -1370,7 +1384,7 @@ async function searchLocalDatabase(
         try {
           const imgs = typeof row.artist_images === 'string' ? JSON.parse(row.artist_images) : row.artist_images;
           avatarUrl = imgs?.[0]?.url || '';
-        } catch {}
+        } catch { }
       }
 
       return {
@@ -1567,11 +1581,11 @@ async function searchITunes(query: string): Promise<{ tracks: UnifiedSearchTrack
       };
     });
 
-    return { 
-      tracks, 
-      topArtist, 
-      artists: Array.from(artistsMap.values()), 
-      albums: Array.from(albumsMap.values()) 
+    return {
+      tracks,
+      topArtist,
+      artists: Array.from(artistsMap.values()),
+      albums: Array.from(albumsMap.values())
     };
   } catch (err) {
     console.warn('iTunes Search API failed:', err);

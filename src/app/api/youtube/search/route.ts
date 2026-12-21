@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { Redis } from '@upstash/redis';
 import { resolveTrack } from '@/services/metadataResolver';
 import { getInnertube } from '@/services/ytmusic/innertubeService';
+import { scoreCandidate } from '@/services/neocore/trackMatcher';
 
 const redis = (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN)
   ? new Redis({
@@ -19,14 +20,16 @@ export async function GET(request: Request) {
   const title = searchParams.get('title');
   const artist = searchParams.get('artist');
   const rawQuery = searchParams.get('q');
+  const durationSec = Number(searchParams.get('durationSec') || '0') || undefined;
 
   if (!trackId && !rawQuery && (!title || !artist)) {
     return NextResponse.json({ error: 'Missing resolve parameters.' }, { status: 400 });
   }
 
+  const durBucket = durationSec ? Math.round(durationSec) : 0;
   const memKey = trackId
-    ? `yt_resolve:${trackId}`
-    : `yt_resolve:${(title || rawQuery || '').toLowerCase()}::${(artist || '').toLowerCase()}`;
+    ? `yt_resolve_v2:${trackId}:d${durBucket}`
+    : `yt_resolve_v2:${(title || rawQuery || '').toLowerCase()}::${(artist || '').toLowerCase()}::d${durBucket}`;
 
   const memHit = YT_RESOLVE_MEM_CACHE.get(memKey);
   if (memHit && memHit.expiresAt > Date.now()) {
@@ -61,10 +64,10 @@ export async function GET(request: Request) {
     }
   }
 
-  // 2. Redis cache check
+  // 2. Redis cache check (v2 key includes duration bucket so enriched requests never reuse incompatible hits)
   const cacheKey = trackId
-    ? `yt_resolve:${trackId}`
-    : `yt_resolve:${encodeURIComponent(title || '')}:${encodeURIComponent(artist || '')}`;
+    ? `yt_resolve_v2:${trackId}:d${durBucket}`
+    : `yt_resolve_v2:${encodeURIComponent(title || '')}:${encodeURIComponent(artist || '')}:d${durBucket}`;
 
   if (redis) {
     try {
@@ -79,19 +82,146 @@ export async function GET(request: Request) {
   }
 
   const searchQuery = rawQuery || `${title || ''} ${artist || ''}`.trim();
+  const targetTitle = (title || rawQuery || '').trim();
+  const targetArtist = (artist || '').trim();
   let videoId = '';
 
-  // Priority 0: Keyless YouTube Music InnerTube (capped at 2200ms)
+  const parseDur = (val: any): number | null => {
+    if (!val) return null;
+    if (typeof val === 'number' && Number.isFinite(val)) return val;
+    if (typeof val?.seconds === 'number') return val.seconds;
+    const text = String(val?.text || val || '').trim();
+    const m = text.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
+    if (!m) return null;
+    return Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+  };
+
+  const parseIsoDurationSec = (iso: string): number | null => {
+    const m = String(iso || '').match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+    if (!m) return null;
+    return Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0);
+  };
+
+  const YT_VARIANT_FLAGS = [
+    'live', 'concert', 'cover', 'ai cover', 'remix', 'remake', 'karaoke',
+    'instrumental', 'slowed', 'reverb', 'lofi', 'lo-fi', 'flip', 'bootleg',
+    'mashup', 'nightcore', 'sped up', 'unplugged', 'acoustic', 'phonk',
+    'parody', 'tribute', 'rework', 'type beat',
+  ];
+  const hasBoundedVariant = (text: string, flag: string): boolean => {
+    const esc = flag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const hit = (term: string) => new RegExp(`(?:^|[^a-z0-9])${term}(?:[^a-z0-9]|$)`, 'i').test(text);
+    if (hit(esc)) return true;
+    if (flag === 'lo-fi') return hit('lofi');
+    if (flag === 'lofi') return hit('lo-fi');
+    return false;
+  };
+  const scoreAcceptableMatch = (
+    cand: { title: string; artist: string; dur: number | null; isVideo: boolean },
+    wantTitle: string,
+    wantArtist: string
+  ): number | null => {
+    // Reject unbracketed live-vs-studio / variant mismatches (e.g. "Song Live at Arena")
+    for (const flag of YT_VARIANT_FLAGS) {
+      const qHas = hasBoundedVariant(wantTitle, flag);
+      const cHas = hasBoundedVariant(cand.title, flag);
+      if (cHas && !qHas) return null;
+      if (qHas && !cHas && ['live', 'remix', 'cover', 'karaoke', 'instrumental', 'slowed', 'lofi', 'lo-fi', 'acoustic', 'phonk'].includes(flag)) {
+        return null;
+      }
+    }
+    const s = scoreCandidate(
+      { title: cand.title, artist: cand.artist, durationSec: cand.dur, album: null },
+      { title: wantTitle, artist: wantArtist, durationSec: durationSec ?? null, isVideo: cand.isVideo }
+    );
+    // Reject low penalty scores (e.g. scoreCandidate's -45 artist mismatch penalty returning 35)
+    if (s === null || s < 80) return null;
+    return s;
+  };
+
+  // Priority 0: Keyless YouTube Music InnerTube (songs + videos, scored with TrackMatcher!)
   try {
     const yt = await getInnertube();
-    const ytmSearch = await Promise.race([
-      yt.music.search(searchQuery, { type: 'song' }),
-      new Promise<never>((_, rej) => setTimeout(() => rej(new Error('YTM timeout')), 2200)),
+    const [songRes, videoRes] = await Promise.allSettled([
+      Promise.race([
+        yt.music.search(searchQuery, { type: 'song' }),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error('YTM song timeout')), 2400)),
+      ]),
+      Promise.race([
+        yt.music.search(searchQuery, { type: 'video' }),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error('YTM video timeout')), 2400)),
+      ]),
     ]);
-    const songItems: any[] = (ytmSearch as any)?.songs?.contents || (ytmSearch as any)?.contents?.[0]?.contents || [];
-    const firstValid = songItems.find((item: any) => typeof item?.id === 'string' && item.id.length === 11);
-    if (firstValid) {
-      videoId = firstValid.id;
+
+    const collect = (res: any, isVideo: boolean) => {
+      const lists = [
+        ...(Array.isArray(res?.results) ? res.results : []),
+        ...(Array.isArray(res?.songs?.contents) ? res.songs.contents : []),
+        ...(Array.isArray(res?.contents)
+          ? res.contents.flatMap((c: any) => (Array.isArray(c?.contents) ? c.contents : []))
+          : []),
+      ];
+      return lists
+        .filter((item: any) => typeof item?.id === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(item.id))
+        .slice(0, 6)
+        .map((item: any) => ({
+          id: item.id as string,
+          title: String(item?.title?.text || item?.title?.toString?.() || item?.title || '').trim(),
+          artist: Array.isArray(item?.artists)
+            ? item.artists.map((a: any) => String(a?.name || '').trim()).filter(Boolean).join(', ')
+            : String(item?.author?.name || item?.subtitle?.text || '').trim(),
+          dur: parseDur(item?.duration),
+          isVideo,
+        }));
+    };
+
+    const pool = [
+      ...(songRes.status === 'fulfilled' ? collect(songRes.value, false) : []),
+      ...(videoRes.status === 'fulfilled' ? collect(videoRes.value, true) : []),
+    ];
+
+    let bestScore = -Infinity;
+    for (const cand of pool) {
+      if (!cand.title) continue;
+      if (targetTitle && targetArtist) {
+        const s = scoreAcceptableMatch(cand, targetTitle, targetArtist);
+        if (s !== null) {
+          const adj = s + (cand.isVideo ? 0 : 8);
+          if (adj > bestScore) {
+            bestScore = adj;
+            videoId = cand.id;
+          }
+        }
+      } else if (!videoId && !cand.isVideo) {
+        videoId = cand.id;
+      }
+    }
+    // If title+artist were passed and nothing scored tightly on YTM, try general YouTube video search with scoring
+    if (!videoId && targetTitle && targetArtist) {
+      const ytv = await Promise.race([
+        yt.search(searchQuery, { type: 'video' }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 2400)),
+      ]);
+      const vids = Array.isArray((ytv as any)?.videos) ? (ytv as any).videos : [];
+      for (const v of vids.slice(0, 6)) {
+        const vid = v?.id;
+        const vTitle = String(v?.title?.toString?.() || v?.title?.text || '').trim();
+        const vAuthor = String(v?.author?.name || '').trim();
+        const vDur = typeof v?.duration?.seconds === 'number' ? v.duration.seconds : null;
+        if (!vid || !/^[a-zA-Z0-9_-]{11}$/.test(vid) || !vTitle) continue;
+        const s = scoreAcceptableMatch(
+          { title: vTitle, artist: vAuthor, dur: vDur, isVideo: true },
+          targetTitle,
+          targetArtist
+        );
+        if (s !== null && s > bestScore) {
+          bestScore = s;
+          videoId = vid;
+        }
+      }
+    }
+    if (!videoId && !targetArtist && pool.length > 0) {
+      videoId = pool[0]!.id;
     }
   } catch (err) {
     console.warn('InnerTube search fallback:', err);
@@ -101,18 +231,57 @@ export async function GET(request: Request) {
   const apiKey = process.env.YOUTUBE_API_KEY;
   if (!videoId && apiKey) {
     try {
-      const ytUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(searchQuery)}&type=video&videoDuration=medium&key=${apiKey}&maxResults=1`;
+      const ytUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(searchQuery)}&type=video&videoDuration=medium&key=${apiKey}&maxResults=5`;
       const response = await fetch(ytUrl, { signal: AbortSignal.timeout(3000) });
       if (response.ok) {
         const data = await response.json();
-        videoId = data.items?.[0]?.id?.videoId || '';
+        const items: any[] = Array.isArray(data?.items) ? data.items : [];
+        const durationsById = new Map<string, number>();
+        if (durationSec && items.length > 0) {
+          const ids = items.map((x) => x?.id?.videoId).filter((id): id is string => typeof id === 'string' && id.length === 11);
+          if (ids.length > 0) {
+            try {
+              const dRes = await fetch(
+                `https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${ids.join(',')}&key=${apiKey}`,
+                { signal: AbortSignal.timeout(2500) }
+              );
+              if (dRes.ok) {
+                const dJson = await dRes.json();
+                for (const det of dJson?.items || []) {
+                  const sec = parseIsoDurationSec(det?.contentDetails?.duration || '');
+                  if (det?.id && sec) durationsById.set(det.id, sec);
+                }
+              }
+            } catch {}
+          }
+        }
+        let bestScore = -Infinity;
+        for (const item of items) {
+          const vid = item?.id?.videoId;
+          const vTitle = String(item?.snippet?.title || '');
+          const vAuthor = String(item?.snippet?.channelTitle || '');
+          if (!vid || vid.length !== 11) continue;
+          if (!targetArtist) {
+            videoId = vid;
+            break;
+          }
+          const s = scoreAcceptableMatch(
+            { title: vTitle, artist: vAuthor, dur: durationsById.get(vid) ?? null, isVideo: true },
+            targetTitle,
+            targetArtist
+          );
+          if (s !== null && s > bestScore) {
+            bestScore = s;
+            videoId = vid;
+          }
+        }
       }
     } catch (err) {
       console.warn('YouTube Data API resolution error:', err);
     }
   }
 
-  // Priority 2: Piped API
+  // Priority 2: Piped API (scored with TrackMatcher!)
   if (!videoId) {
     try {
       const pipedRes = await fetch(
@@ -121,10 +290,25 @@ export async function GET(request: Request) {
       );
       if (pipedRes.ok) {
         const pipedData = await pipedRes.json();
-        const item = pipedData.items?.find((i: any) => i.type === 'stream' && i.url && i.duration > 60);
-        if (item) {
-          const matched = item.url.replace('/watch?v=', '');
-          if (matched && matched.length === 11) videoId = matched;
+        const items: any[] = Array.isArray(pipedData?.items) ? pipedData.items : [];
+        let bestScore = -Infinity;
+        for (const i of items.slice(0, 6)) {
+          if (i?.type !== 'stream' || !i?.url || !(i.duration > 45)) continue;
+          const matched = String(i.url).replace('/watch?v=', '');
+          if (matched.length !== 11) continue;
+          if (!targetArtist) {
+            videoId = matched;
+            break;
+          }
+          const s = scoreAcceptableMatch(
+            { title: String(i.title || ''), artist: String(i.uploaderName || ''), dur: Number(i.duration) || null, isVideo: true },
+            targetTitle,
+            targetArtist
+          );
+          if (s !== null && s > bestScore) {
+            bestScore = s;
+            videoId = matched;
+          }
         }
       }
     } catch (err) {
@@ -132,8 +316,8 @@ export async function GET(request: Request) {
     }
   }
 
-  // Priority 3: Direct Web Scraper Fallback (always returns 11-char YouTube ID)
-  if (!videoId) {
+  // Priority 3: Direct Web Scraper Fallback only when artist was not constrained
+  if (!videoId && !targetArtist) {
     try {
       const ytScrapeUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(searchQuery)}`;
       const res = await fetch(ytScrapeUrl, {

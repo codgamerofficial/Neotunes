@@ -84,21 +84,97 @@ function canonicalSongKey(title: string): string {
   return normalizeKey(getCleanTitle(title)) || normalizeKey(title);
 }
 
+function compactArtistKey(raw: string): string {
+  return String(raw || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\btopic\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, '')
+    .trim();
+}
+
+function escapeVariantRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hasBoundedMobileVariant(text: string, flag: string): boolean {
+  const lower = String(text || '').toLowerCase();
+  const checkOne = (term: string) =>
+    new RegExp(`(?:^|[^a-z0-9])${escapeVariantRegex(term)}(?:[^a-z0-9]|$)`, 'i').test(lower);
+  if (checkOne(flag)) return true;
+  if (flag === 'lo-fi') return checkOne('lofi');
+  if (flag === 'lofi') return checkOne('lo-fi');
+  return false;
+}
+
+const MOBILE_ARTIST_SEP = /\s*(?:,|&|\/|\||•|\band\b|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bwith\b|\bx\b)\s*/i;
+const MOBILE_GENERIC_ARTISTS = new Set(['youtube', 'various artists', 'unknown artist', 'artist']);
+
+function splitMobileArtists(raw: string): string[] {
+  return String(raw || '')
+    .split(MOBILE_ARTIST_SEP)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 2 && !MOBILE_GENERIC_ARTISTS.has(s.toLowerCase()));
+}
+
+function hasStrictMobileArtistMatch(queryArtist: string, candArtists: string, allowInTitle = ''): boolean {
+  const qList = splitMobileArtists(queryArtist);
+  if (qList.length === 0) return false;
+
+  const candArtistList = splitMobileArtists(candArtists);
+  const candTitleParts = allowInTitle
+    ? allowInTitle.split(/\s*(?:[-–—|•,/&]|\bfeat\.?\b|\bft\.?\b|\bwith\b)\s*/i).map((s) => s.trim()).filter(Boolean)
+    : [];
+  const exactCandCompacts = new Set(
+    [...candArtistList, ...candTitleParts].map(compactArtistKey).filter(Boolean)
+  );
+  const candCompact = compactArtistKey(`${candArtists} ${allowInTitle}`);
+  const candWords = new Set(normalizeKey(`${candArtists} ${allowInTitle}`).split(' ').filter(Boolean));
+
+  for (const qArt of qList) {
+    const qCompact = compactArtistKey(qArt);
+    const qWords = normalizeKey(qArt).split(' ').filter((w) => w.length >= 2);
+    if (!qCompact) continue;
+    // Exact boundary-aware match handles short identical artist names (e.g. Sia, U2, BTS, NF, YG)
+    if (exactCandCompacts.has(qCompact)) return true;
+    if (qCompact.length >= 4 && candCompact.includes(qCompact)) return true;
+    if (qWords.length >= 2 && qWords.every((w) => candWords.has(w))) return true;
+  }
+  return false;
+}
+
 function isCleanDirectAudioMatch(
   queryTitle: string,
   queryArtist: string,
   candSong: string,
-  candArtists: string
+  candArtists: string,
+  options?: { expectedDurationSec?: number; candDurationSec?: number; maxDurationDiffSec?: number }
 ): boolean {
-  const normQ = canonicalSongKey(queryTitle);
-  const normC = canonicalSongKey(candSong);
+  const fullQueryTitle = String(queryTitle || '');
+  const fullCandTitle = String(candSong || '');
+  const qBase = fullQueryTitle.split(/\s*\|\s*/)[0]?.trim() || fullQueryTitle;
+  const cBase = fullCandTitle.split(/\s*\|\s*/)[0]?.trim() || fullCandTitle;
+  const normQ = canonicalSongKey(qBase);
+  const normC = canonicalSongKey(cBase);
   if (!normQ || !normC) return false;
 
-  const variantFlags = ['remix', 'lofi', 'lo-fi', 'slowed', 'reverb', '8d', 'cover', 'karaoke', 'instrumental'];
+  // Retain full titles for variant checks so labels after "|" (e.g. "| Live") are never stripped
+  const variantFlags = [
+    'remix', 'remake', 'lofi', 'lo-fi', 'slowed', 'reverb', '8d', 'cover',
+    'ai cover', 'karaoke', 'instrumental', 'acoustic', 'unplugged', 'sped up',
+    'nightcore', 'flip', 'bootleg', 'mashup', 'rework', 'tribute', 'parody',
+    'type beat', 'phonk', 'live', 'concert',
+  ];
+  const requireIfQueryHas = new Set([
+    'remix', 'lofi', 'lo-fi', 'slowed', 'reverb', 'cover', 'karaoke',
+    'instrumental', 'acoustic', 'unplugged', 'sped up', 'nightcore', 'phonk', 'live',
+  ]);
   for (const flag of variantFlags) {
-    if (candSong.toLowerCase().includes(flag) && !queryTitle.toLowerCase().includes(flag)) {
-      return false;
-    }
+    const qHas = hasBoundedMobileVariant(fullQueryTitle, flag);
+    const cHas = hasBoundedMobileVariant(fullCandTitle, flag);
+    if (cHas && !qHas) return false;
+    if (qHas && !cHas && requireIfQueryHas.has(flag)) return false;
   }
 
   const qTokens = normQ.split(' ').filter((w) => w.length >= 2);
@@ -106,16 +182,20 @@ function isCleanDirectAudioMatch(
   const matched = qTokens.filter((t) => cTokens.has(t)).length;
   const ratio = qTokens.length > 0 ? matched / qTokens.length : 0;
 
-  if (ratio < 0.72 && !normC.includes(normQ) && !normQ.includes(normC)) return false;
+  if (ratio < 0.78 && normC !== normQ && !normC.includes(normQ) && !normQ.includes(normC)) return false;
+  if (qTokens.length === 1 && cTokens.size > 2 && normC !== normQ) return false;
 
-  const cleanArt = normalizeKey(queryArtist);
-  if (cleanArt && !['youtube', 'various artists', 'unknown artist', 'artist'].includes(cleanArt)) {
-    const aTokens = cleanArt.split(' ').filter((w) => w.length >= 3);
-    const candArt = normalizeKey(candArtists);
-    if (aTokens.length > 0) {
-      const hit = aTokens.some((t) => candArt.includes(t));
-      if (!hit && ratio < 1) return false;
-    }
+  // Always enforce strict full-name artist match (never match surname-only or skip on titleRatio === 1!)
+  if (!hasStrictMobileArtistMatch(queryArtist, candArtists)) return false;
+
+  const maxDiff = options?.maxDurationDiffSec ?? 12;
+  if (
+    options?.expectedDurationSec &&
+    options.expectedDurationSec > 20 &&
+    options.candDurationSec &&
+    options.candDurationSec > 20
+  ) {
+    if (Math.abs(options.expectedDurationSec - options.candDurationSec) > maxDiff) return false;
   }
   return true;
 }
@@ -1229,42 +1309,32 @@ async function resolveSaavnCdnDirectly(
 
   const cleanTitle = getCleanTitle(track.title) || track.title;
   const primaryArtist = getPrimaryArtist(track.artist);
-  const hasRealArtist = Boolean(primaryArtist && !primaryArtist.toLowerCase().includes('youtube'));
-  const searchQ = `${cleanTitle} ${hasRealArtist ? primaryArtist : ''}`.trim();
+  const hasRealArtist = Boolean(
+    primaryArtist &&
+      !['youtube', 'various artists', 'unknown artist', 'artist'].includes(primaryArtist.toLowerCase())
+  );
+  if (!hasRealArtist) return null;
+  const searchQ = `${cleanTitle} ${primaryArtist}`.trim();
 
   const data = await fetchSaavnDirect<{ results?: any[] }>(
     { __call: 'search.getResults', includeMetaTags: '1', n: '8', q: searchQ },
-    2600
+    3200
   );
   const results = Array.isArray(data?.results) ? data.results : [];
-  let match = results.find((item: any) => {
+  const match = results.find((item: any) => {
     const songTitle = String(item?.song || item?.title || '');
     const singers = String(item?.primary_artists || item?.singers || item?.more_info?.singers || '');
+    const rawDur = Number(item?.duration || item?.more_info?.duration || 0);
+    const candDurationSec = Number.isFinite(rawDur) && rawDur > 0 ? rawDur : undefined;
     return (
       Boolean(item?.encrypted_media_url) &&
-      isCleanDirectAudioMatch(track.title, track.artist, songTitle, singers)
+      isCleanDirectAudioMatch(track.title, track.artist, songTitle, singers, {
+        expectedDurationSec: track.durationSec,
+        candDurationSec,
+        maxDurationDiffSec: 12,
+      })
     );
   });
-
-  // Title-only exact fallback for tracks credited on YouTube to remixers/re-uploaders (e.g. "Holud Pakhi - LoFi")
-  if (!match && searchQ !== cleanTitle) {
-    const titleOnlyData = await fetchSaavnDirect<{ results?: any[] }>(
-      { __call: 'search.getResults', includeMetaTags: '1', n: '8', q: cleanTitle },
-      2400
-    );
-    const titleResults = Array.isArray(titleOnlyData?.results) ? titleOnlyData.results : [];
-    const normCleanTarget = normalizeKey(cleanTitle);
-    match = titleResults.find((item: any) => {
-      if (!item?.encrypted_media_url) return false;
-      const songTitle = String(item?.song || item?.title || '');
-      const singers = String(item?.primary_artists || item?.singers || item?.more_info?.singers || '');
-      const normCand = normalizeKey(getCleanTitle(songTitle) || songTitle);
-      const exactTitle =
-        normCand === normCleanTarget ||
-        (normCleanTarget.split(' ').length >= 3 && normCand.startsWith(normCleanTarget));
-      return exactTitle && isCleanDirectAudioMatch(track.title, '', songTitle, singers);
-    });
-  }
 
   if (match?.encrypted_media_url) {
     return resolveSaavnCdnFromEncrypted(match.encrypted_media_url, failedSet);
@@ -1367,7 +1437,9 @@ const SC_VARIANT_FLAGS = [
   'lofi',
   'lo-fi',
   'remix',
+  'remake',
   'cover',
+  'ai cover',
   'karaoke',
   'instrumental',
   '8d',
@@ -1375,6 +1447,16 @@ const SC_VARIANT_FLAGS = [
   'unplugged',
   'sped up',
   'nightcore',
+  'live',
+  'concert',
+  'flip',
+  'bootleg',
+  'mashup',
+  'rework',
+  'tribute',
+  'parody',
+  'type beat',
+  'phonk',
 ];
 
 let scMobileCidCache: { id: string; expiresAt: number } | null = null;
@@ -1421,19 +1503,17 @@ async function resolveDirectSoundCloudAudio(
   );
   const items = Array.isArray(data?.collection) ? data.collection : [];
   const normQ = normalizeKey(cleanTitle);
-  const qLower = track.title.toLowerCase();
 
   const scored = items
-    .filter((item) => item?.duration > 40_000 && item?.policy !== 'BLOCK' && item?.policy !== 'SNIPPET')
+    .filter((item) => item?.duration > 40_000 && item?.policy !== 'BLOCK' && item?.policy !== 'SNIPPET' && item?.policy !== 'SNIP')
     .map((item) => {
       const cTitle = String(item.title || '');
       const cUser = String(item.user?.username || item.user?.full_name || '');
-      const cLower = `${cTitle} ${cUser}`.toLowerCase();
       for (const flag of SC_VARIANT_FLAGS) {
-        const qHas = qLower.includes(flag) || (flag === 'lo-fi' && qLower.includes('lofi')) || (flag === 'lofi' && qLower.includes('lo-fi'));
-        const cHas = cLower.includes(flag);
+        const qHas = hasBoundedMobileVariant(track.title, flag);
+        const cHas = hasBoundedMobileVariant(cTitle, flag);
         if (cHas && !qHas) return { item, score: -1 };
-        if (qHas && !cHas && ['slowed', 'lofi', 'lo-fi', 'remix', 'instrumental', 'acoustic'].includes(flag)) {
+        if (qHas && !cHas && ['slowed', 'lofi', 'lo-fi', 'remix', 'instrumental', 'acoustic', 'phonk', 'live'].includes(flag)) {
           return { item, score: -1 };
         }
       }
@@ -1442,24 +1522,22 @@ async function resolveDirectSoundCloudAudio(
       const cTokens = new Set(normC.split(' ').filter((w) => w.length >= 2));
       const matched = qTokens.filter((t) => cTokens.has(t)).length;
       const ratio = qTokens.length > 0 ? matched / qTokens.length : 0;
-      if (ratio < 0.72 && !normC.includes(normQ)) return { item, score: -1 };
+      if (ratio < 0.85 && !normC.includes(normQ)) return { item, score: -1 };
 
-      let score = normC === normQ ? 70 : Math.round(45 * ratio);
-      const cleanArt = normalizeKey(primaryArt);
-      if (cleanArt) {
-        const aTokens = cleanArt.split(' ').filter((w) => w.length >= 3);
-        const hayArt = normalizeKey(`${cUser} ${cTitle}`);
-        if (aTokens.some((w) => hayArt.includes(w))) score += 30;
-      }
+      if (!hasStrictMobileArtistMatch(track.artist, cUser, cTitle)) return { item, score: -1 };
+
+      let score = normC === normQ ? 70 : Math.round(48 * ratio);
+      score += 35;
       if (track.durationSec && track.durationSec > 20) {
         const diff = Math.abs(track.durationSec - Math.round(item.duration / 1000));
-        if (diff > 65) return { item, score: -1 };
-        if (diff <= 10) score += 20;
+        if (diff > 18) return { item, score: -1 };
+        if (diff <= 5) score += 25;
+        else if (diff <= 12) score += 12;
       }
       if (item.policy === 'ALLOW') score += 10;
       return { item, score };
     })
-    .filter((x) => x.score >= 45)
+    .filter((x) => x.score >= 85)
     .sort((a, b) => b.score - a.score);
 
   for (const { item } of scored.slice(0, 2)) {

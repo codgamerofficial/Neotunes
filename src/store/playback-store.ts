@@ -29,19 +29,19 @@ function sanitizeQueueTracks(tracks: Track[], alwaysKeepId?: string): Track[] {
   return out;
 }
 
-export type PlaybackStatus = 
-  | 'idle' 
+export type PlaybackStatus =
+  | 'idle'
   | 'resolving'
   | 'validating'
-  | 'loading' 
-  | 'preparing' 
-  | 'connecting' 
-  | 'buffering' 
-  | 'ready' 
-  | 'playing' 
-  | 'paused' 
-  | 'seeking' 
-  | 'ended' 
+  | 'loading'
+  | 'preparing'
+  | 'connecting'
+  | 'buffering'
+  | 'ready'
+  | 'playing'
+  | 'paused'
+  | 'seeking'
+  | 'ended'
   | 'error';
 
 export type StreamType = 'FULL' | 'PREVIEW' | null;
@@ -99,9 +99,10 @@ interface PlaybackState {
   proMode: boolean;
   audioDiagnostics: boolean;
   streamCache: Record<string, string>;
+  streamCacheDur: Record<string, number>;
   seekNonce: number;
   nerdStats: NerdStatsSnapshot;
-  
+
   // Soundstage DSP & Equalizer
   crossfade: number; // 0 to 12 seconds
   eqPreset: string; // 'Flat', 'Bass Boost', 'Vocal Boost', etc.
@@ -169,7 +170,7 @@ interface PlaybackState {
   recordSessionSkipped: (trackId: string) => void;
   playTrack: (track: Track, newQueue?: Track[]) => void;
   prefetchStream: (track: Track) => Promise<void>;
-  cacheStreamSource: (trackId: string, sourceId: string) => void;
+  cacheStreamSource: (trackId: string, sourceId: string, durationSec?: number) => void;
   setCinemaMode: (cinema: boolean) => void;
   setSplitView: (split: boolean) => void;
   setMiniPlayer: (mini: boolean) => void;
@@ -202,6 +203,7 @@ export const usePlaybackStore = create<PlaybackState>()(
       proMode: true,
       audioDiagnostics: false,
       streamCache: {},
+      streamCacheDur: {},
       streamType: 'FULL',
       seekNonce: 0,
       nerdStats: {
@@ -337,7 +339,7 @@ export const usePlaybackStore = create<PlaybackState>()(
           set({ playbackStatus: 'buffering' });
         }
       },
-      
+
       setCurrentTrack: (track) => {
         if (!track) {
           set({
@@ -350,9 +352,20 @@ export const usePlaybackStore = create<PlaybackState>()(
         }
 
         const canonicalId = track.canonicalId || track.id;
-        const artworkUrl = track.artworkUrl || track.coverUrl || (track.album && typeof track.album === 'object' ? (track.album as any).coverUrl : '');
-        const artistName = Array.isArray(track.artists) ? track.artists.join(', ') : (typeof track.artist === 'object' ? (track.artist as any)?.name || 'Artist' : (track.artist || 'Artist'));
-        const albumName = typeof track.album === 'object' ? (track.album as any)?.name || 'NeoTunes Single' : (track.album || 'NeoTunes Single');
+        const albumObj =
+          track.album && typeof track.album === 'object'
+            ? (track.album as { name?: string; coverUrl?: string })
+            : null;
+        const artworkUrl = track.artworkUrl || track.coverUrl || albumObj?.coverUrl || '';
+        const artistName = Array.isArray(track.artists)
+          ? track.artists.join(', ')
+          : typeof track.artist === 'object' && track.artist !== null
+            ? track.artist.name || 'Artist'
+            : track.artist || 'Artist';
+        const albumName =
+          typeof track.album === 'object' && track.album !== null
+            ? track.album.name || 'NeoTunes Single'
+            : track.album || 'NeoTunes Single';
 
         const normalized: Track = {
           ...track,
@@ -377,17 +390,19 @@ export const usePlaybackStore = create<PlaybackState>()(
         set({ history: [normalized, ...currentHistory].slice(0, 50) });
 
         if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
-          navigator.mediaSession.metadata = new MediaMetadata({
-            title: normalized.title,
-            artist: artistName,
-            album: albumName,
-            artwork: artworkUrl ? [{ src: artworkUrl, sizes: '512x512', type: 'image/jpeg' }] : [],
-          });
+          try {
+            navigator.mediaSession.metadata = new MediaMetadata({
+              title: normalized.title,
+              artist: artistName,
+              album: albumName,
+              artwork: artworkUrl ? [{ src: artworkUrl, sizes: '512x512', type: 'image/jpeg' }] : [],
+            });
+          } catch { }
         }
       },
 
       setQueue: (queue) => set({ queue: sanitizeQueueTracks(queue) }),
-      
+
       addToQueue: (track) => {
         const queue = get().queue;
         if (!queue.find((t) => t.id === track.id)) {
@@ -410,11 +425,13 @@ export const usePlaybackStore = create<PlaybackState>()(
 
       reorderQueue: (fromIndex, toIndex) => {
         const queue = [...get().queue];
+        if (fromIndex < 0 || fromIndex >= queue.length || toIndex < 0 || toIndex >= queue.length) return;
         const [moved] = queue.splice(fromIndex, 1);
+        if (!moved) return;
         queue.splice(toIndex, 0, moved);
         set({ queue });
       },
-      
+
       removeFromQueue: (trackId) => {
         set({ queue: get().queue.filter((t) => t.id !== trackId) });
       },
@@ -426,11 +443,16 @@ export const usePlaybackStore = create<PlaybackState>()(
         const rest = queue.filter((t) => t.id !== currentTrack?.id);
         for (let i = rest.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
-          [rest[i], rest[j]] = [rest[j]!, rest[i]!];
+          const current = rest[i];
+          const swap = rest[j];
+          if (current !== undefined && swap !== undefined) {
+            rest[i] = swap;
+            rest[j] = current;
+          }
         }
         set({ queue: [...head, ...rest] });
       },
-      
+
       clearQueue: () => set({ queue: [] }),
       clearHistory: () => set({ history: [] }),
 
@@ -491,8 +513,8 @@ export const usePlaybackStore = create<PlaybackState>()(
           }
 
           // Case C: Queue exhausted and pre-fetched autoplay tracks exist
-          if (autoplayEnabled && autoplayQueue.length > 0) {
-            const [nextAutoplayTrack, ...remainingAutoplay] = autoplayQueue;
+          const [nextAutoplayTrack, ...remainingAutoplay] = autoplayQueue;
+          if (autoplayEnabled && nextAutoplayTrack) {
             set({ autoplayQueue: remainingAutoplay, lastAutoplayTrackId: nextAutoplayTrack.id });
             const newQueue = [...queue, nextAutoplayTrack];
             set({ queue: newQueue });
@@ -565,23 +587,41 @@ export const usePlaybackStore = create<PlaybackState>()(
       setRepeatMode: (repeatMode) => set({ repeatMode }),
       setPlaybackRate: (playbackRate) => set({ playbackRate }),
 
-      cacheStreamSource: (trackId, sourceId) => {
+      cacheStreamSource: (trackId, sourceId, durationSec) => {
         set((state) => ({
           streamCache: { ...state.streamCache, [trackId]: sourceId },
+          streamCacheDur: {
+            ...state.streamCacheDur,
+            [trackId]: durationSec && durationSec > 0 ? Math.round(durationSec) : 0,
+          },
         }));
       },
 
       prefetchStream: async (track) => {
         if (!track || !track.id) return;
         const state = get();
-        if (track.sourceId || state.streamCache[track.id]) return;
+        const durSec = Math.round(track.duration || (track.durationMs || 0) / 1000) || 0;
+        const cachedId = state.streamCache[track.id];
+        const cachedDur = state.streamCacheDur?.[track.id] || 0;
+        const cacheValid =
+          Boolean(cachedId) &&
+          (durSec <= 0 || (cachedDur > 0 && Math.abs(cachedDur - durSec) <= 15));
+        if (track.sourceId || cacheValid) return;
 
-        const artistStr = typeof track.artist === 'object' ? (track.artist as any)?.name : track.artist || '';
+        const artistStr =
+          typeof track.artist === 'object' && track.artist !== null
+            ? track.artist.name
+            : track.artist || '';
 
         try {
-          const res = await fetch(
-            `/api/youtube/search?q=${encodeURIComponent(`${track.title} ${artistStr}`)}&title=${encodeURIComponent(track.title)}&artist=${encodeURIComponent(artistStr)}&trackId=${encodeURIComponent(track.id)}`
-          );
+          const qp = new URLSearchParams({
+            q: `${track.title} ${artistStr}`.trim(),
+            title: track.title,
+            artist: artistStr,
+            trackId: track.id,
+            ...(durSec > 0 ? { durationSec: String(durSec) } : {}),
+          });
+          const res = await fetch(`/api/youtube/search?${qp.toString()}`);
           const data = await res.json();
           const vid =
             data.videoId ||
@@ -590,17 +630,22 @@ export const usePlaybackStore = create<PlaybackState>()(
             (Array.isArray(data) && data[0]?.id) ||
             data.items?.[0]?.id?.videoId;
           if (vid) {
-            get().cacheStreamSource(track.id, vid);
+            get().cacheStreamSource(track.id, vid, durSec);
           }
-        } catch {}
+        } catch { }
       },
 
       playTrack: (track, newQueue) => {
         const state = get();
         let targetTrack = { ...track };
+        const durSec = Math.round(targetTrack.duration || (targetTrack.durationMs || 0) / 1000) || 0;
         const cachedSourceId = state.streamCache[track.id];
-        
-        if (!targetTrack.sourceId && cachedSourceId) {
+        const cachedDur = state.streamCacheDur?.[track.id] || 0;
+        const cacheMatchesDuration =
+          Boolean(cachedSourceId) &&
+          (durSec <= 0 || (cachedDur > 0 && Math.abs(cachedDur - durSec) <= 15));
+
+        if (!targetTrack.sourceId && cachedSourceId && cacheMatchesDuration) {
           targetTrack.sourceId = cachedSourceId;
         }
 
@@ -623,14 +668,70 @@ export const usePlaybackStore = create<PlaybackState>()(
 
         const activeQueue = newQueue || state.queue;
         const currentIndex = activeQueue.findIndex((t) => t.id === targetTrack.id);
-        if (currentIndex >= 0 && currentIndex + 1 < activeQueue.length) {
-          get().prefetchStream(activeQueue[currentIndex + 1]);
+        const nextCandidate = currentIndex >= 0 ? activeQueue[currentIndex + 1] : undefined;
+        if (nextCandidate) {
+          get().prefetchStream(nextCandidate);
         }
       },
     }),
     {
       name: 'neotunes-playback-storage',
+      version: 3,
       storage: createJSONStorage(() => safeStateStorage),
+      migrate: (persistedState: unknown, version: number) => {
+        if (persistedState && typeof persistedState === 'object' && version < 3) {
+          const persisted = persistedState as {
+            streamCache?: Record<string, string>;
+            queue?: unknown;
+            history?: unknown;
+            [key: string]: unknown;
+          };
+          const staleDerivedIds = new Set<string>(Object.keys(persisted.streamCache || {}));
+          const stripStaleDerivedSourceId = (t: Track): Track => {
+            if (!t || typeof t !== 'object') return t;
+            const id = String(t.id || '');
+            const isNativeYouTube =
+              t.source === 'youtube' ||
+              id.startsWith('yt_') ||
+              id.startsWith('ytm_') ||
+              id.startsWith('yt-');
+            const isDirectProvider =
+              t.source === 'local' ||
+              t.source === 'cloud' ||
+              t.source === 'addon' ||
+              t.source === 'audius';
+            if (isNativeYouTube || isDirectProvider) return t;
+            const hasElevenCharYtSource =
+              typeof t.sourceId === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(t.sourceId);
+            const isCatalogTrack =
+              ['spotify', 'jiosaavn', 'deezer', 'itunes', 'musicbrainz', 'stream', 'other'].includes(
+                String(t.source || '')
+              ) ||
+              id.startsWith('jio_') ||
+              id.startsWith('dz_') ||
+              id.startsWith('itunes_') ||
+              id.startsWith('spotify:');
+            // playTrack bakes streamCache[track.id] into track.sourceId, so catalog tracks
+            // (and any cached trackId) holding an 11-char YT ID must be cleared to safely revalidate
+            if (hasElevenCharYtSource && (isCatalogTrack || staleDerivedIds.has(id))) {
+              return { ...t, sourceId: '' };
+            }
+            return t;
+          };
+          return {
+            ...persisted,
+            streamCache: {},
+            streamCacheDur: {},
+            queue: Array.isArray(persisted.queue)
+              ? (persisted.queue as Track[]).map(stripStaleDerivedSourceId)
+              : [],
+            history: Array.isArray(persisted.history)
+              ? (persisted.history as Track[]).map(stripStaleDerivedSourceId)
+              : [],
+          };
+        }
+        return persistedState as PlaybackState;
+      },
       partialize: (state) => ({
         queue: state.queue,
         history: state.history,
@@ -638,6 +739,7 @@ export const usePlaybackStore = create<PlaybackState>()(
         repeatMode: state.repeatMode,
         shuffle: state.shuffle,
         streamCache: state.streamCache,
+        streamCacheDur: state.streamCacheDur,
         crossfade: state.crossfade,
         eqPreset: state.eqPreset,
         eqGains: state.eqGains,

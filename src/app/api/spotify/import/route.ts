@@ -782,6 +782,36 @@ async function resolveSingleTrack(q: ParsedImportTrack): Promise<ResolvedImportR
   const best = ranked[0]!;
   const bestTrack: Track = { ...best.track };
 
+  // Preserve clean imported metadata when matched to a noisy raw YouTube video title
+  // (keeps player display crisp and enables accurate lyrics lookup)
+  const rawTitleLooksNoisy =
+    best.isYtVideo ||
+    bestTrack.title.includes('|') ||
+    bestTrack.title.length > Math.max(60, q.title.length * 1.8);
+  if (q.title.trim() && rawTitleLooksNoisy) {
+    bestTrack.title = q.title.trim();
+  }
+  if (q.artist.trim() && q.artist.toLowerCase() !== 'various artists' && best.isYtVideo) {
+    bestTrack.artist = q.artist.trim();
+    bestTrack.artists = q.artist
+      .split(/\s*(?:,|&|\bfeat\.?|\bft\.?)\s*/i)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (bestTrack.artists.length === 0) bestTrack.artists = [q.artist.trim()];
+  }
+  if (
+    q.album?.trim() &&
+    (!bestTrack.album ||
+      (typeof bestTrack.album === 'string' && bestTrack.album === 'Single') ||
+      best.isYtVideo)
+  ) {
+    bestTrack.album = q.album.trim();
+  }
+  if (q.durationSec && q.durationSec > 0 && (!bestTrack.duration || best.isYtVideo)) {
+    bestTrack.duration = q.durationSec;
+    bestTrack.durationMs = q.durationSec * 1000;
+  }
+
   // Prefer crisp square Spotify/Deezer album cover over 16:9 letterboxed YouTube video thumbnails
   if (q.coverUrl && (best.isYtVideo || !bestTrack.artworkUrl)) {
     bestTrack.artworkUrl = q.coverUrl;

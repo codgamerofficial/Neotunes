@@ -17,7 +17,7 @@ export default function SidebarHeader({
 }: SidebarHeaderProps) {
   return (
     <div
-      className={`h-14 flex items-center border-b border-[var(--labelDivider)] select-none shrink-0 transition-all duration-200 ${
+      className={`h-[60px] flex items-center border-b border-[var(--labelDivider)] select-none shrink-0 transition-all duration-200 ${
         isOpen ? 'px-4 justify-between' : 'px-2 justify-center'
       }`}
     >

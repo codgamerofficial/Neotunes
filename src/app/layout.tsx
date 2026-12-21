@@ -51,7 +51,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`dark ${dmSans.variable} ${geistMono.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning className={`dark ${dmSans.variable} ${geistMono.variable}`}>
       <body className="font-sans antialiased bg-[var(--pageBG,#1f1f1f)] text-[var(--systemPrimary,#ffffffeb)]">
         <QueryProvider>
           <ThemeProvider

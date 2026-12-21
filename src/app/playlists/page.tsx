@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ListMusic, Plus, Play, Trash2, X, Sparkles, Image as ImageIcon, Music, Check, DownloadCloud } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
+import { likedSongsService } from '@/services/likedSongsService';
 
 interface Playlist {
   id: string;
@@ -19,7 +20,7 @@ const DEFAULT_PLAYLISTS: Playlist[] = [
   { id: 'chill-hits', title: 'Chill Hits', desc: 'Kick back with the softest pop & lo-fi beats.', count: '50 songs', coverUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500&q=80' },
   { id: 'workout-mix', title: 'Workout Mix', desc: '140+ BPM driving electronic & hip-hop beats.', count: '30 songs', coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=500&q=80' },
   { id: 'lo-fi-vibes', title: 'Lo-Fi Vibes', desc: 'Ambient instrumental study beats for deep focus.', count: '40 songs', coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&q=80' },
-  { id: 'my-favorites', title: 'My Favorites', desc: 'Your personal top played tracks & saved jams.', count: '25 songs', coverUrl: 'https://images.unsplash.com/photo-1506157786151-b8491531f063?w=500&q=80' },
+  { id: 'my-favorites', title: 'My Favorites', desc: 'Your personal top played tracks & saved jams.', count: '0 songs', coverUrl: 'https://images.unsplash.com/photo-1506157786151-b8491531f063?w=500&q=80' },
   { id: 'bollywood-classics', title: 'Bollywood Classics', desc: 'Timeless melodies from romantic Hindi cinema.', count: '65 songs', coverUrl: 'https://images.unsplash.com/photo-1498038432885-c6f3f1b912ee?w=500&q=80' },
   { id: 'top-50-global', title: 'Top 50 Global', desc: 'The most played songs in the world right now.', count: '50 songs', coverUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&q=80' },
 ];
@@ -64,6 +65,26 @@ export default function PlaylistsPage() {
         setPlaylists([...Array.from(mergedMap.values()), ...DEFAULT_PLAYLISTS]);
       }
     } catch {}
+
+    let active = true;
+    const syncLikedCount = () => {
+      likedSongsService
+        .getLikedTracks()
+        .then((liked) => {
+          if (!active) return;
+          const label = `${liked.length} ${liked.length === 1 ? 'song' : 'songs'}`;
+          setPlaylists((prev) =>
+            prev.map((p) => (p.id === 'my-favorites' ? { ...p, count: label } : p))
+          );
+        })
+        .catch(() => {});
+    };
+    syncLikedCount();
+    window.addEventListener('neotunes_liked_change', syncLikedCount);
+    return () => {
+      active = false;
+      window.removeEventListener('neotunes_liked_change', syncLikedCount);
+    };
   }, []);
 
   const triggerConfetti = () => {
@@ -202,7 +223,7 @@ export default function PlaylistsPage() {
         {playlists.map((pl) => (
           <motion.div
             key={pl.id}
-            onClick={() => router.push(`/playlists/${pl.id}`)}
+            onClick={() => router.push(pl.id === 'my-favorites' ? '/liked' : `/playlists/${pl.id}`)}
             whileHover={{ y: -4 }}
             className="relative p-4 rounded-3xl border cursor-pointer transition-all space-y-3 group backdrop-blur-xl"
             style={{ backgroundColor: 'var(--surface-glass)', borderColor: 'var(--border-subtle)' }}

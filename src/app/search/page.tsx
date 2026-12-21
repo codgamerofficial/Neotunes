@@ -135,6 +135,9 @@ function SearchContent() {
   const requestIdRef = useRef<number>(0);
   const abortControllerRef = useRef<AbortController | null>(null);
   const suggestionsAbortRef = useRef<AbortController | null>(null);
+  const suggestionsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dismissedSuggestionsForRef = useRef<string>('');
+  const lastDispatchedQueryRef = useRef<string>('');
 
   // Load recent searches from localStorage
   useEffect(() => {
@@ -304,6 +307,9 @@ function SearchContent() {
     }
 
     const timer = setTimeout(async () => {
+      if (dismissedSuggestionsForRef.current === trimmed.toLowerCase()) {
+        return;
+      }
       if (suggestionsAbortRef.current) {
         suggestionsAbortRef.current.abort();
       }
@@ -349,6 +355,9 @@ function SearchContent() {
           ...base,
           ...ytmItems.filter((y) => !seen.has((y.title || '').toLowerCase())),
         ].slice(0, 8);
+        if (dismissedSuggestionsForRef.current === trimmed.toLowerCase()) {
+          return;
+        }
         setSuggestions(combined);
         setSuggestedCorrection(sug.didYouMean ? sug.correctedQuery : null);
         setShowSuggestions(combined.length > 0 || Boolean(sug.didYouMean));
@@ -358,8 +367,12 @@ function SearchContent() {
         }
       }
     }, 120);
+    suggestionsTimerRef.current = timer;
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (suggestionsTimerRef.current === timer) suggestionsTimerRef.current = null;
+    };
   }, [inputQuery]);
 
   // Main search debounce (180ms)
@@ -369,6 +382,7 @@ function SearchContent() {
     const normResolved = normalizeString(resolvedQuery);
 
     if (!trimmedInput) {
+      lastDispatchedQueryRef.current = '';
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
@@ -378,12 +392,18 @@ function SearchContent() {
       return;
     }
 
+    // Avoid firing duplicate searches when handleSelectQuery or URL sync already dispatched this exact query
+    if (normInput === normalizeString(lastDispatchedQueryRef.current)) {
+      return;
+    }
+
     // Immediately mark as loading if user typed a different query than what is displayed
     if (normInput !== normResolved) {
       setIsLoading(true);
     }
 
     const timer = setTimeout(() => {
+      lastDispatchedQueryRef.current = trimmedInput;
       performSearch(trimmedInput);
     }, 180);
 
@@ -396,12 +416,23 @@ function SearchContent() {
   useEffect(() => {
     if (initialQuery && initialQuery !== lastSyncedInitialQueryRef.current) {
       lastSyncedInitialQueryRef.current = initialQuery;
+      lastDispatchedQueryRef.current = initialQuery;
       setInputQuery(initialQuery);
       performSearch(initialQuery);
     }
   }, [initialQuery, performSearch]);
 
   const handleSelectQuery = (term: string) => {
+    const clean = term.trim();
+    dismissedSuggestionsForRef.current = clean.toLowerCase();
+    lastDispatchedQueryRef.current = clean;
+    if (suggestionsTimerRef.current) {
+      clearTimeout(suggestionsTimerRef.current);
+      suggestionsTimerRef.current = null;
+    }
+    if (suggestionsAbortRef.current) {
+      suggestionsAbortRef.current.abort();
+    }
     setInputQuery(term);
     setShowSuggestions(false);
     inputRef.current?.blur();
@@ -517,7 +548,10 @@ function SearchContent() {
               aria-controls="search-suggestions-dropdown"
               aria-autocomplete="list"
               value={inputQuery}
-              onChange={(e) => setInputQuery(e.target.value)}
+              onChange={(e) => {
+                dismissedSuggestionsForRef.current = '';
+                setInputQuery(e.target.value);
+              }}
               onFocus={() => {
                 if (suggestions.length > 0) setShowSuggestions(true);
               }}
@@ -539,7 +573,7 @@ function SearchContent() {
                   }
                 }
               }}
-              placeholder="Artists, Songs, Lyrics and More"
+              placeholder="Artists, Songs, Lyrics & More"
               className="w-full pl-10 pr-10 py-2.5 sm:py-3.5 rounded-full ios-glass-capsule focus:ring-2 focus:ring-[var(--keyColor)]/30 text-[13px] sm:text-sm font-medium outline-none transition-all placeholder:text-[var(--systemSecondary)]"
               style={{ color: 'var(--systemPrimary)' }}
             />
@@ -553,6 +587,8 @@ function SearchContent() {
                 <button
                   type="button"
                   onClick={() => {
+                    lastDispatchedQueryRef.current = '';
+                    dismissedSuggestionsForRef.current = '';
                     setInputQuery('');
                     setResolvedQuery('');
                     setShowSuggestions(false);
@@ -740,7 +776,7 @@ function SearchContent() {
               <div
                 role="tablist"
                 aria-label="Filter by language"
-                className="flex items-center justify-start gap-2 overflow-x-auto scrollbar-none py-1 px-1 touch-pan-x flex-nowrap"
+                className="flex items-center justify-start gap-2 overflow-x-auto scrollbar-none py-1 px-1 touch-pan-x flex-nowrap md:flex-wrap md:overflow-visible"
               >
                 {LANGUAGE_PILLS.map((lang) => {
                   const isSelected = selectedLanguage === lang.id;
@@ -774,7 +810,7 @@ function SearchContent() {
               <div
                 role="tablist"
                 aria-label="Filter by mood and version"
-                className="flex items-center justify-start gap-2 overflow-x-auto scrollbar-none py-1 px-1 touch-pan-x flex-nowrap"
+                className="flex items-center justify-start gap-2 overflow-x-auto scrollbar-none py-1 px-1 touch-pan-x flex-nowrap md:flex-wrap md:overflow-visible"
               >
                 {MOOD_PILLS.map((m) => {
                   const isSelected = selectedMood === m.id;

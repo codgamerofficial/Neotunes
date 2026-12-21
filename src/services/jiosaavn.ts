@@ -36,43 +36,138 @@ function tokenize(text: string): string[] {
     .filter((w) => w.length >= 2);
 }
 
+const SURNAME_ONLY_BLOCK_NOTE = true;
+
+function normalizeCompactArtist(raw: string): string {
+  return decodeHTMLEntities(String(raw || ''))
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\btopic\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, '')
+    .trim();
+}
+
+function splitArtistCandidates(raw: string): string[] {
+  return decodeHTMLEntities(String(raw || ''))
+    .split(/\s*(?:,|&|\/|\||•|\band\b|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bwith\b|\bx\b)\s*/i)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 2 && !['youtube', 'various artists', 'unknown artist', 'artist'].includes(s.toLowerCase()));
+}
+
+export function hasStrictArtistMatch(queryArtist: string, candArtists: string, allowInTitleFallback = ''): boolean {
+  const qList = splitArtistCandidates(queryArtist);
+  if (qList.length === 0) return true; // Caller provided no artist to check
+
+  const cList = splitArtistCandidates(candArtists);
+  const candCompactAll = normalizeCompactArtist(`${candArtists} ${allowInTitleFallback}`);
+  const candWords = new Set(normalizeMatchText(`${candArtists} ${allowInTitleFallback}`).split(' ').filter(Boolean));
+  void SURNAME_ONLY_BLOCK_NOTE;
+
+  for (const qArt of qList) {
+    const qCompact = normalizeCompactArtist(qArt);
+    const qWords = normalizeMatchText(qArt).split(' ').filter((w) => w.length >= 2);
+    if (!qCompact) continue;
+
+    // 1. Exact full artist name match inside candidate artist list
+    if (cList.some((c) => normalizeCompactArtist(c) === qCompact)) return true;
+
+    // 2. Full compact artist name containment (prevents "Sagar Ghosh" matching "Japamala Ghosh"!)
+    if (qCompact.length >= 4 && candCompactAll.includes(qCompact)) return true;
+
+    // 3. Multi-word artist: ALL significant words must appear (prevents surname-only collisions!)
+    if (qWords.length >= 2 && qWords.every((w) => candWords.has(w))) return true;
+  }
+
+  return false;
+}
+
+export function stripPipeMetadata(rawTitle: string): string {
+  const base = decodeHTMLEntities(String(rawTitle || '')).trim();
+  const pipeParts = base.split(/\s*\|\s*/);
+  return (pipeParts[0] || base).trim();
+}
+
+function escapeSaavnRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hasBoundedSaavnVariant(text: string, flag: string): boolean {
+  const lower = String(text || '').toLowerCase();
+  const check = (term: string) =>
+    new RegExp(`(?:^|[^a-z0-9])${escapeSaavnRegex(term)}(?:[^a-z0-9]|$)`, 'i').test(lower);
+  if (check(flag)) return true;
+  if (flag === 'lo-fi') return check('lofi');
+  if (flag === 'lofi') return check('lo-fi');
+  return false;
+}
+
 export function isCleanOriginalAudioMatch(
   queryTitle: string,
   queryArtist: string,
   candSong: string,
-  candArtists: string
+  candArtists: string,
+  options?: { expectedDurationSec?: number; candDurationSec?: number; maxDurationDiffSec?: number }
 ): boolean {
-  const normQ = normalizeMatchText(queryTitle);
-  const normC = normalizeMatchText(candSong);
+  const fullQueryTitle = decodeHTMLEntities(String(queryTitle || ''));
+  const fullCandTitle = decodeHTMLEntities(String(candSong || ''));
+  const qBase = stripPipeMetadata(fullQueryTitle);
+  const cBase = stripPipeMetadata(fullCandTitle);
+  const normQ = normalizeMatchText(qBase);
+  const normC = normalizeMatchText(cBase);
   if (!normQ || !normC) return false;
 
-  const variantFlags = ['remix', 'lofi', 'lo-fi', 'slowed', 'reverb', '8d', 'cover', 'karaoke', 'instrumental'];
+  // Retain full titles for bounded variant checks so labels after "|" are preserved
+  // while substrings in artist names (e.g. Olivia, Flipp) never trigger false rejections
+  const variantFlags = [
+    'remix', 'remake', 'lofi', 'lo-fi', 'slowed', 'reverb', '8d', 'cover',
+    'karaoke', 'instrumental', 'acoustic', 'unplugged', 'sped up', 'nightcore',
+    'flip', 'bootleg', 'mashup', 'rework', 'tribute', 'parody', 'type beat',
+    'ai cover', 'phonk', 'live', 'concert',
+  ];
+  const requireIfQueryHas = new Set([
+    'remix', 'lofi', 'lo-fi', 'slowed', 'reverb', 'cover', 'karaoke',
+    'instrumental', 'acoustic', 'unplugged', 'sped up', 'nightcore', 'phonk', 'live',
+  ]);
   for (const flag of variantFlags) {
-    if (candSong.toLowerCase().includes(flag) && !queryTitle.toLowerCase().includes(flag)) {
+    const qHas = hasBoundedSaavnVariant(fullQueryTitle, flag);
+    const cHas = hasBoundedSaavnVariant(fullCandTitle, flag);
+    if (cHas && !qHas) return false;
+    if (qHas && !cHas && requireIfQueryHas.has(flag)) return false;
+  }
+
+  const qTokens = tokenize(qBase);
+  const cTokens = new Set(tokenize(cBase));
+  const matched = qTokens.filter((t) => cTokens.has(t)).length;
+  const titleRatio = qTokens.length > 0 ? matched / qTokens.length : 0;
+
+  if (titleRatio < 0.78 && normC !== normQ && !normC.includes(normQ) && !normQ.includes(normC)) {
+    return false;
+  }
+
+  // Reject extra unrelated words on short titles (e.g. "Wavy" vs "Wavy Days")
+  if (qTokens.length === 1 && cTokens.size > 2 && normC !== normQ) {
+    return false;
+  }
+
+  // STRICT artist verification — NEVER skip just because titleRatio === 1!
+  if (!hasStrictArtistMatch(queryArtist, candArtists)) {
+    return false;
+  }
+
+  // Duration parity guard when both durations are known
+  const maxDiff = options?.maxDurationDiffSec ?? 12;
+  if (
+    options?.expectedDurationSec &&
+    options.expectedDurationSec > 20 &&
+    options.candDurationSec &&
+    options.candDurationSec > 20
+  ) {
+    if (Math.abs(options.expectedDurationSec - options.candDurationSec) > maxDiff) {
       return false;
     }
   }
 
-  const qTokens = tokenize(queryTitle);
-  const cTokens = new Set(tokenize(candSong));
-  const matched = qTokens.filter((t) => cTokens.has(t)).length;
-  const titleRatio = qTokens.length > 0 ? matched / qTokens.length : 0;
-
-  if (titleRatio < 0.72 && !normC.includes(normQ) && !normQ.includes(normC)) {
-    return false;
-  }
-
-  const cleanArtist = normalizeMatchText(queryArtist);
-  if (cleanArtist && !['youtube', 'various artists', 'unknown artist'].includes(cleanArtist)) {
-    const aTokens = tokenize(queryArtist);
-    const candArtNorm = normalizeMatchText(candArtists);
-    if (aTokens.length > 0) {
-      const artistHit = aTokens.some((t) => t.length >= 3 && candArtNorm.includes(t));
-      if (!artistHit && titleRatio < 1) {
-        return false;
-      }
-    }
-  }
   return true;
 }
 
@@ -195,14 +290,22 @@ export async function resolveJioSaavnDirectStream(encryptedMediaUrl: string): Pr
 
 export async function resolveJioSaavnStreamByMeta(
   title: string,
-  artist: string
+  artist: string,
+  expectedDurationSec?: number
 ): Promise<JioSaavnStreamResult | null> {
-  const cleanTitle = normalizeMatchText(title);
+  const baseTitle = stripPipeMetadata(title);
+  const cleanTitle = normalizeMatchText(baseTitle);
   if (!cleanTitle) return null;
 
   const primaryArtistRaw = artist.split(/,|&|\bfeat\.?\b|\bft\.?\b|•|\|/i)[0]?.trim() || '';
   const cleanFullArtist = normalizeMatchText(artist);
   const cleanPrimaryArtist = normalizeMatchText(primaryArtistRaw);
+
+  // Refuse blind artist-less JioSaavn lookup when caller gave an unknown/generic artist
+  const hasRealArtist =
+    Boolean(cleanPrimaryArtist) &&
+    !['youtube', 'various artists', 'unknown artist', 'artist'].includes(cleanPrimaryArtist);
+  if (!hasRealArtist) return null;
 
   const attempts: Array<{ q: string; artistCheck: string }> = [];
   if (cleanFullArtist && !cleanFullArtist.includes('youtube')) {
@@ -211,16 +314,12 @@ export async function resolveJioSaavnStreamByMeta(
   if (cleanPrimaryArtist && cleanPrimaryArtist !== cleanFullArtist && !cleanPrimaryArtist.includes('youtube')) {
     attempts.push({ q: `${cleanTitle} ${cleanPrimaryArtist}`, artistCheck: primaryArtistRaw });
   }
-  if (attempts.length === 0) {
-    attempts.push({ q: cleanTitle, artistCheck: artist });
-  }
 
-  // Query up to top 2 attempts concurrently to eliminate sequential 6s timeout stalls
   const responses = await Promise.allSettled(
     attempts.slice(0, 2).map((a) =>
       fetchSaavnJson<{ results?: any[] }>(
-        { __call: 'search.getResults', includeMetaTags: '1', q: a.q },
-        2800
+        { __call: 'search.getResults', includeMetaTags: '1', n: '8', q: a.q },
+        3600
       )
     )
   );
@@ -232,7 +331,16 @@ export async function resolveJioSaavnStreamByMeta(
     const match = res.value.results.find((item: any) => {
       const songTitle = String(item?.song || item?.title || '');
       const singers = extractSaavnArtists(item);
-      return Boolean(item?.encrypted_media_url) && isCleanOriginalAudioMatch(title, checkArtist, songTitle, singers);
+      const rawDur = Number(item?.duration || item?.more_info?.duration || 0);
+      const candDurationSec = Number.isFinite(rawDur) && rawDur > 0 ? rawDur : undefined;
+      return (
+        Boolean(item?.encrypted_media_url) &&
+        isCleanOriginalAudioMatch(title, checkArtist, songTitle, singers, {
+          expectedDurationSec,
+          candDurationSec,
+          maxDurationDiffSec: 12,
+        })
+      );
     });
     if (match?.encrypted_media_url) {
       const stream = await resolveJioSaavnDirectStream(match.encrypted_media_url);
@@ -240,29 +348,8 @@ export async function resolveJioSaavnStreamByMeta(
     }
   }
 
-  // Fallback for YouTube re-uploads / Lo-Fi channels (e.g. "Holud Pakhi - LoFi" by "DJ Rik, BiKi" matching JioSaavn's "Holud Pakhi - LoFi" by "Cactus")
-  if (attempts[0]?.q !== cleanTitle) {
-    const titleOnlyData = await fetchSaavnJson<{ results?: any[] }>(
-      { __call: 'search.getResults', includeMetaTags: '1', q: cleanTitle },
-      2600
-    );
-    const titleResults = Array.isArray(titleOnlyData?.results) ? titleOnlyData.results : [];
-    const exactMatch = titleResults.find((item: any) => {
-      if (!item?.encrypted_media_url) return false;
-      const songTitle = String(item?.song || item?.title || '');
-      const singers = extractSaavnArtists(item);
-      const normCandTitle = normalizeMatchText(songTitle);
-      const exactTitleMatch =
-        normCandTitle === cleanTitle ||
-        (cleanTitle.split(' ').length >= 3 && normCandTitle.startsWith(cleanTitle));
-      return exactTitleMatch && isCleanOriginalAudioMatch(title, '', songTitle, singers);
-    });
-    if (exactMatch?.encrypted_media_url) {
-      const stream = await resolveJioSaavnDirectStream(exactMatch.encrypted_media_url);
-      if (stream) return stream;
-    }
-  }
-
+  // Never fall back to title-only (artist='') — doing so plays completely wrong artists
+  // (e.g. Ankita Das / Japamala Ghosh instead of Sagar Ghosh).
   return null;
 }
 

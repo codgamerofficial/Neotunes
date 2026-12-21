@@ -35,13 +35,21 @@ async function getAudiusHost(): Promise<string> {
 
 async function searchArchiveFlac(query: string) {
   try {
-    const q = `(${query}) AND mediatype:audio AND format:FLAC`;
-    const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(q)}&fl[]=identifier,title,creator,date&rows=5&output=json`;
+    const cleanQ = query.replace(/["()]/g, ' ').trim();
+    if (!cleanQ) return [];
+    const tokens = cleanQ.toLowerCase().split(/\s+/).filter((t) => t.length >= 3);
+    const q = `title:(${cleanQ}) AND mediatype:audio AND format:FLAC`;
+    const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(q)}&fl[]=identifier,title,creator,date&rows=6&output=json`;
     const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
     if (!res.ok) return [];
     const data = await res.json();
     const docs = Array.isArray(data?.response?.docs) ? data.response.docs : [];
-    return docs.map((doc: any) => {
+    return docs
+      .filter((doc: any) => {
+        const hay = `${doc.title || ''} ${Array.isArray(doc.creator) ? doc.creator.join(' ') : doc.creator || ''}`.toLowerCase();
+        return tokens.length === 0 || tokens.every((tok) => hay.includes(tok));
+      })
+      .map((doc: any) => {
       const identifier = String(doc.identifier || '');
       const artist = Array.isArray(doc.creator)
         ? String(doc.creator[0] || 'Internet Archive')

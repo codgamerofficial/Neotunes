@@ -265,6 +265,17 @@ class ListeningStatsService {
       return true;
     });
 
+    const normArtistKey = (name: string): string =>
+      (name || 'Unknown Artist')
+        .toLowerCase()
+        .replace(/\s*(?:&|,|\band\b|\bfeat\.?\b|\bft\.?\b|\bx\b)\s*/g, ', ')
+        .replace(/\s+/g, ' ')
+        .replace(/,\s*$/g, '')
+        .trim();
+
+    const normTrackKey = (entry: ReplayTrackEntry): string =>
+      `${(entry.title || '').toLowerCase().trim()}::${normArtistKey(entry.artist)}`;
+
     const tracks = new Map<string, ReplayTrackEntry>();
     const artists = new Map<string, ReplayNameEntry>();
     const albums = new Map<string, ReplayNameEntry>();
@@ -284,23 +295,27 @@ class ListeningStatsService {
         const cur = allDays.get(dk) || { ms: 0, plays: 0 };
         allDays.set(dk, { ms: cur.ms + dv.ms, plays: cur.plays + dv.plays });
       }
-      for (const [k, v] of Object.entries(b.tracks || {})) {
-        const cur = tracks.get(k);
+      for (const [, v] of Object.entries(b.tracks || {})) {
+        const tk = normTrackKey(v);
+        const cur = tracks.get(tk);
         if (cur) {
           cur.ms += v.ms;
           cur.plays += v.plays;
           cur.lastPlayedAt = Math.max(cur.lastPlayedAt, v.lastPlayedAt);
+          if (!cur.art && v.art) cur.art = v.art;
         } else {
-          tracks.set(k, { ...v });
+          tracks.set(tk, { ...v });
         }
       }
       for (const [k, v] of Object.entries(b.artists || {})) {
-        const cur = artists.get(k);
+        const ak = normArtistKey(v.name || k);
+        const cur = artists.get(ak);
         if (cur) {
           cur.ms += v.ms;
           cur.plays += v.plays;
+          if (!cur.art && v.art) cur.art = v.art;
         } else {
-          artists.set(k, { ...v });
+          artists.set(ak, { ...v });
         }
       }
       for (const [k, v] of Object.entries(b.albums || {})) {

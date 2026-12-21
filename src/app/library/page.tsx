@@ -24,6 +24,7 @@ import { NeoButton } from '@/components/ui/NeoButton';
 import { NeoTunesMark } from '@/components/navigation/NeoTuneLogo';
 import { useToast } from '@/components/ui/NeoToast';
 import { usePlaybackStore } from '@/store/playback-store';
+import { likedSongsService } from '@/services/likedSongsService';
 import { listeningStatsService, type ReplaySummary } from '@/services/neocore/listeningStats';
 import { getArtistName } from '@/types';
 
@@ -92,22 +93,12 @@ export default function LibraryPage() {
     },
   });
 
-  // Fetch Liked Songs
+  // Fetch Liked Songs (unified with likedSongsService so guest localStorage matches /liked)
   const { data: likedData } = useQuery({
     queryKey: ['liked-songs-count'],
     queryFn: async () => {
-      try {
-        const res = await fetch('/api/liked');
-        if (res.ok) return res.json();
-      } catch {}
-      try {
-        const raw = localStorage.getItem('neotunes_liked_tracks_data');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) return { tracks: parsed };
-        }
-      } catch {}
-      return { tracks: [] };
+      const tracks = await likedSongsService.getLikedTracks();
+      return { tracks };
     },
   });
 

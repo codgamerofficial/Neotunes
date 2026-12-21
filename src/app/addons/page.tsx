@@ -120,7 +120,9 @@ export default function AddonsPage() {
               NeoTunes Content Addons
             </h1>
             <p className="text-xs sm:text-sm font-medium" style={{ color: 'var(--textSecondary)' }}>
-              Connect NeoTunes Open-Addon lossless FLAC/AAC stream addons via NeoTunes&apos; built-in `/api/addon` proxy — no browser extension required.
+              Connect NeoTunes Open-Addon lossless FLAC/AAC stream addons via NeoTunes&apos; built-in{' '}
+              <code className="px-1.5 py-0.5 rounded bg-white/10 text-[11px] font-mono">/api/addon</code>{' '}
+              proxy — no browser extension required.
             </p>
           </div>
 
@@ -181,7 +183,11 @@ export default function AddonsPage() {
             )}
           </form>
           <p className="text-[11px]" style={{ color: 'var(--textSecondary)' }}>
-            Compatible with standard NeoTunes addon endpoints (`/manifest.json`, `/search?q=...`, `/stream/:id`). Enabled addons are queried in top-to-bottom priority during playback resolution and Search.
+            Compatible with standard NeoTunes addon endpoints (
+            <code className="px-1 py-0.5 rounded bg-white/10 font-mono text-[10px]">/manifest.json</code>,{' '}
+            <code className="px-1 py-0.5 rounded bg-white/10 font-mono text-[10px]">/search?q=...</code>,{' '}
+            <code className="px-1 py-0.5 rounded bg-white/10 font-mono text-[10px]">/stream/:id</code>
+            ). Enabled addons are queried in top-to-bottom priority during playback resolution and Search.
           </p>
         </NeoCard>
 

@@ -541,11 +541,12 @@ function AuthContent() {
                 <span>Continue with Google</span>
               </button>
 
-              <div className="relative flex items-center justify-center">
-                <div className="w-full border-t border-white/10" />
-                <span className="px-3 text-[10px] font-mono uppercase tracking-[0.2em] text-white/40 bg-[#0D1018]">
+              <div className="relative flex items-center gap-3">
+                <div className="h-px flex-1 bg-white/10" />
+                <span className="shrink-0 whitespace-nowrap text-[10px] font-mono uppercase tracking-[0.2em] text-white/45">
                   or email
                 </span>
+                <div className="h-px flex-1 bg-white/10" />
               </div>
             </>
           )}
