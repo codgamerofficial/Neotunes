@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ListMusic, Plus, Play, Trash2, X, Sparkles, Image as ImageIcon, Music, Check } from 'lucide-react';
+import { ListMusic, Plus, Play, Trash2, X, Sparkles, Image as ImageIcon, Music, Check, DownloadCloud } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 
@@ -175,13 +175,26 @@ export default function PlaylistsPage() {
           <p className="text-sm mt-1" style={{ color: 'var(--textSecondary)' }}>Explore your curated mixes, collaborative playlists, and saved albums.</p>
         </div>
 
-        <button
-          onClick={() => setIsModalOpen(true)}
-          className="flex items-center gap-2 px-5 py-3 rounded-full font-bold text-xs shadow-lg hover:scale-105 transition-transform cursor-pointer"
-          style={{ backgroundColor: 'var(--keyColor)', color: 'var(--keyOnColor)' }}
-        >
-          <Plus className="h-4 w-4" /> Create Playlist
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={() => router.push('/spotify')}
+            className="flex items-center gap-2 px-4 py-3 rounded-full font-bold text-xs border hover:bg-white/10 transition-colors cursor-pointer"
+            style={{
+              backgroundColor: 'var(--surface-glass)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--systemPrimary)',
+            }}
+          >
+            <DownloadCloud className="h-4 w-4" style={{ color: 'var(--keyColor)' }} /> Import Playlist
+          </button>
+          <button
+            onClick={() => setIsModalOpen(true)}
+            className="flex items-center gap-2 px-5 py-3 rounded-full font-bold text-xs shadow-lg hover:scale-105 transition-transform cursor-pointer"
+            style={{ backgroundColor: 'var(--keyColor)', color: 'var(--keyOnColor)' }}
+          >
+            <Plus className="h-4 w-4" /> Create Playlist
+          </button>
+        </div>
       </div>
 
       {/* Playlist Grid */}
