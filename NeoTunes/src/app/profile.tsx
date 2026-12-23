@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ACCENT_PRESETS, COLORS } from '@/constants/design';
@@ -56,6 +57,12 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(250, 88, 106, 0.14)', 'rgba(0, 229, 255, 0.08)', 'transparent']}
+        locations={[0, 0.35, 1]}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 240 }}
+      />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.topRow}>

@@ -36,6 +36,7 @@ interface PersistedSlice {
   autoplay: boolean;
   volume: number;
   lyricsOffsetMs: number;
+  lyricsOffsetsByTrack: Record<string, number>;
   profile: UserProfile;
 }
 
@@ -57,6 +58,7 @@ interface PlayerState extends PersistedSlice {
   lyrics: LyricLine[];
   lyricsProvider: string | null;
   lyricsSynced: boolean;
+  lyricsTimingKind: 'syllable' | 'line' | 'plain';
   lyricsLoading: boolean;
   sleepTimerEndAt: number | null;
   sleepEndOfTrack: boolean;
@@ -121,10 +123,13 @@ let persistTimeoutId: ReturnType<typeof setTimeout> | null = null;
 let activePlaySession = 0;
 const recoveryCountByTrack = new Map<string, number>();
 const lastUrlByTrack = new Map<string, string>();
+const lyricsDurationRetried = new Set<string>();
 
 function persistSlice(state: PlayerState) {
   if (persistTimeoutId) clearTimeout(persistTimeoutId);
   persistTimeoutId = setTimeout(() => {
+    // Cap per-track sync offsets to last 80 entries
+    const offsetEntries = Object.entries(state.lyricsOffsetsByTrack || {}).slice(-80);
     const payload: PersistedSlice = {
       history: state.history.slice(0, 40),
       likedTracks: state.likedTracks,
@@ -137,6 +142,7 @@ function persistSlice(state: PlayerState) {
       autoplay: state.autoplay,
       volume: state.volume,
       lyricsOffsetMs: state.lyricsOffsetMs,
+      lyricsOffsetsByTrack: Object.fromEntries(offsetEntries),
       profile: state.profile,
     };
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(payload)).catch(() => {});
@@ -213,6 +219,37 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         ...(status.error ? { streamError: status.error, isLoadingStream: false } : {}),
       });
 
+      // If real audio duration differs meaningfully from catalog metadata and lyrics are missing/plain, re-fetch once
+      if (
+        s.currentTrack &&
+        status.duration > 10 &&
+        !s.lyricsLoading &&
+        (!s.lyricsSynced || s.lyrics.length === 0) &&
+        !lyricsDurationRetried.has(s.currentTrack.id) &&
+        Math.abs(status.duration - (s.currentTrack.durationSec || 0)) > 10
+      ) {
+        const retriedTrack = { ...s.currentTrack, durationSec: Math.round(status.duration) };
+        const sessionAtRetry = activePlaySession;
+        lyricsDurationRetried.add(retriedTrack.id);
+        fetchTrackLyrics(retriedTrack, true)
+          .then((res) => {
+            if (
+              get().currentTrack?.id === retriedTrack.id &&
+              activePlaySession === sessionAtRetry &&
+              res.lines.length > 0 &&
+              (res.isSynced || get().lyrics.length === 0)
+            ) {
+              set({
+                lyrics: res.lines,
+                lyricsProvider: res.providerLabel,
+                lyricsSynced: res.isSynced,
+                lyricsTimingKind: res.timingKind,
+              });
+            }
+          })
+          .catch(() => {});
+      }
+
       if (status.didJustFinish) {
         if (s.sleepEndOfTrack) {
           nativeAudioEngine.pause();
@@ -242,6 +279,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     autoplay: true,
     volume: 1.0,
     lyricsOffsetMs: 0,
+    lyricsOffsetsByTrack: {},
     profile: DEFAULT_PROFILE,
 
     currentTrack: null,
@@ -260,6 +298,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     lyrics: [],
     lyricsProvider: null,
     lyricsSynced: false,
+    lyricsTimingKind: 'plain',
     lyricsLoading: false,
     sleepTimerEndAt: null,
     sleepEndOfTrack: false,
@@ -290,7 +329,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
             spatialMode: parsed.spatialMode ?? true,
             autoplay: parsed.autoplay ?? true,
             volume: typeof parsed.volume === 'number' ? parsed.volume : 1.0,
-            lyricsOffsetMs: typeof parsed.lyricsOffsetMs === 'number' ? parsed.lyricsOffsetMs : 0,
+            lyricsOffsetMs: 0,
+            lyricsOffsetsByTrack:
+              parsed.lyricsOffsetsByTrack && typeof parsed.lyricsOffsetsByTrack === 'object'
+                ? parsed.lyricsOffsetsByTrack
+                : {},
             profile: restoredProfile,
             hydrated: true,
           });
@@ -329,6 +372,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
           : [track, ...prev.queue.slice(0, 29)];
       const idx = Math.max(0, baseQueue.findIndex((t) => t.id === track.id));
       const nextHistory = [track, ...prev.history.filter((t) => t.id !== track.id)].slice(0, 40);
+      const trackSavedOffset = prev.lyricsOffsetsByTrack[track.id] ?? 0;
 
       set({
         currentTrack: track,
@@ -344,6 +388,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         lyrics: [],
         lyricsProvider: null,
         lyricsSynced: false,
+        lyricsTimingKind: 'plain',
+        lyricsOffsetMs: trackSavedOffset,
         lyricsLoading: true,
       });
       persistSlice(get());
@@ -356,6 +402,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
               lyrics: res.lines,
               lyricsProvider: res.providerLabel,
               lyricsSynced: res.isSynced,
+              lyricsTimingKind: res.timingKind,
               lyricsLoading: false,
             });
           }
@@ -513,6 +560,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
             lyrics: res.lines,
             lyricsProvider: res.providerLabel,
             lyricsSynced: res.isSynced,
+            lyricsTimingKind: res.timingKind,
             lyricsLoading: false,
           });
           if (res.lines.length === 0) {
@@ -707,14 +755,27 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     },
 
     adjustLyricsOffset: (deltaMs) => {
-      set((s) => ({
-        lyricsOffsetMs: Math.max(-5000, Math.min(5000, s.lyricsOffsetMs + deltaMs)),
-      }));
+      set((s) => {
+        const nextOffset = Math.max(-5000, Math.min(5000, s.lyricsOffsetMs + deltaMs));
+        const trackId = s.currentTrack?.id;
+        return {
+          lyricsOffsetMs: nextOffset,
+          lyricsOffsetsByTrack: trackId
+            ? { ...s.lyricsOffsetsByTrack, [trackId]: nextOffset }
+            : s.lyricsOffsetsByTrack,
+        };
+      });
       persistSlice(get());
     },
 
     resetLyricsOffset: () => {
-      set({ lyricsOffsetMs: 0 });
+      set((s) => {
+        const trackId = s.currentTrack?.id;
+        if (!trackId) return { lyricsOffsetMs: 0 };
+        const copy = { ...s.lyricsOffsetsByTrack };
+        delete copy[trackId];
+        return { lyricsOffsetMs: 0, lyricsOffsetsByTrack: copy };
+      });
       persistSlice(get());
     },
 

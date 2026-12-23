@@ -107,6 +107,12 @@ export default function RadioScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(190, 18, 60, 0.16)', 'rgba(0, 229, 255, 0.08)', 'transparent']}
+        locations={[0, 0.35, 1]}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 260 }}
+      />
       <ScrollView
         contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomInset }]}
         showsVerticalScrollIndicator={false}

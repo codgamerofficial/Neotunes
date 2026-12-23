@@ -233,12 +233,19 @@ export function parseLrcLyrics(raw: string): RichLyricLine[] {
       }
       if (words.length > 0) {
         const plain = words.map((w) => w.text).join(' ');
+        const baseStart = words[0]!.startMs;
         for (const t of lineTimestamps) {
+          const shift = t - baseStart;
+          const shiftedWords = words.map((w) => ({
+            text: w.text,
+            startMs: Math.max(0, w.startMs + shift),
+            endMs: Math.max(60, w.endMs + shift),
+          }));
           lines.push({
             timeMs: t,
-            endMs: words[words.length - 1]!.endMs,
+            endMs: shiftedWords[shiftedWords.length - 1]!.endMs,
             text: plain,
-            words,
+            words: shiftedWords,
             alignment: 'start',
           });
         }

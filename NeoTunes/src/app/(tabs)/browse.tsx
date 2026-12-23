@@ -85,6 +85,12 @@ export default function BrowseScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(0, 229, 255, 0.14)', 'rgba(157, 78, 221, 0.08)', 'transparent']}
+        locations={[0, 0.35, 1]}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 260 }}
+      />
       <ScrollView
         contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomInset }]}
         showsVerticalScrollIndicator={false}

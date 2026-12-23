@@ -23,7 +23,7 @@ export default function TabsLayout() {
             {/* Render bottom fade scrim inside each scene so it sits below the floating tab bar */}
             <LinearGradient
               pointerEvents="none"
-              colors={['transparent', 'rgba(5, 7, 11, 0.88)', COLORS.bg]}
+              colors={['transparent', 'rgba(6, 7, 12, 0.88)', COLORS.bg]}
               locations={[0, 0.45, 1]}
               style={[styles.bottomScrim, { height: tabBarHeight + 22 }]}
             />
@@ -47,8 +47,8 @@ export default function TabsLayout() {
             borderRadius: 999,
             borderTopWidth: 0,
             borderWidth: 1,
-            borderColor: COLORS.borderStrong,
-            backgroundColor: Platform.OS === 'ios' ? 'transparent' : 'rgba(14, 16, 22, 0.94)',
+            borderColor: 'rgba(255, 255, 255, 0.20)',
+            backgroundColor: Platform.OS === 'ios' ? 'transparent' : 'rgba(10, 12, 20, 0.86)',
             overflow: 'hidden',
             elevation: 16,
             paddingTop: 5,
@@ -56,7 +56,7 @@ export default function TabsLayout() {
           },
           tabBarBackground: () => (
             <BlurView
-              intensity={Platform.OS === 'ios' ? 68 : 80}
+              intensity={Platform.OS === 'ios' ? 68 : 74}
               tint="dark"
               style={StyleSheet.absoluteFill}
             />

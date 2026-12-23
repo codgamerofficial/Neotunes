@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Dimensions,
-  ScrollView,
+  Pressable,
+  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -9,12 +9,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import Animated, {
   Easing,
+  FadeIn,
   FadeInDown,
-  FadeInUp,
+  FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -22,112 +24,78 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandMark } from '@/components/BrandMark';
-import { ACCENT_PRESETS, COLORS } from '@/constants/design';
 import { usePlayerStore } from '@/store/playerStore';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-type PlatformKey = 'android' | 'windows' | 'web';
-
-const PLATFORM_MODES: Array<{
-  id: PlatformKey;
-  label: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  accent: string;
-  trackTitle: string;
-  trackArtist: string;
-  lyricPrev: string;
-  lyricActive: string;
-  lyricNext: string;
-  badge: string;
-  capability: string;
-}> = [
+const SLIDES = [
   {
-    id: 'android',
-    label: 'Android',
-    icon: 'logo-android',
-    accent: '#FA586A',
-    trackTitle: 'Midnight Mirage',
-    trackArtist: 'NeoTunes Spatial Audio',
-    lyricPrev: 'Neon silhouettes across the sky',
-    lyricActive: 'Feel every syllable in motion',
-    lyricNext: 'Lost inside the crystal frequency',
-    badge: 'HI-RES • 320K AAC',
-    capability: 'Background DAC service & lockscreen controls',
+    id: 'studio',
+    image: require('../../assets/images/welcome-headphones.jpg'),
+    eyebrow: 'HI-RES • ZERO ADS',
+    title: 'Sound,\nwithout limits.',
+    subtitle:
+      'Stream studio-grade audio ad-free, synced seamlessly across Android, Windows & Web.',
   },
   {
-    id: 'windows',
-    label: 'Windows',
-    icon: 'desktop-outline',
-    accent: '#F5C451',
-    trackTitle: "Aurora '27 Overture",
-    trackArtist: 'Desktop Studio Mode',
-    lyricPrev: 'Synchronized with your second display',
-    lyricActive: 'Cinema-scale lyrics stage live',
-    lyricNext: 'Instant media keys across every window',
-    badge: '2027 • DESKTOP STAGE',
-    capability: '2nd-Screen Lyrics Stage & tray controls',
+    id: 'stage',
+    image: require('../../assets/images/welcome-concert.jpg'),
+    eyebrow: 'SYNCED LYRICS STAGE',
+    title: 'Feel every\nsingle word.',
+    subtitle:
+      'Word-synced kinetic lyrics, instant Spotify playlist import, and background playback.',
   },
-  {
-    id: 'web',
-    label: 'Web',
-    icon: 'globe-outline',
-    accent: '#00E5FF',
-    trackTitle: 'Midnight Champagne',
-    lyricPrev: 'Studio parametric DSP in browser',
-    trackArtist: 'Cloud AutoMix • Zero Ads',
-    lyricActive: 'Listen live in shared Jam rooms',
-    lyricNext: 'Lossless FLAC & seamless cloud queue',
-    badge: 'CLOUD • 7-BAND DSP',
-    capability: 'AutoMix DJ, Live Jam rooms & cloud sync',
-  },
-];
+] as const;
 
-const EQ_MULTIPLIERS = [0.42, 0.78, 1.0, 0.64, 0.88, 0.54, 0.92, 0.48];
+const SLIDE_DURATION_MS = 5600;
 
 export default function WelcomeScreen() {
   const router = useRouter();
-  const accentKey = usePlayerStore((s) => s.accentKey);
   const profile = usePlayerStore((s) => s.profile);
-  const accent = ACCENT_PRESETS[accentKey];
 
   const [activeIdx, setActiveIdx] = useState(0);
-  const spin = useSharedValue(0);
-  const pulse = useSharedValue(0);
+  const progress = useSharedValue(0);
+  const zoom = useSharedValue(1);
+
+  const startSlideAnimation = useCallback(() => {
+    progress.value = 0;
+    progress.value = withTiming(1, {
+      duration: SLIDE_DURATION_MS,
+      easing: Easing.linear,
+    });
+  }, [progress]);
 
   useEffect(() => {
-    spin.value = withRepeat(
-      withTiming(360, { duration: 16000, easing: Easing.linear }),
-      -1,
-      false
-    );
-    pulse.value = withRepeat(
-      withTiming(1, { duration: 2400, easing: Easing.inOut(Easing.ease) }),
+    zoom.value = withRepeat(
+      withTiming(1.06, { duration: 9000, easing: Easing.inOut(Easing.ease) }),
       -1,
       true
     );
-  }, [pulse, spin]);
+  }, [zoom]);
 
   useEffect(() => {
+    startSlideAnimation();
     const timer = setInterval(() => {
-      setActiveIdx((prev) => (prev + 1) % PLATFORM_MODES.length);
-    }, 4500);
+      setActiveIdx((prev) => (prev + 1) % SLIDES.length);
+    }, SLIDE_DURATION_MS);
     return () => clearInterval(timer);
-  }, []);
+  }, [activeIdx, startSlideAnimation]);
 
-  const vinylStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${spin.value}deg` }],
+  const imageZoomStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: zoom.value }],
   }));
 
-  const glowStyle = useAnimatedStyle(() => ({
-    opacity: 0.35 + pulse.value * 0.25,
-    transform: [{ scale: 0.96 + pulse.value * 0.08 }],
+  const activeProgressStyle = useAnimatedStyle(() => ({
+    width: `${Math.round(progress.value * 100)}%`,
   }));
 
-  const currentMode = PLATFORM_MODES[activeIdx];
-  const stageWidth = useMemo(() => Math.min(SCREEN_WIDTH - 40, 380), []);
+  const selectSlide = (idx: number) => {
+    if (idx === activeIdx) return;
+    Haptics.selectionAsync().catch(() => {});
+    setActiveIdx(idx);
+  };
 
-  const goGuest = () => {
+  const current = SLIDES[activeIdx]!;
+
+  const goStudio = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     router.replace('/home');
   };
@@ -138,280 +106,215 @@ export default function WelcomeScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
-      {/* Ambient Liquid Mesh */}
-      <LinearGradient
-        colors={['#190814', '#05070B', '#05131B']}
-        locations={[0, 0.52, 1]}
-        style={StyleSheet.absoluteFill}
-      />
+    <View style={styles.root}>
+      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
-      <Animated.View pointerEvents="none" style={[styles.auroraWashTop, glowStyle]}>
-        <LinearGradient
-          colors={[`${currentMode.accent}2E`, `${currentMode.accent}0A`, 'transparent']}
-          locations={[0, 0.48, 1]}
-          start={{ x: 0.15, y: 0 }}
-          end={{ x: 0.85, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
+      {/* Full-Bleed Editorial Background Photography */}
+      <Animated.View style={[StyleSheet.absoluteFill, imageZoomStyle]}>
+        {SLIDES.map((slide, idx) =>
+          idx === activeIdx ? (
+            <Animated.View
+              key={slide.id}
+              entering={FadeIn.duration(700)}
+              exiting={FadeOut.duration(700)}
+              style={StyleSheet.absoluteFill}
+            >
+              <Image
+                source={slide.image}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                contentPosition="top center"
+                priority="high"
+              />
+            </Animated.View>
+          ) : null
+        )}
       </Animated.View>
+
+      {/* Top Subtle Legibility Vignette */}
       <LinearGradient
         pointerEvents="none"
-        colors={['transparent', 'rgba(0, 229, 255, 0.10)']}
-        locations={[0.45, 1]}
-        start={{ x: 0.2, y: 0 }}
-        end={{ x: 0.9, y: 1 }}
-        style={styles.auroraWashBottom}
+        colors={['rgba(6, 7, 12, 0.58)', 'rgba(6, 7, 12, 0.16)', 'transparent']}
+        locations={[0, 0.45, 1]}
+        style={styles.topScrim}
       />
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
-      >
-        {/* Minimal Brand Header */}
-        <Animated.View entering={FadeInDown.duration(450)} style={styles.header}>
+      {/* Bottom Cinematic Obsidian Fade */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={[
+          'transparent',
+          'rgba(6, 7, 12, 0.48)',
+          'rgba(6, 7, 12, 0.88)',
+          '#06070C',
+        ]}
+        locations={[0, 0.34, 0.68, 1]}
+        style={styles.bottomScrim}
+      />
+
+      {/* Tap-to-Switch Zones Across Center Photo */}
+      <View style={styles.tapZones}>
+        <Pressable
+          style={styles.tapHalf}
+          onPress={() => selectSlide((activeIdx - 1 + SLIDES.length) % SLIDES.length)}
+          accessibilityLabel="Previous story"
+        />
+        <Pressable
+          style={styles.tapHalf}
+          onPress={() => selectSlide((activeIdx + 1) % SLIDES.length)}
+          accessibilityLabel="Next story"
+        />
+      </View>
+
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']} pointerEvents="box-none">
+        {/* Minimal Luxury Header */}
+        <Animated.View entering={FadeInDown.duration(480)} style={styles.header}>
           <View style={styles.brandRow}>
-            <BrandMark size={34} />
-            <View>
-              <Text style={styles.brandName}>NEOTUNES &apos;27</Text>
-              <Text style={styles.brandTag}>ANDROID • WINDOWS • WEB</Text>
-            </View>
+            <BrandMark size={28} />
+            <Text style={styles.brandWordmark}>NeoTunes</Text>
           </View>
 
-          <TouchableOpacity onPress={goGuest} style={styles.skipPill}>
-            <Text style={styles.skipText}>
-              {profile.signedIn ? 'Studio →' : 'Guest →'}
-            </Text>
+          <TouchableOpacity activeOpacity={0.8} onPress={goStudio} style={styles.skipPill}>
+            <Text style={styles.skipText}>{profile.signedIn ? 'Open' : 'Skip'}</Text>
           </TouchableOpacity>
         </Animated.View>
 
-        {/* Centerpiece: Floating Spatial Vinyl + Kinetic Lyric Stage */}
-        <Animated.View
-          entering={FadeInUp.delay(80).duration(550)}
-          style={[styles.stageCard, { width: stageWidth }]}
-        >
-          {/* Specular Top Edge */}
-          <LinearGradient
-            colors={['rgba(255,255,255,0.11)', 'rgba(255,255,255,0.02)']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.stageInner}
+        {/* Bottom Editorial Copy & Glass Actions */}
+        <View style={styles.bottomBlock}>
+          {/* Story Progress Bars */}
+          <View style={styles.progressRow}>
+            {SLIDES.map((slide, idx) => (
+              <TouchableOpacity
+                key={slide.id}
+                activeOpacity={0.8}
+                onPress={() => selectSlide(idx)}
+                style={styles.progressTrack}
+              >
+                {idx < activeIdx ? (
+                  <View style={[styles.progressFill, { width: '100%' }]} />
+                ) : idx === activeIdx ? (
+                  <Animated.View style={[styles.progressFill, activeProgressStyle]} />
+                ) : null}
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <Animated.View
+            key={current.id}
+            entering={FadeIn.duration(420)}
+            style={styles.copyBlock}
           >
-            {/* Stage Status Row */}
-            <View style={styles.stageStatusRow}>
-              <View style={styles.liveDotWrap}>
-                <View style={[styles.liveDot, { backgroundColor: currentMode.accent }]} />
-                <Text style={styles.stageBadgeText}>{currentMode.badge}</Text>
-              </View>
-              <Text style={styles.stageModeTag}>{currentMode.label.toUpperCase()}</Text>
+            <View style={styles.eyebrowRow}>
+              <View style={styles.eyebrowDot} />
+              <Text style={styles.eyebrowText}>{current.eyebrow}</Text>
             </View>
 
-            {/* Rotating Spatial Vinyl + Side Eq */}
-            <View style={styles.vinylArena}>
-              <View
-                style={[
-                  styles.outerHalo,
-                  { borderColor: `${currentMode.accent}35` },
-                ]}
-              >
-                <Animated.View style={[styles.vinylDisc, vinylStyle]}>
-                  <LinearGradient
-                    colors={[currentMode.accent, '#1B1E2B', '#090B12', '#00E5FF']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.vinylSheen}
-                  />
-                  <View style={styles.vinylGrooves} />
-                  <View style={styles.vinylCenterHub}>
-                    <BrandMark size={38} />
-                  </View>
-                </Animated.View>
-              </View>
+            <Text style={styles.headline}>{current.title}</Text>
+            <Text style={styles.subtitle}>{current.subtitle}</Text>
+          </Animated.View>
 
-              {/* Micro Waveform Bars */}
-              <View style={styles.eqRow}>
-                {EQ_MULTIPLIERS.map((mult, idx) => (
-                  <View
-                    key={idx}
-                    style={[
-                      styles.eqBar,
-                      {
-                        height: 8 + Math.round(mult * 16),
-                        backgroundColor:
-                          idx % 2 === 0 ? currentMode.accent : 'rgba(255,255,255,0.45)',
-                      },
-                    ]}
-                  />
-                ))}
-              </View>
-            </View>
-
-            {/* Kinetic Lyric Lines (Zero Truncation) */}
-            <View style={styles.lyricStage}>
-              <Text style={styles.lyricDim}>{currentMode.lyricPrev}</Text>
-              <Text style={styles.lyricFocus}>{currentMode.lyricActive}</Text>
-              <Text style={styles.lyricDim}>{currentMode.lyricNext}</Text>
-            </View>
-
-            {/* Now Playing Caption */}
-            <View style={styles.stageFooter}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.trackMeta} numberOfLines={1}>
-                  {currentMode.trackTitle} • {currentMode.trackArtist}
-                </Text>
-                <Text style={styles.capabilityText} numberOfLines={1}>
-                  {currentMode.capability}
-                </Text>
-              </View>
-            </View>
-          </LinearGradient>
-        </Animated.View>
-
-        {/* Platform Continuity Selector */}
-        <Animated.View entering={FadeInUp.delay(140).duration(550)} style={styles.platformStrip}>
-          {PLATFORM_MODES.map((item, idx) => {
-            const active = idx === activeIdx;
-            return (
-              <TouchableOpacity
-                key={item.id}
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  setActiveIdx(idx);
-                }}
-                style={[
-                  styles.platformChip,
-                  active && {
-                    backgroundColor: 'rgba(255,255,255,0.14)',
-                    borderColor: `${item.accent}88`,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name={item.icon}
-                  size={13}
-                  color={active ? item.accent : COLORS.textSecondary}
-                />
-                <Text
-                  style={[
-                    styles.platformLabel,
-                    active && { color: COLORS.textPrimary },
-                  ]}
-                >
-                  {item.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </Animated.View>
-
-        {/* Editorial Headline */}
-        <Animated.View entering={FadeInUp.delay(200).duration(550)} style={styles.copyBlock}>
-          <Text style={styles.heroTitle}>
-            Pure Fidelity,{'\n'}
-            <Text style={{ color: '#F5C451' }}>Built For 2027.</Text>
-          </Text>
-          <Text style={styles.heroSub}>
-            Stream lossless FLAC &amp; 320k AAC with zero ads, word-synced lyrics, and one
-            account synced across Android, Windows and Web.
-          </Text>
-        </Animated.View>
-
-        {/* Auth & Launch Actions */}
-        <Animated.View entering={FadeInUp.delay(260).duration(550)} style={styles.actionsWrap}>
-          {profile.signedIn && profile.email ? (
-            <>
-              <TouchableOpacity
-                activeOpacity={0.9}
-                onPress={goGuest}
-                style={[styles.primaryCta, { backgroundColor: accent.primary }]}
-              >
-                <Text style={[styles.primaryCtaText, { color: accent.onPrimary }]}>
-                  Continue as {profile.name}
-                </Text>
-                <Ionicons name="arrow-forward" size={18} color={accent.onPrimary} />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => goAuth('signin')}
-                style={styles.secondaryCta}
-              >
-                <Ionicons name="swap-horizontal-outline" size={16} color={COLORS.textPrimary} />
-                <Text style={styles.secondaryCtaText}>Switch or Manage Account</Text>
-              </TouchableOpacity>
-            </>
-          ) : (
-            <>
-              <TouchableOpacity
-                activeOpacity={0.9}
-                onPress={() => goAuth('signup')}
-                style={[styles.primaryCta, { backgroundColor: accent.primary }]}
-              >
-                <Ionicons name="sparkles" size={17} color={accent.onPrimary} />
-                <Text style={[styles.primaryCtaText, { color: accent.onPrimary }]}>
-                  Create Free Account
-                </Text>
-                <Ionicons name="arrow-forward" size={18} color={accent.onPrimary} />
-              </TouchableOpacity>
-
-              <View style={styles.splitRow}>
+          {/* Refined Monochrome + Frosted Glass CTAs */}
+          <View style={styles.ctaStack}>
+            {profile.signedIn && profile.email ? (
+              <>
                 <TouchableOpacity
-                  activeOpacity={0.85}
+                  activeOpacity={0.9}
+                  onPress={goStudio}
+                  style={styles.primaryCta}
+                >
+                  <Text style={styles.primaryCtaText} numberOfLines={1}>
+                    Continue as {profile.name}
+                  </Text>
+                  <Ionicons name="arrow-forward" size={18} color="#06070C" />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  activeOpacity={0.84}
                   onPress={() => goAuth('signin')}
-                  style={styles.splitBtn}
+                  style={styles.secondaryCta}
                 >
-                  <Ionicons name="log-in-outline" size={16} color={COLORS.textPrimary} />
-                  <Text style={styles.splitBtnText}>Sign In</Text>
+                  <Text style={styles.secondaryCtaText}>Switch or Manage Account</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <TouchableOpacity
+                  activeOpacity={0.9}
+                  onPress={() => goAuth('signup')}
+                  style={styles.primaryCta}
+                >
+                  <Text style={styles.primaryCtaText}>Get Started Free</Text>
+                  <Ionicons name="arrow-forward" size={18} color="#06070C" />
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={goGuest}
-                  style={styles.splitBtnGhost}
-                >
-                  <Text style={styles.splitBtnGhostText}>Guest Mode</Text>
-                  <Ionicons name="arrow-forward" size={14} color={COLORS.textSecondary} />
-                </TouchableOpacity>
-              </View>
-            </>
-          )}
-        </Animated.View>
-      </ScrollView>
-    </SafeAreaView>
+                <View style={styles.secondaryRow}>
+                  <TouchableOpacity
+                    activeOpacity={0.84}
+                    onPress={() => goAuth('signin')}
+                    style={[styles.secondaryCta, { flex: 1 }]}
+                  >
+                    <Text style={styles.secondaryCtaText}>Sign In</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    activeOpacity={0.84}
+                    onPress={goStudio}
+                    style={[styles.ghostCta, { flex: 1 }]}
+                  >
+                    <Text style={styles.ghostCtaText}>Guest Mode</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+
+          <Text style={styles.footerNote}>Android  •  Windows  •  Web</Text>
+        </View>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: '#06070C',
   },
-  auroraWashTop: {
+  topScrim: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    height: '48%',
+    height: 150,
   },
-  auroraWashBottom: {
+  bottomScrim: {
     position: 'absolute',
-    bottom: 0,
     left: 0,
     right: 0,
-    height: '42%',
+    bottom: 0,
+    height: '62%',
   },
-  scrollContent: {
-    flexGrow: 1,
+  tapZones: {
+    position: 'absolute',
+    top: 90,
+    bottom: 320,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    zIndex: 2,
+  },
+  tapHalf: {
+    flex: 1,
+  },
+  safe: {
+    flex: 1,
     justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 22,
     paddingTop: 8,
-    paddingBottom: 22,
-    gap: 16,
+    paddingBottom: 14,
+    zIndex: 3,
   },
   header: {
-    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -421,280 +324,136 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  brandName: {
-    color: COLORS.textPrimary,
-    fontSize: 15,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-  },
-  brandTag: {
-    color: COLORS.textMuted,
-    fontSize: 9.5,
-    fontWeight: '700',
-    letterSpacing: 1.1,
-    marginTop: 1,
+  brandWordmark: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
   },
   skipPill: {
-    paddingHorizontal: 13,
+    paddingHorizontal: 15,
     paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: 'rgba(10, 12, 18, 0.44)',
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
   },
   skipText: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  stageCard: {
-    borderRadius: 28,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-    backgroundColor: 'rgba(13,16,26,0.78)',
-  },
-  stageInner: {
-    padding: 18,
-    gap: 14,
-  },
-  stageStatusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  liveDotWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  liveDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  stageBadgeText: {
-    color: COLORS.textSecondary,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.1,
-  },
-  stageModeTag: {
-    color: '#00E5FF',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.1,
-  },
-  vinylArena: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    paddingVertical: 4,
-  },
-  outerHalo: {
-    width: 142,
-    height: 142,
-    borderRadius: 71,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.03)',
-  },
-  vinylDisc: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-  },
-  vinylSheen: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    opacity: 0.9,
-  },
-  vinylGrooves: {
-    width: 94,
-    height: 94,
-    borderRadius: 47,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
-    position: 'absolute',
-  },
-  vinylCenterHub: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#05070B',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.25)',
-  },
-  eqRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    gap: 5,
-    height: 26,
-  },
-  eqBar: {
-    width: 3.5,
-    borderRadius: 2,
-  },
-  lyricStage: {
-    alignItems: 'center',
-    gap: 3,
-    paddingVertical: 2,
-  },
-  lyricDim: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  lyricFocus: {
-    color: COLORS.textPrimary,
-    fontSize: 17,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-    textAlign: 'center',
-  },
-  stageFooter: {
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.1)',
-  },
-  trackMeta: {
-    color: COLORS.textPrimary,
+    color: 'rgba(255, 255, 255, 0.90)',
     fontSize: 12.5,
     fontWeight: '700',
-    textAlign: 'center',
   },
-  capabilityText: {
-    color: COLORS.textSecondary,
-    fontSize: 11.5,
-    marginTop: 2,
-    textAlign: 'center',
-  },
-  platformStrip: {
+  bottomBlock: {
     width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
+    gap: 18,
   },
-  platformChip: {
+  progressRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    gap: 6,
+    width: 96,
   },
-  platformLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 11.5,
-    fontWeight: '700',
+  progressTrack: {
+    flex: 1,
+    height: 2.5,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.24)',
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 2,
   },
   copyBlock: {
-    width: '100%',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 4,
-  },
-  heroTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 31,
-    lineHeight: 35,
-    fontWeight: '900',
-    letterSpacing: -0.8,
-    textAlign: 'center',
-  },
-  heroSub: {
-    color: COLORS.textSecondary,
-    fontSize: 13.5,
-    lineHeight: 19.5,
-    textAlign: 'center',
-    maxWidth: 340,
-  },
-  actionsWrap: {
-    width: '100%',
     gap: 10,
+  },
+  eyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  eyebrowDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#FA586A',
+  },
+  eyebrowText: {
+    color: 'rgba(255, 255, 255, 0.72)',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.5,
+  },
+  headline: {
+    color: '#FFFFFF',
+    fontSize: 40,
+    lineHeight: 43,
+    fontWeight: '900',
+    letterSpacing: -1.2,
+  },
+  subtitle: {
+    color: 'rgba(255, 255, 255, 0.74)',
+    fontSize: 14.5,
+    lineHeight: 21,
+    maxWidth: 330,
+  },
+  ctaStack: {
+    gap: 10,
+    marginTop: 2,
   },
   primaryCta: {
     height: 54,
     borderRadius: 999,
+    backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    paddingHorizontal: 20,
   },
   primaryCtaText: {
+    color: '#06070C',
     fontSize: 15,
-    fontWeight: '900',
-    letterSpacing: 0.3,
+    fontWeight: '800',
+    letterSpacing: -0.1,
   },
-  secondaryCta: {
-    height: 48,
-    borderRadius: 999,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(255,255,255,0.07)',
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-  },
-  secondaryCtaText: {
-    color: COLORS.textPrimary,
-    fontSize: 13.5,
-    fontWeight: '700',
-  },
-  splitRow: {
+  secondaryRow: {
     flexDirection: 'row',
     gap: 10,
   },
-  splitBtn: {
-    flex: 1,
-    height: 48,
+  secondaryCta: {
+    height: 50,
     borderRadius: 999,
-    flexDirection: 'row',
+    backgroundColor: 'rgba(255, 255, 255, 0.11)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.20)',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
   },
-  splitBtnText: {
-    color: COLORS.textPrimary,
-    fontSize: 13.5,
-    fontWeight: '800',
-  },
-  splitBtnGhost: {
-    flex: 1,
-    height: 48,
-    borderRadius: 999,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  splitBtnGhostText: {
-    color: COLORS.textSecondary,
-    fontSize: 13.5,
+  secondaryCtaText: {
+    color: '#FFFFFF',
+    fontSize: 14,
     fontWeight: '700',
+  },
+  ghostCta: {
+    height: 50,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ghostCtaText: {
+    color: 'rgba(255, 255, 255, 0.78)',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  footerNote: {
+    color: 'rgba(255, 255, 255, 0.42)',
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+    textAlign: 'center',
   },
 });

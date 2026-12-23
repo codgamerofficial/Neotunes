@@ -3,79 +3,47 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  ArrowRight,
-  Sparkles,
-  LogIn,
-  Monitor,
-  Smartphone,
-  Globe,
-  Disc3,
-  Radio,
-  CheckCircle2,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import NeoTuneLogo from '@/components/navigation/NeoTuneLogo';
 import { createClientBrowser } from '@/lib/supabase-browser';
 
-type PlatformKey = 'windows' | 'web' | 'android';
-
-interface PlatformSpotlight {
-  id: PlatformKey;
+interface EditorialSlide {
+  id: 'studio' | 'stage';
+  image: string;
+  alt: string;
   label: string;
-  tagline: string;
-  track: string;
-  artist: string;
-  lyricPrev: string;
-  lyricActive: string;
-  lyricNext: string;
-  accentHex: string;
-  capability: string;
-  icon: React.ComponentType<{ className?: string }>;
+  eyebrow: string;
+  headline: string;
+  subtitle: string;
+  objectPositionClass: string;
 }
 
-const PLATFORMS: PlatformSpotlight[] = [
+const SLIDES: EditorialSlide[] = [
   {
-    id: 'windows',
-    label: 'Windows App',
-    tagline: 'DESKTOP • 2ND SCREEN',
-    track: "Aurora '27 Overture",
-    artist: 'NeoTunes Desktop Studio',
-    lyricPrev: 'Synchronized across every monitor',
-    lyricActive: 'Cinema-scale kinetic lyrics live',
-    lyricNext: 'Global media keys & system tray dock',
-    accentHex: '#00E5FF',
-    capability: 'Detachable 2nd-Screen Stage & taskbar media controls',
-    icon: Monitor,
+    id: 'studio',
+    image: '/images/welcome-headphones.jpg',
+    alt: 'Audiophile listening on matte-black over-ear headphones in moody studio lighting',
+    label: 'Studio',
+    eyebrow: 'HI-RES • ZERO ADS',
+    headline: 'Sound,\nwithout limits.',
+    subtitle:
+      'Stream studio-grade audio ad-free, synced seamlessly across Android, Windows & Web.',
+    objectPositionClass: 'object-[68%_16%] lg:object-[72%_18%]',
   },
   {
-    id: 'web',
-    label: 'Web Studio',
-    tagline: 'BROWSER • 7-BAND DSP',
-    track: 'Midnight Champagne',
-    artist: 'Cloud AutoMix • Zero Ads',
-    lyricPrev: 'Lossless playback straight from cloud',
-    lyricActive: 'Real-time Jam rooms with friends',
-    lyricNext: 'Seamless AutoMix transition engine',
-    accentHex: '#F5C451',
-    capability: 'Interactive Tone Pad, AutoMix DJ & live Jam rooms',
-    icon: Globe,
-  },
-  {
-    id: 'android',
-    label: 'Android App',
-    tagline: 'MOBILE • HI-RES DAC',
-    track: 'Midnight Mirage',
-    artist: 'NeoTunes Spatial Audio',
-    lyricPrev: 'Neon silhouettes across the skyline',
-    lyricActive: 'Feel every syllable in motion',
-    lyricNext: 'Screen-off background lossless stream',
-    accentHex: '#FA586A',
-    capability: 'Foreground media service & native lockscreen controls',
-    icon: Smartphone,
+    id: 'stage',
+    image: '/images/welcome-concert.jpg',
+    alt: 'Solitary singer silhouetted against volumetric stage spotlights at a live concert',
+    label: 'Live Stage',
+    eyebrow: 'SYNCED LYRICS STAGE',
+    headline: 'Feel every\nsingle word.',
+    subtitle:
+      'Word-synced kinetic lyrics, instant Spotify playlist import, and background playback everywhere.',
+    objectPositionClass: 'object-[50%_24%] lg:object-[62%_26%]',
   },
 ];
 
-const WAVE_HEIGHTS = [32, 68, 48, 92, 62, 100, 56, 84, 42, 74, 52, 88];
+const SLIDE_DURATION_MS = 6000;
 
 export default function WelcomePage() {
   const router = useRouter();
@@ -111,292 +79,204 @@ export default function WelcomePage() {
 
   useEffect(() => {
     const id = setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % PLATFORMS.length);
-    }, 4800);
+      setActiveIndex((prev) => (prev + 1) % SLIDES.length);
+    }, SLIDE_DURATION_MS);
     return () => clearInterval(id);
-  }, []);
+  }, [activeIndex]);
 
-  const current = PLATFORMS[activeIndex];
+  const current = SLIDES[activeIndex] ?? SLIDES[0]!;
 
   return (
-    <div className="relative min-h-dvh w-full bg-[#05070B] text-[#F7F8FA] overflow-x-hidden flex flex-col justify-between font-sans select-none">
-      {/* Ambient Liquid Mesh */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
-        <motion.div
-          animate={{
-            backgroundColor: current.accentHex,
-          }}
-          transition={{ duration: 0.9 }}
-          className="absolute -top-40 -left-32 h-[520px] w-[520px] rounded-full opacity-[0.16] blur-[150px]"
-        />
-        <div className="absolute -bottom-44 -right-32 h-[540px] w-[540px] rounded-full bg-[#00E5FF]/14 blur-[160px]" />
-        <div
-          className="absolute inset-0 opacity-[0.045]"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.65) 1px, transparent 0)',
-            backgroundSize: '30px 30px',
-          }}
-        />
+    <div className="relative min-h-dvh w-full bg-[#06070C] text-white overflow-hidden flex flex-col justify-between font-sans select-none">
+      {/* Full-Bleed Editorial Background Photography */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <AnimatePresence mode="sync">
+          <motion.img
+            key={current.id}
+            src={current.image}
+            alt={current.alt}
+            initial={{ opacity: 0, scale: 1.04 }}
+            animate={{ opacity: 1, scale: 1.0 }}
+            exit={{ opacity: 0 }}
+            transition={{ opacity: { duration: 0.9, ease: 'easeInOut' }, scale: { duration: 7, ease: 'easeOut' } }}
+            className={`absolute inset-0 h-full w-full object-cover ${current.objectPositionClass}`}
+          />
+        </AnimatePresence>
+
+        {/* Subtle Top Legibility Scrim */}
+        <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-[#06070C]/70 via-[#06070C]/25 to-transparent" />
+
+        {/* Desktop Left-to-Right Editorial Fade + Mobile Bottom Fade */}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#06070C] via-[#06070C]/72 via-42% to-transparent lg:bg-gradient-to-r lg:from-[#06070C] lg:from-18% lg:via-[#06070C]/72 lg:via-48% lg:to-transparent" />
+        <div className="hidden lg:block absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#06070C] to-transparent" />
       </div>
 
-      {/* Top Navigation (Windows Caption-Overlay Safe) */}
-      <header className="w-full max-w-6xl mx-auto px-5 sm:px-8 pt-[max(20px,var(--desktop-caption-top,20px))] pr-[max(20px,var(--desktop-caption-right,20px))] flex items-center justify-between gap-4 z-10">
-        <div className="flex items-center gap-3">
-          <NeoTuneLogo size="md" showText onClick={() => router.push('/welcome')} />
-          <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#F5C451]/15 to-[#00E5FF]/15 border border-[#F5C451]/35 text-[10px] font-mono uppercase tracking-[0.18em] text-[#FFE28A]">
-            2027 Aurora Edition
-          </span>
-        </div>
+      {/* Minimal Luxury Header (Windows Caption-Overlay Safe) */}
+      <header className="relative z-10 w-full max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 pt-[max(20px,var(--desktop-caption-top,20px))] pr-[max(20px,var(--desktop-caption-right,20px))] flex items-center justify-between gap-4">
+        <NeoTuneLogo size="md" showText onClick={() => router.push('/welcome')} />
 
         <div className="flex items-center gap-2.5">
           {authChecked && signedInName ? (
             <button
               type="button"
               onClick={() => router.push('/')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-xs font-bold text-white transition-all cursor-pointer"
+              className="px-4 py-2 rounded-full bg-black/35 hover:bg-black/55 backdrop-blur-md border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer"
             >
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-              <span>Open Studio ({signedInName})</span>
+              Open Studio
             </button>
           ) : (
             <>
               <button
                 type="button"
                 onClick={() => router.push('/auth?mode=signin')}
-                className="px-4 py-2 rounded-full text-xs font-bold text-white/75 hover:text-white hover:bg-white/[0.07] transition-all cursor-pointer"
+                className="px-3.5 py-2 rounded-full text-xs font-semibold text-white/80 hover:text-white transition-colors cursor-pointer"
               >
                 Sign In
               </button>
               <button
                 type="button"
                 onClick={() => router.push('/')}
-                className="px-4 py-2 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/12 text-xs font-bold text-white transition-all cursor-pointer"
+                className="px-4 py-2 rounded-full bg-black/35 hover:bg-black/55 backdrop-blur-md border border-white/18 text-xs font-semibold text-white transition-colors cursor-pointer"
               >
-                Guest Mode →
+                Skip
               </button>
             </>
           )}
         </div>
       </header>
 
-      {/* Main Split Spatial Hero */}
-      <main className="w-full max-w-6xl mx-auto px-5 sm:px-8 py-8 sm:py-12 my-auto z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          {/* Left Column: Editorial Messaging + Real Account CTAs */}
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="lg:col-span-6 space-y-6 text-center lg:text-left"
-          >
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#F5C451]/12 to-[#00E5FF]/10 border border-[#F5C451]/35 text-[11px] font-mono uppercase tracking-[0.18em] text-[#FFE28A]">
-              <Sparkles className="h-3.5 w-3.5 text-[#F5C451]" />
-              2027 Edition • Android • Windows • Web
-            </div>
+      {/* Main Editorial Hero Block */}
+      <main className="relative z-10 w-full max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 pt-36 sm:pt-48 lg:pt-0 pb-8 lg:pb-0 lg:my-auto flex flex-col justify-end lg:justify-center">
+        <div className="max-w-[490px] space-y-6">
+          {/* 2-Segment Story Progress Bars */}
+          <div className="flex items-center gap-2 w-28" role="tablist" aria-label="Welcome highlights">
+            {SLIDES.map((slide, idx) => {
+              const isDone = idx < activeIndex;
+              const isCurrent = idx === activeIndex;
+              return (
+                <button
+                  key={slide.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isCurrent}
+                  aria-label={`Show ${slide.label} slide`}
+                  onClick={() => setActiveIndex(idx)}
+                  className="relative h-[3px] flex-1 rounded-full bg-white/25 overflow-hidden cursor-pointer"
+                >
+                  {isDone && <span className="absolute inset-0 bg-white rounded-full" />}
+                  {isCurrent && (
+                    <motion.span
+                      key={`bar-${slide.id}-${activeIndex}`}
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ duration: SLIDE_DURATION_MS / 1000, ease: 'linear' }}
+                      style={{ transformOrigin: 'left' }}
+                      className="absolute inset-0 bg-white rounded-full block"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-black tracking-tight leading-[1.04]">
-              Pure Fidelity <br />
-              <span className="bg-gradient-to-r from-[#F5C451] via-[#FA586A] to-[#00E5FF] bg-clip-text text-transparent">
-                Into 2027.
-              </span>
-            </h1>
+          {/* Animated Editorial Headline & Copy */}
+          <div className="min-h-[175px] sm:min-h-[195px]">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={current.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.38, ease: 'easeOut' }}
+                className="space-y-4"
+              >
+                <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/75">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#FA586A]" />
+                  <span>{current.eyebrow}</span>
+                </div>
 
-            <p className="text-sm sm:text-base text-white/65 leading-relaxed max-w-xl mx-auto lg:mx-0">
-              Stream lossless FLAC &amp; 320k AAC with zero ads, word-synced kinetic lyrics, shared
-              Jam rooms, and a 7-band studio DSP — synced across Android, Windows, and Web.
-            </p>
+                <h1 className="text-[42px] sm:text-6xl lg:text-[64px] font-black tracking-[-0.035em] leading-[1.02] text-white whitespace-pre-line">
+                  {current.headline}
+                </h1>
 
-            {/* Primary CTAs */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 pt-1">
-              {authChecked && signedInName ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => router.push('/')}
-                    className="min-h-[52px] px-7 py-3.5 rounded-full bg-[var(--keyColor)] hover:brightness-110 text-white font-black text-sm tracking-wide inline-flex items-center justify-center gap-2.5 transition-all active:scale-[0.98] cursor-pointer shadow-[0_14px_38px_rgba(250,88,106,0.35)]"
-                  >
-                    <span>Enter Studio as {signedInName}</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => router.push('/auth?mode=signin')}
-                    className="min-h-[52px] px-6 py-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/15 text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
-                  >
-                    Switch Account
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => router.push('/auth?mode=signup')}
-                    className="min-h-[52px] px-7 py-3.5 rounded-full bg-[var(--keyColor)] hover:brightness-110 text-white font-black text-sm tracking-wide inline-flex items-center justify-center gap-2.5 transition-all active:scale-[0.98] cursor-pointer shadow-[0_14px_38px_rgba(250,88,106,0.35)]"
-                  >
-                    <Sparkles className="h-4 w-4" />
-                    <span>Create Free Account</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
+                <p className="text-[15px] sm:text-base text-white/74 leading-relaxed max-w-md">
+                  {current.subtitle}
+                </p>
+              </motion.div>
+            </AnimatePresence>
+          </div>
 
-                  <button
-                    type="button"
-                    onClick={() => router.push('/auth?mode=signin')}
-                    className="min-h-[52px] px-6 py-3.5 rounded-full bg-white/[0.07] hover:bg-white/[0.13] border border-white/15 text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
-                  >
-                    <LogIn className="h-4 w-4" />
-                    <span>Sign In</span>
-                  </button>
-                </>
-              )}
-            </div>
-
-            {/* Guest Link & Quick Capabilities */}
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 pt-2 text-xs text-white/50">
-              {!signedInName && (
+          {/* Luxury Monochrome + Frosted Glass CTAs */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+            {authChecked && signedInName ? (
+              <>
                 <button
                   type="button"
                   onClick={() => router.push('/')}
-                  className="font-semibold text-white/70 hover:text-white underline underline-offset-4 cursor-pointer"
+                  className="h-[54px] px-7 rounded-full bg-white hover:bg-white/92 text-[#06070C] font-extrabold text-[15px] inline-flex items-center justify-center gap-2.5 transition-all active:scale-[0.985] cursor-pointer shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
                 >
-                  Continue without signing in →
+                  <span className="truncate max-w-[230px]">Continue as {signedInName}</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" />
                 </button>
-              )}
-              <span className="inline-flex items-center gap-1.5">
-                <Radio className="h-3.5 w-3.5 text-[#00E5FF]" /> Google &amp; Email Auth
-              </span>
-              <span>Ad-Free Lossless Queue</span>
-            </div>
-          </motion.div>
-
-          {/* Right Column: Holographic Vinyl & Kinetic Lyrics Card */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.55, delay: 0.08 }}
-            className="lg:col-span-6 space-y-4"
-          >
-            <div className="relative rounded-[32px] bg-[#0D1019]/85 border border-white/[0.13] backdrop-blur-2xl p-6 sm:p-7 shadow-[0_32px_90px_rgba(0,0,0,0.65)] overflow-hidden">
-              {/* Top Specular Gradient */}
-              <div
-                className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full blur-[90px] opacity-30 transition-colors duration-700"
-                style={{ backgroundColor: current.accentHex }}
-              />
-
-              {/* Stage Meta Row */}
-              <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.18em] mb-6">
-                <span className="inline-flex items-center gap-2 text-white/75 font-bold">
-                  <span
-                    className="h-2 w-2 rounded-full animate-pulse"
-                    style={{ backgroundColor: current.accentHex }}
-                  />
-                  {current.tagline}
-                </span>
-                <span className="text-[#00E5FF] font-bold">{current.label}</span>
-              </div>
-
-              {/* Rotating Spatial Vinyl + Live EQ */}
-              <div className="flex flex-col items-center justify-center py-2 space-y-4">
-                <div
-                  className="relative h-40 w-40 sm:h-44 sm:w-44 rounded-full p-2 border transition-colors duration-700 flex items-center justify-center"
-                  style={{ borderColor: `${current.accentHex}44` }}
+                <button
+                  type="button"
+                  onClick={() => router.push('/auth?mode=signin')}
+                  className="h-[54px] px-6 rounded-full bg-white/[0.10] hover:bg-white/[0.16] backdrop-blur-md border border-white/20 text-white font-semibold text-sm inline-flex items-center justify-center transition-all cursor-pointer"
                 >
-                  <motion.div
-                    animate={{ rotate: 360 }}
-                    transition={{ repeat: Infinity, duration: 14, ease: 'linear' }}
-                    className="relative h-full w-full rounded-full flex items-center justify-center border border-white/20 overflow-hidden shadow-2xl"
-                    style={{
-                      background: `conic-gradient(from 40deg, ${current.accentHex}, #171A26 32%, #090B12 64%, #00E5FF 88%, ${current.accentHex})`,
-                    }}
-                  >
-                    <div className="absolute inset-3 rounded-full border border-white/15" />
-                    <div className="h-14 w-14 rounded-full bg-[#05070B] border-2 border-white/25 flex items-center justify-center">
-                      <Disc3 className="h-6 w-6 text-white/80" />
-                    </div>
-                  </motion.div>
-                </div>
+                  Switch Account
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => router.push('/auth?mode=signup')}
+                  className="h-[54px] px-8 rounded-full bg-white hover:bg-white/92 text-[#06070C] font-extrabold text-[15px] inline-flex items-center justify-center gap-2.5 transition-all active:scale-[0.985] cursor-pointer shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
+                >
+                  <span>Get Started Free</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                </button>
 
-                {/* Spectrum Visualizer */}
-                <div className="flex items-end justify-center gap-1.5 h-7">
-                  {WAVE_HEIGHTS.map((pct, i) => (
-                    <motion.span
-                      key={i}
-                      animate={{
-                        scaleY: [0.45, pct / 100, 0.55],
-                      }}
-                      transition={{
-                        repeat: Infinity,
-                        duration: 1.1 + (i % 4) * 0.22,
-                        ease: 'easeInOut',
-                      }}
-                      style={{
-                        originY: 1,
-                        backgroundColor: i % 2 === 0 ? current.accentHex : 'rgba(255,255,255,0.42)',
-                      }}
-                      className="w-1 h-7 rounded-full inline-block"
-                    />
-                  ))}
-                </div>
-              </div>
+                <button
+                  type="button"
+                  onClick={() => router.push('/auth?mode=signin')}
+                  className="h-[54px] px-7 rounded-full bg-white/[0.10] hover:bg-white/[0.16] backdrop-blur-md border border-white/20 text-white font-semibold text-[15px] inline-flex items-center justify-center transition-all active:scale-[0.985] cursor-pointer"
+                >
+                  Sign In
+                </button>
+              </>
+            )}
+          </div>
 
-              {/* Animated Kinetic Lyrics Stage */}
-              <div className="mt-4 text-center min-h-[82px] flex flex-col justify-center">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={current.id}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.3 }}
-                    className="space-y-1.5"
-                  >
-                    <p className="text-xs text-white/40 font-medium">{current.lyricPrev}</p>
-                    <p className="text-lg sm:text-xl font-black text-white tracking-tight">
-                      {current.lyricActive}
-                    </p>
-                    <p className="text-xs text-white/40 font-medium">{current.lyricNext}</p>
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-
-              {/* Stage Footer */}
-              <div className="mt-5 pt-4 border-t border-white/10 text-center space-y-1">
-                <p className="text-xs font-bold text-white">
-                  {current.track} • {current.artist}
-                </p>
-                <p className="text-[11px] text-white/55">{current.capability}</p>
-              </div>
-            </div>
-
-            {/* 4-Platform Continuity Switcher */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {PLATFORMS.map((item, idx) => {
-                const Icon = item.icon;
-                const active = idx === activeIndex;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveIndex(idx)}
-                    className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border text-xs font-bold transition-all cursor-pointer ${
-                      active
-                        ? 'bg-white/[0.12] border-white/30 text-white shadow-lg'
-                        : 'bg-white/[0.04] border-white/[0.08] text-white/55 hover:text-white hover:bg-white/[0.08]'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{item.label.replace(' App', '').replace(' Studio', '')}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </motion.div>
+          {!signedInName && (
+            <button
+              type="button"
+              onClick={() => router.push('/')}
+              className="text-xs font-semibold text-white/60 hover:text-white transition-colors cursor-pointer"
+            >
+              Continue as Guest
+            </button>
+          )}
         </div>
       </main>
 
-      {/* Subtle Footer */}
-      <footer className="w-full max-w-6xl mx-auto px-5 sm:px-8 pb-5 text-center text-[11px] font-mono text-white/35">
-        NeoTunes Unified Cloud • Same Account Across Windows, Web, Android &amp; iOS
+      {/* Quiet Editorial Footer */}
+      <footer className="relative z-10 w-full max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 pb-6 flex items-center justify-between gap-4 text-[11px] font-medium tracking-[0.08em] text-white/45">
+        <span>Android • Windows • Web</span>
+        <div className="flex items-center gap-4">
+          {SLIDES.map((slide, idx) => (
+            <button
+              key={slide.id}
+              type="button"
+              onClick={() => setActiveIndex(idx)}
+              className={`transition-colors cursor-pointer ${
+                idx === activeIndex ? 'text-white' : 'text-white/40 hover:text-white/75'
+              }`}
+            >
+              {slide.label}
+            </button>
+          ))}
+        </div>
       </footer>
     </div>
   );

@@ -168,17 +168,27 @@ export function prepareExpoLyricLines(
   synced: boolean
 ): ExpoPreparedLyricLine[] {
   if (!lines || lines.length === 0) return [];
+  const cleanLines = lines
+    .map((l) => ({ ...l, text: String(l.text || '').trim() }))
+    .filter((l) => l.text.length > 0);
+  if (cleanLines.length === 0) return [];
+
   if (!synced) {
-    return lines.map((l, idx) => ({
+    return cleanLines.map((l, idx) => ({
       timeSec: l.timeSec,
-      endSec: lines[idx + 1]?.timeSec ?? l.timeSec + 3.5,
+      endSec: cleanLines[idx + 1]?.timeSec ?? l.timeSec + 3.5,
       text: l.text,
-      words: [],
+      words: l.text.split(/\s+/).filter(Boolean).map((tok, wi, arr) => ({
+        text: tok,
+        startSec: l.timeSec + (wi / Math.max(1, arr.length)) * 3.0,
+        endSec: l.timeSec + ((wi + 1) / Math.max(1, arr.length)) * 3.0,
+      })),
     }));
   }
 
-  return lines.map((line, idx) => {
-    const nextStart = lines[idx + 1]?.timeSec ?? line.timeSec + 4.2;
+  const sorted = [...cleanLines].sort((a, b) => a.timeSec - b.timeSec);
+  return sorted.map((line, idx) => {
+    const nextStart = sorted[idx + 1]?.timeSec ?? line.timeSec + 4.2;
     if (line.words && line.words.length > 0) {
       let lastEnd = line.timeSec;
       const cleanWords = line.words.map((w) => {
@@ -239,7 +249,12 @@ function staggerOffset(lineIdx: number, wordIdx: number): number {
 export function computeExpoKineticFrame(
   lines: ExpoPreparedLyricLine[],
   nowSec: number,
-  options: { synced: boolean; showEmojis: boolean }
+  options: {
+    synced: boolean;
+    showEmojis: boolean;
+    timingKind?: 'syllable' | 'line' | 'plain';
+    durationSec?: number;
+  }
 ): ExpoKineticFrame {
   if (!lines || lines.length === 0) {
     return {
@@ -260,50 +275,57 @@ export function computeExpoKineticFrame(
   }
 
   if (!options.synced) {
-    const first = lines[0]!;
-    const tokens = first.text.split(/\s+/).filter(Boolean);
-    const mid = Math.floor(tokens.length / 2);
+    const dur = Math.max(30, options.durationSec || lines.length * 3.5);
+    const estIdx = clamp(Math.floor((nowSec / dur) * lines.length), 0, lines.length - 1);
+    const active = lines[estIdx]!;
+    const prevLineText = estIdx > 0 ? lines[estIdx - 1]?.text || null : null;
+    const tokens = active.text.split(/\s+/).filter(Boolean);
+    const lineDur = dur / Math.max(1, lines.length);
+    const fracInLine = clamp((nowSec - estIdx * lineDur) / Math.max(0.2, lineDur), 0, 0.999);
+    const activeWordIdx = clamp(Math.floor(fracInLine * tokens.length), 0, Math.max(0, tokens.length - 1));
+    const prevStart = Math.max(0, activeWordIdx - 3);
     return {
       hasLyrics: true,
       isInstrumentalGap: false,
       gapProgress: 0,
-      activeLineIndex: 0,
-      activeLine: first,
-      prevLineText: null,
-      activeWordIndex: mid,
+      activeLineIndex: estIdx,
+      activeLine: active,
+      prevLineText,
+      activeWordIndex: activeWordIdx,
       wordProgress: 1,
-      prevWords: tokens.slice(0, mid).map((t, i) => ({
-        index: i,
+      prevWords: tokens.slice(prevStart, activeWordIdx).map((t, i) => ({
+        index: prevStart + i,
         text: t,
         glyph: null,
-        opacity: 0.65,
-        scale: 0.85,
+        opacity: 0.72,
+        scale: 0.88,
         offsetX: 0,
       })),
-      heroWord: tokens[mid]
+      heroWord: tokens[activeWordIdx]
         ? {
-            index: mid,
-            text: tokens[mid]!,
-            glyph: options.showEmojis ? getWordAccentGlyph(tokens[mid]!) : null,
+            index: activeWordIdx,
+            text: tokens[activeWordIdx]!,
+            glyph: options.showEmojis ? getWordAccentGlyph(tokens[activeWordIdx]!) : null,
             opacity: 1,
             scale: 1,
             offsetX: 0,
           }
         : null,
-      nextWords: tokens.slice(mid + 1).map((t, i) => ({
-        index: mid + 1 + i,
+      nextWords: tokens.slice(activeWordIdx + 1, activeWordIdx + 3).map((t, i) => ({
+        index: activeWordIdx + 1 + i,
         text: t,
         glyph: null,
         opacity: 0.5,
         scale: 0.85,
         offsetX: 0,
       })),
-      upcomingLineText: lines[1]?.text || null,
-      upcomingLines: lines.slice(1, 3).map((l) => l.text).filter(Boolean),
+      upcomingLineText: lines[estIdx + 1]?.text || null,
+      upcomingLines: lines.slice(estIdx + 1, estIdx + 3).map((l) => l.text).filter(Boolean),
     };
   }
 
-  const leadSec = nowSec + 0.08;
+  // Tighter vocal-attack lead when real syllable/word stamps are present
+  const leadSec = nowSec + (options.timingKind === 'syllable' ? 0.045 : 0.065);
   if (leadSec < lines[0]!.timeSec && lines[0]!.timeSec > 1.8) {
     return {
       hasLyrics: true,

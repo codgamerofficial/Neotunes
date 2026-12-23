@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TrackRow } from '@/components/TrackRow';
@@ -195,6 +196,12 @@ export default function SearchScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(0, 229, 255, 0.14)', 'rgba(250, 88, 106, 0.08)', 'transparent']}
+        locations={[0, 0.35, 1]}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 240 }}
+      />
       <View style={styles.topArea}>
         <Text style={styles.title}>Search</Text>
 

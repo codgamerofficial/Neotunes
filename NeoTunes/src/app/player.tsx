@@ -17,13 +17,13 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KineticLyricsStage } from '@/components/KineticLyricsStage';
 import { formatDuration, TrackRow } from '@/components/TrackRow';
 import { ACCENT_PRESETS, COLORS } from '@/constants/design';
@@ -51,8 +51,18 @@ const SOUND_PRESETS: Array<{ id: SoundPresetKey; label: string; desc: string }> 
 
 export default function PlayerScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ tab?: string }>();
   const { width, height } = useWindowDimensions();
-  const [tab, setTab] = useState<'player' | 'lyrics' | 'queue'>('player');
+  const [tab, setTab] = useState<'player' | 'lyrics' | 'queue'>(
+    params.tab === 'lyrics' ? 'lyrics' : params.tab === 'queue' ? 'queue' : 'player'
+  );
+
+  useEffect(() => {
+    if (params.tab === 'lyrics' || params.tab === 'queue' || params.tab === 'player') {
+      setTab(params.tab);
+    }
+  }, [params.tab]);
   const [fullLyricsStage, setFullLyricsStage] = useState(false);
   const [sleepModalOpen, setSleepModalOpen] = useState(false);
   const [soundModalOpen, setSoundModalOpen] = useState(false);
@@ -76,6 +86,7 @@ export default function PlayerScreen() {
   const streamQualityLabel = usePlayerStore((s) => s.streamQualityLabel);
   const lyrics = usePlayerStore((s) => s.lyrics);
   const lyricsSynced = usePlayerStore((s) => s.lyricsSynced);
+  const lyricsTimingKind = usePlayerStore((s) => s.lyricsTimingKind);
   const lyricsLoading = usePlayerStore((s) => s.lyricsLoading);
   const lyricsProvider = usePlayerStore((s) => s.lyricsProvider);
   const sleepTimerEndAt = usePlayerStore((s) => s.sleepTimerEndAt);
@@ -235,28 +246,64 @@ export default function PlayerScreen() {
 
   return (
     <View style={styles.root}>
-      {/* Dynamic Atmospheric Glow Backdrop */}
-      <Image
-        source={{ uri: currentTrack.coverUrl }}
-        style={[StyleSheet.absoluteFill, { opacity: 0.28 }]}
-        contentFit="cover"
-        blurRadius={55}
-      />
-      <LinearGradient
-        colors={['rgba(5, 7, 11, 0.45)', 'rgba(5, 7, 11, 0.88)', COLORS.bg]}
-        locations={[0, 0.55, 1]}
-        style={StyleSheet.absoluteFill}
-      />
+      {/* Dynamic Atmospheric Glow Backdrop (Player & Queue tabs; Lyrics owns full edge-to-edge art) */}
+      {tab !== 'lyrics' && (
+        <>
+          <Image
+            source={{ uri: currentTrack.coverUrl }}
+            style={[StyleSheet.absoluteFill, { opacity: 0.44 }]}
+            contentFit="cover"
+            blurRadius={18}
+          />
+          <LinearGradient
+            colors={['rgba(6, 7, 12, 0.36)', 'rgba(6, 7, 12, 0.72)', 'rgba(6, 7, 12, 0.96)']}
+            locations={[0, 0.52, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+        </>
+      )}
 
-      <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
+      {/* Full Edge-to-Edge Lyrics Stage (behind status bar, header & gesture bar just like Desktop!) */}
+      {tab === 'lyrics' && (
+        <View style={StyleSheet.absoluteFill}>
+          <KineticLyricsStage
+            track={currentTrack}
+            lyrics={lyrics}
+            lyricsSynced={lyricsSynced}
+            lyricsTimingKind={lyricsTimingKind}
+            lyricsLoading={lyricsLoading}
+            lyricsProvider={lyricsProvider}
+            progressSec={progressSec}
+            durationSec={durationSec}
+            playbackRate={playbackRate}
+            isPlaying={isPlaying}
+            isBuffering={isBuffering}
+            accentColor={accent.primary}
+            fullStage={fullLyricsStage}
+            topPadding={fullLyricsStage ? insets.top + 10 : insets.top + 60}
+            bottomPadding={insets.bottom + 12}
+            onToggleFullStage={() => setFullLyricsStage((v) => !v)}
+            onSeek={(sec) => seekTo(sec)}
+            onTogglePlayPause={togglePlayPause}
+            onNext={nextTrack}
+            onPrev={prevTrack}
+            onRetryLyrics={retryLyrics}
+          />
+        </View>
+      )}
+
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']} pointerEvents="box-none">
         {/* Top Bar with View Switcher */}
         {!(tab === 'lyrics' && fullLyricsStage) && (
           <View style={styles.topBar}>
-            <TouchableOpacity onPress={() => router.back()} style={styles.circleBtn}>
+            <TouchableOpacity
+              onPress={() => router.back()}
+              style={[styles.circleBtn, tab === 'lyrics' && styles.glassTopControl]}
+            >
               <Ionicons name="chevron-down" size={22} color={COLORS.textPrimary} />
             </TouchableOpacity>
 
-            <View style={styles.segmentWrap}>
+            <View style={[styles.segmentWrap, tab === 'lyrics' && styles.glassTopControl]}>
               {(['player', 'lyrics', 'queue'] as const).map((item) => {
                 const active = tab === item;
                 return (
@@ -283,7 +330,7 @@ export default function PlayerScreen() {
                 const next = speeds[(speeds.indexOf(playbackRate) + 1) % speeds.length];
                 setPlaybackRate(next);
               }}
-              style={styles.speedPill}
+              style={[styles.speedPill, tab === 'lyrics' && styles.glassTopControl]}
             >
               <Text style={styles.speedText}>{playbackRate}×</Text>
             </TouchableOpacity>
@@ -554,27 +601,6 @@ export default function PlayerScreen() {
           </ScrollView>
         )}
 
-        {tab === 'lyrics' && (
-          <KineticLyricsStage
-            track={currentTrack}
-            lyrics={lyrics}
-            lyricsSynced={lyricsSynced}
-            lyricsLoading={lyricsLoading}
-            lyricsProvider={lyricsProvider}
-            progressSec={progressSec}
-            durationSec={durationSec}
-            isPlaying={isPlaying}
-            accentColor={accent.primary}
-            fullStage={fullLyricsStage}
-            onToggleFullStage={() => setFullLyricsStage((v) => !v)}
-            onSeek={(sec) => seekTo(sec)}
-            onTogglePlayPause={togglePlayPause}
-            onNext={nextTrack}
-            onPrev={prevTrack}
-            onRetryLyrics={retryLyrics}
-          />
-        )}
-
         {tab === 'queue' && (
           <ScrollView contentContainerStyle={styles.sheetScroll} showsVerticalScrollIndicator={false}>
             <View style={styles.queueHeader}>
@@ -733,13 +759,22 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     color: COLORS.textPrimary,
-    fontSize: 19,
-    fontWeight: '800',
+    fontSize: 20,
+    fontWeight: '900',
+    textAlign: 'center',
+    width: '100%',
+    paddingHorizontal: 12,
+    includeFontPadding: false,
   },
   emptySub: {
     color: COLORS.textSecondary,
     fontSize: 13.5,
+    lineHeight: 20,
     textAlign: 'center',
+    width: '100%',
+    maxWidth: 320,
+    paddingHorizontal: 12,
+    includeFontPadding: false,
   },
   topBar: {
     flexDirection: 'row',
@@ -755,6 +790,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.10)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  glassTopControl: {
+    backgroundColor: 'rgba(8, 10, 16, 0.54)',
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    borderWidth: 1,
   },
   segmentWrap: {
     flexDirection: 'row',
@@ -803,12 +843,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     maxWidth: '94%',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingHorizontal: 13,
+    paddingVertical: 5.5,
     borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: 'rgba(10, 12, 20, 0.48)',
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
   },
   streamBadgeText: {
     color: COLORS.textSecondary,
@@ -1005,11 +1045,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 7.5,
     borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: 'rgba(10, 12, 20, 0.46)',
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
   },
   utilityText: {
     color: COLORS.textPrimary,

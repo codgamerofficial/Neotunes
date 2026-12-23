@@ -63,17 +63,43 @@ function normStr(s: string): string {
     .trim();
 }
 
+const LYRIC_VARIANT_TERMS = [
+  'slowed',
+  'reverb',
+  'sped up',
+  'nightcore',
+  '8d',
+  'live',
+  'acoustic',
+  'unplugged',
+  'remix',
+  'instrumental',
+  'karaoke',
+  'lofi',
+  'lo fi',
+  'cover',
+];
+
 function scoreLyricCandidate(
   candTitle: string | undefined,
   candArtist: string | undefined,
   candDurSec: number | undefined,
   targetTitle: string,
   targetArtist: string,
-  targetDurationMs: number
+  targetDurationMs: number,
+  rawTargetTitle = ''
 ): number {
+  const cRaw = normStr(candTitle || '');
+  const tRaw = normStr(rawTargetTitle || targetTitle);
   const cTitle = normStr(cleanTitle(candTitle || ''));
   const tTitle = normStr(targetTitle);
   if (!cTitle || !tTitle) return -1;
+
+  // Reject version mismatches (e.g. Live/Remix/Slowed lyrics for a studio recording)
+  for (const term of LYRIC_VARIANT_TERMS) {
+    const re = new RegExp(`\\b${term}\\b`, 'i');
+    if (re.test(tRaw) !== re.test(cRaw)) return -1;
+  }
 
   // Check title containment or token match
   let score = 0;
@@ -101,12 +127,12 @@ function scoreLyricCandidate(
     score += 30;
   }
 
-  // Validate duration drift (allow wider drift when both exact title + artist match, e.g. music video intros)
+  // Strict duration window so lyrics stay tightly locked to the exact master cut
   if (targetDurationMs > 0 && candDurSec && candDurSec > 0) {
     const diffSec = Math.abs(targetDurationMs / 1000 - candDurSec);
-    const maxDiff = matchesArtist && score >= 75 ? 65 : 28;
+    const maxDiff = matchesArtist && score >= 75 ? 25 : 18;
     if (diffSec > maxDiff) return -1;
-    score += Math.max(0, 20 - Math.min(20, diffSec * 0.6));
+    score += Math.max(0, 28 - Math.min(28, diffSec * 1.4));
   }
 
   return score;
@@ -163,7 +189,8 @@ async function queryProvider(
   artist: string,
   durationMs: number,
   videoId: string,
-  album: string
+  album: string,
+  rawTitle = ''
 ): Promise<RichLyricLine[] | null> {
   const secs = durationMs > 0 ? Math.round(durationMs / 1000) : 0;
 
@@ -178,11 +205,11 @@ async function queryProvider(
       const ranked = (data?.results || [])
         .map((r) => ({
           r,
-          s: scoreLyricCandidate(r.track_name || title, r.artist_name, r.duration, title, artist, durationMs),
+          s: scoreLyricCandidate(r.track_name || title, r.artist_name, r.duration, title, artist, durationMs, rawTitle),
         }))
         .filter((x) => x.r.lyricsUrl && x.s >= 0)
         .sort((a, b) => b.s - a.s);
-      const hit = ranked[0]?.r || data?.results?.[0];
+      const hit = ranked[0]?.r;
       if (!hit?.lyricsUrl) return null;
       const ttml = await safeFetchText(hit.lyricsUrl);
       if (!ttml) return null;
@@ -198,7 +225,7 @@ async function queryProvider(
       const ranked = (data?.hits || [])
         .map((h) => ({
           h,
-          s: scoreLyricCandidate(h.title, h.artist, h.duration, title, artist, durationMs),
+          s: scoreLyricCandidate(h.title, h.artist, h.duration, title, artist, durationMs, rawTitle),
         }))
         .filter((x) => x.h.isrc && x.s >= 0)
         .sort((a, b) => b.s - a.s);
@@ -241,7 +268,8 @@ async function queryProvider(
                 data.metadata.duration ? data.metadata.duration / 1000 : undefined,
                 title,
                 artist,
-                durationMs
+                durationMs,
+                rawTitle
               );
               if (s < 0) throw new Error('mismatch');
             }
@@ -312,8 +340,19 @@ async function queryProvider(
         if (album) qs.set('album_name', album);
         const exact = await safeFetchJson<any>(`https://lrclib.net/api/get?${qs.toString()}`);
         if (exact && !exact.instrumental) {
-          if (exact.syncedLyrics) return parseLrcLyrics(exact.syncedLyrics);
-          if (exact.plainLyrics) return parsePlainLyrics(exact.plainLyrics, durationMs);
+          const exactScore = scoreLyricCandidate(
+            exact.trackName,
+            exact.artistName,
+            exact.duration,
+            title,
+            artist,
+            durationMs,
+            rawTitle
+          );
+          if (exactScore >= 0) {
+            if (exact.syncedLyrics) return parseLrcLyrics(exact.syncedLyrics);
+            if (exact.plainLyrics) return parsePlainLyrics(exact.plainLyrics, durationMs);
+          }
         }
       }
       const list = await safeFetchJson<any[]>(
@@ -324,10 +363,10 @@ async function queryProvider(
         .map((r) => ({
           r,
           s:
-            scoreLyricCandidate(r.trackName, r.artistName, r.duration, title, artist, durationMs) +
+            scoreLyricCandidate(r.trackName, r.artistName, r.duration, title, artist, durationMs, rawTitle) +
             (r.syncedLyrics ? 40 : 0),
         }))
-        .filter((x) => x.s >= 0)
+        .filter((x) => x.s >= 40 || (x.s >= 0 && !x.r.syncedLyrics))
         .sort((a, b) => b.s - a.s);
       const hit = ranked[0]?.r;
       if (!hit) return null;
@@ -371,7 +410,7 @@ export async function GET(request: Request) {
     requestedOrder.map(async (pid) => {
       try {
         const rawLines = await Promise.race([
-          queryProvider(pid, title, artist, durationMs, videoId, album),
+          queryProvider(pid, title, artist, durationMs, videoId, album, rawTitle),
           new Promise<null>((res) => setTimeout(() => res(null), 3400)),
         ]);
         if (!rawLines || rawLines.length === 0) return null;

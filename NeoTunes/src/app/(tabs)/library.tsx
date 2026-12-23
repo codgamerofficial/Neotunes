@@ -69,6 +69,12 @@ export default function LibraryScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(147, 51, 234, 0.15)', 'rgba(16, 185, 129, 0.07)', 'transparent']}
+        locations={[0, 0.35, 1]}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 260 }}
+      />
       <ScrollView
         contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomInset }]}
         showsVerticalScrollIndicator={false}
@@ -76,6 +82,14 @@ export default function LibraryScreen() {
         <View style={styles.header}>
           <Text style={styles.title}>Library</Text>
           <View style={styles.headerBtns}>
+            <TouchableOpacity
+              onPress={() => router.push('/import')}
+              style={styles.importBtn}
+              accessibilityLabel="Import Spotify or Playlist"
+            >
+              <Ionicons name="cloud-download-outline" size={15} color={COLORS.auroraCyan} />
+              <Text style={styles.importBtnText}>Import</Text>
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setModalOpen(true)}
               style={[styles.newBtn, { backgroundColor: accent.primary }]}
@@ -442,6 +456,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  importBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0, 229, 255, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 229, 255, 0.30)',
+  },
+  importBtnText: {
+    color: COLORS.auroraCyan,
+    fontSize: 12.5,
+    fontWeight: '800',
   },
   newBtn: {
     flexDirection: 'row',

@@ -58,7 +58,7 @@ class NativeAudioEngine {
 
   private getOrCreatePlayer(): AudioPlayer {
     if (!this.player) {
-      this.player = createAudioPlayer(null, { updateInterval: 120 });
+      this.player = createAudioPlayer(null, { updateInterval: 50 });
       this.player.addListener('playbackStatusUpdate', (status) => {
         if (status.didJustFinish && this.currentTrackKey === this.lastFinishedTrackKey) {
           return;

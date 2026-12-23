@@ -18,6 +18,13 @@ interface FloatingMiniPlayerProps {
   bottomOffset: number;
 }
 
+function formatMiniTime(sec: number): string {
+  if (!Number.isFinite(sec) || sec <= 0) return '0:00';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
 export function FloatingMiniPlayer({ bottomOffset }: FloatingMiniPlayerProps) {
   const router = useRouter();
   const currentTrack = usePlayerStore((s) => s.currentTrack);
@@ -93,6 +100,7 @@ export function FloatingMiniPlayer({ bottomOffset }: FloatingMiniPlayerProps) {
           </Text>
           <Text style={styles.artist} numberOfLines={1}>
             {currentTrack.artist}
+            {durationSec > 0 ? ` • ${formatMiniTime(progressSec)}/${formatMiniTime(durationSec)}` : ''}
           </Text>
         </View>
 
@@ -143,24 +151,24 @@ const styles = StyleSheet.create({
   },
   capsule: {
     height: LAYOUT.miniPlayerHeight,
-    borderRadius: 999,
+    borderRadius: 26,
     overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
     gap: 10,
     borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    backgroundColor: 'rgba(14, 16, 22, 0.96)',
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    backgroundColor: 'rgba(12, 14, 24, 0.72)',
     shadowColor: '#000',
-    shadowOpacity: 0.45,
-    shadowRadius: 16,
+    shadowOpacity: 0.5,
+    shadowRadius: 20,
     shadowOffset: { width: 0, height: 8 },
-    elevation: 12,
+    elevation: 14,
   },
   innerTint: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(14, 16, 22, 0.72)',
+    backgroundColor: 'rgba(12, 14, 24, 0.52)',
   },
   artFrame: {
     width: 42,

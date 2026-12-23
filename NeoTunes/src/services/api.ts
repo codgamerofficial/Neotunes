@@ -1759,24 +1759,147 @@ export async function fetchSongRadio(track: Track): Promise<Track[]> {
   return res.songs.filter((s) => canonicalSongKey(s.title) !== canonicalSongKey(track.title)).slice(0, 15);
 }
 
+function parseEnhancedWordTags(text: string, lineTimeSec: number): { cleanText: string; words?: LyricLine['words'] } {
+  // Matches enhanced LRC inline word stamps like <00:12.34>Word
+  const hasWordTags = /<\d{1,2}:\d{2}(?:\.\d{1,3})?>/.test(text);
+  if (!hasWordTags) {
+    return { cleanText: decodeHtmlEntities(text).trim() };
+  }
+  const tagRe = /<(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?>([^<]*)/g;
+  const words: NonNullable<LyricLine['words']> = [];
+  let match: RegExpExecArray | null;
+  while ((match = tagRe.exec(text)) !== null) {
+    const min = Number(match[1] || 0);
+    const sec = Number(match[2] || 0);
+    const fracRaw = match[3] || '0';
+    const ms =
+      fracRaw.length === 1 ? Number(fracRaw) * 100 : fracRaw.length === 2 ? Number(fracRaw) * 10 : Number(fracRaw);
+    const startSec = min * 60 + sec + ms / 1000;
+    const rawChunk = decodeHtmlEntities(match[4] || '').trim();
+    if (!rawChunk) continue;
+    if (words.length > 0) {
+      words[words.length - 1]!.endSec = Math.max(words[words.length - 1]!.startSec + 0.08, startSec);
+    }
+    words.push({ startSec, endSec: startSec + 0.45, text: rawChunk });
+  }
+  if (words.length === 0) {
+    return { cleanText: decodeHtmlEntities(text.replace(/<[^>]+>/g, '')).trim() };
+  }
+  if (words[0]!.startSec < lineTimeSec) {
+    words[0]!.startSec = lineTimeSec;
+  }
+  return {
+    cleanText: words.map((w) => w.text).join(' ').trim(),
+    words,
+  };
+}
+
 function parseClientLrc(lrcText: string): LyricLine[] {
   const out: LyricLine[] = [];
-  const lineRe = /^\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]\s*(.*)$/;
+  const offsetMatch = String(lrcText || '').match(/\[offset:\s*([+-]?\d+)\s*\]/i);
+  const globalOffsetSec = offsetMatch ? Number(offsetMatch[1]) / 1000 : 0;
+  const stampRe = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+
   for (const raw of String(lrcText || '').split(/\r?\n/)) {
-    const m = raw.trim().match(lineRe);
-    if (!m) continue;
-    const min = Number(m[1] || 0);
-    const sec = Number(m[2] || 0);
-    const fracRaw = m[3] || '0';
-    const ms = fracRaw.length === 1 ? Number(fracRaw) * 100 : fracRaw.length === 2 ? Number(fracRaw) * 10 : Number(fracRaw);
-    const text = decodeHtmlEntities(m[4] || '').trim();
-    if (!text) continue;
-    out.push({ timeSec: min * 60 + sec + ms / 1000, text });
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const stamps: number[] = [];
+    let lastEnd = 0;
+    let m: RegExpExecArray | null;
+    stampRe.lastIndex = 0;
+    while ((m = stampRe.exec(trimmed)) !== null) {
+      if (m.index !== lastEnd) break;
+      const min = Number(m[1] || 0);
+      const sec = Number(m[2] || 0);
+      const fracRaw = m[3] || '0';
+      const ms =
+        fracRaw.length === 1 ? Number(fracRaw) * 100 : fracRaw.length === 2 ? Number(fracRaw) * 10 : Number(fracRaw);
+      stamps.push(Math.max(0, min * 60 + sec + ms / 1000 - globalOffsetSec));
+      lastEnd = m.index + m[0].length;
+    }
+    if (stamps.length === 0) continue;
+    const body = trimmed.slice(lastEnd).trim();
+    if (!body) continue;
+
+    const baseParsed = parseEnhancedWordTags(body, stamps[0]!);
+    if (!baseParsed.cleanText) continue;
+    const baseWordStart = baseParsed.words?.[0]?.startSec ?? stamps[0]!;
+    for (const timeSec of stamps) {
+      const shift = timeSec - baseWordStart;
+      const shiftedWords = baseParsed.words?.map((w) => ({
+        text: w.text,
+        startSec: Math.max(0, w.startSec + shift),
+        endSec: Math.max(0.06, w.endSec + shift),
+      }));
+      out.push({
+        timeSec,
+        text: baseParsed.cleanText,
+        ...(shiftedWords && shiftedWords.length > 0 ? { words: shiftedWords } : {}),
+      });
+    }
   }
   return out.sort((a, b) => a.timeSec - b.timeSec);
 }
 
-async function fetchDirectMobileLyricsFallback(cleanTitleStr: string, cleanArtistStr: string, durSec: number): Promise<LyricsResult | null> {
+const LYRIC_VARIANT_TERMS = ['slowed', 'reverb', 'sped up', 'nightcore', '8d', 'live', 'acoustic', 'unplugged', 'remix', 'instrumental', 'karaoke', 'lofi', 'lo fi', 'cover'];
+
+function scoreLrcCandidate(item: any, rawQueryTitle: string, cleanTitleStr: string, cleanArtistStr: string, durSec: number): number | null {
+  if (!item || item.instrumental || (!item.syncedLyrics && !item.plainLyrics)) return null;
+  const candTitleRaw = String(item.trackName || item.name || '');
+  const candArtRaw = String(item.artistName || '');
+  const normCandTitle = normalizeKey(candTitleRaw);
+  const normQueryFull = normalizeKey(rawQueryTitle);
+  const normCleanTitle = normalizeKey(cleanTitleStr);
+  const normArt = normalizeKey(cleanArtistStr);
+  const normCandArt = normalizeKey(candArtRaw);
+
+  if (!normCandTitle) return null;
+
+  // Reject mismatched version variants (e.g. Live/Remix/Slowed lyrics for studio track)
+  for (const term of LYRIC_VARIANT_TERMS) {
+    const qHas = new RegExp(`\\b${escapeVariantRegex(term)}\\b`, 'i').test(normQueryFull);
+    const cHas = new RegExp(`\\b${escapeVariantRegex(term)}\\b`, 'i').test(normCandTitle);
+    if (qHas !== cHas) return null;
+  }
+
+  let score = 0;
+  if (normCandTitle === normCleanTitle || normCandTitle === normQueryFull) score += 60;
+  else if (normCandTitle.includes(normCleanTitle) || normCleanTitle.includes(normCandTitle)) score += 36;
+  else return null;
+
+  if (normArt && normCandArt) {
+    const qPrimary = compactArtistKey(normArt);
+    const cCompact = compactArtistKey(normCandArt);
+    if (normCandArt === normArt || (qPrimary.length >= 2 && cCompact === qPrimary)) score += 45;
+    else if (normCandArt.includes(normArt) || normArt.includes(normCandArt)) score += 30;
+    else {
+      const qTokens = normArt.split(' ').filter((w) => w.length >= 2);
+      const overlap = qTokens.filter((w) => normCandArt.includes(w)).length;
+      if (overlap === 0) return null;
+      score += overlap * 12;
+    }
+  }
+
+  const candDur = Number(item.duration || 0);
+  if (durSec > 0 && candDur > 0) {
+    const diff = Math.abs(candDur - durSec);
+    if (diff > 18) return null;
+    if (diff <= 2) score += 50;
+    else if (diff <= 5) score += 35;
+    else if (diff <= 10) score += 18;
+    else score -= 8;
+  }
+
+  if (item.syncedLyrics) score += 40;
+  return score;
+}
+
+async function fetchDirectMobileLyricsFallback(
+  rawQueryTitle: string,
+  cleanTitleStr: string,
+  cleanArtistStr: string,
+  durSec: number
+): Promise<LyricsResult | null> {
   if (Platform.OS === 'web') return null;
 
   // Try direct LRCLIB get & search on mobile in parallel with LyricsPlus
@@ -1787,11 +1910,11 @@ async function fetchDirectMobileLyricsFallback(cleanTitleStr: string, cleanArtis
         artist_name: cleanArtistStr,
         ...(durSec > 0 ? { duration: String(durSec) } : {}),
       }).toString()}`,
-      3800
+      4200
     ),
     fetchJson<any[]>(
       `https://lrclib.net/api/search?q=${encodeURIComponent(`${cleanTitleStr} ${cleanArtistStr}`.trim())}`,
-      3800
+      4200
     ),
     fetchJson<any>(
       `https://lyricsplus.binimum.org/v2/lyrics/get?${new URLSearchParams({
@@ -1799,7 +1922,7 @@ async function fetchDirectMobileLyricsFallback(cleanTitleStr: string, cleanArtis
         artist: cleanArtistStr,
         ...(durSec > 0 ? { duration: String(durSec) } : {}),
       }).toString()}`,
-      3800
+      4200
     ),
   ]);
 
@@ -1809,17 +1932,21 @@ async function fetchDirectMobileLyricsFallback(cleanTitleStr: string, cleanArtis
         const sMs = Number(item.time ?? item.startTimeMs ?? 0);
         const text = decodeHtmlEntities(String(item.text || '')).trim();
         const words = Array.isArray(item.syllabus)
-          ? item.syllabus.map((w: any) => ({
-              startSec: Number(w.time ?? sMs) / 1000,
-              endSec: Math.max(Number(w.time ?? sMs) + 50, Number(w.time ?? sMs) + Number(w.duration ?? 350)) / 1000,
-              text: String(w.text || ''),
-            }))
+          ? item.syllabus
+              .map((w: any) => ({
+                startSec: Number(w.time ?? sMs) / 1000,
+                endSec: Math.max(Number(w.time ?? sMs) + 50, Number(w.time ?? sMs) + Number(w.duration ?? 350)) / 1000,
+                text: String(w.text || ''),
+              }))
+              .filter((w: { text: string }) => w.text.trim().length > 0)
           : undefined;
         return { timeSec: sMs / 1000, text, ...(words?.length ? { words } : {}) };
       })
-      .filter((l: LyricLine) => Boolean(l.text));
+      .filter((l: LyricLine) => Boolean(l.text))
+      .sort((a: LyricLine, b: LyricLine) => a.timeSec - b.timeSec);
 
-    if (lines.length > 0) {
+    const hasTimestamps = lines.some((l) => l.timeSec > 0.5);
+    if (lines.length > 0 && hasTimestamps) {
       return {
         providerLabel: 'LyricsPlus',
         isSynced: true,
@@ -1830,35 +1957,46 @@ async function fetchDirectMobileLyricsFallback(cleanTitleStr: string, cleanArtis
   }
 
   const exactHit = lrcExact.status === 'fulfilled' ? lrcExact.value : null;
-  if (exactHit && !exactHit.instrumental) {
-    if (exactHit.syncedLyrics) {
-      const lines = parseClientLrc(exactHit.syncedLyrics);
-      if (lines.length > 0) return { providerLabel: 'LRCLIB', isSynced: true, timingKind: 'line', lines };
-    }
-    if (exactHit.plainLyrics) {
-      const lines = String(exactHit.plainLyrics).split(/\r?\n/).map((t, i) => ({ timeSec: i * 3.5, text: t.trim() })).filter((l) => l.text);
-      if (lines.length > 0) return { providerLabel: 'LRCLIB (Unsynced)', isSynced: false, timingKind: 'plain', lines };
+  const exactDurOk =
+    exactHit &&
+    !exactHit.instrumental &&
+    !(durSec > 0 && Number(exactHit.duration || 0) > 0 && Math.abs(Number(exactHit.duration) - durSec) > 14);
+  if (exactDurOk && exactHit?.syncedLyrics) {
+    const lines = parseClientLrc(exactHit.syncedLyrics);
+    if (lines.length > 0) {
+      const hasWords = lines.some((l) => l.words && l.words.length > 0);
+      return { providerLabel: 'LRCLIB', isSynced: true, timingKind: hasWords ? 'syllable' : 'line', lines };
     }
   }
 
   const list = lrcSearch.status === 'fulfilled' && Array.isArray(lrcSearch.value) ? lrcSearch.value : [];
-  const normT = normalizeKey(cleanTitleStr);
-  const normA = normalizeKey(cleanArtistStr);
-  const match = list.find((item) => {
-    if (!item || item.instrumental || (!item.syncedLyrics && !item.plainLyrics)) return false;
-    const itTitle = normalizeKey(item.trackName || item.name || '');
-    const itArt = normalizeKey(item.artistName || '');
-    const titleOk = itTitle === normT || itTitle.includes(normT) || normT.includes(itTitle);
-    const artOk = !normA || itArt.includes(normA) || normA.includes(itArt);
-    return titleOk && artOk;
-  });
-
-  if (match?.syncedLyrics) {
-    const lines = parseClientLrc(match.syncedLyrics);
-    if (lines.length > 0) return { providerLabel: 'LRCLIB', isSynced: true, timingKind: 'line', lines };
+  let bestMatch: { item: any; score: number } | null = null;
+  for (const item of list) {
+    const sc = scoreLrcCandidate(item, rawQueryTitle, cleanTitleStr, cleanArtistStr, durSec);
+    if (sc !== null && (!bestMatch || sc > bestMatch.score)) {
+      bestMatch = { item, score: sc };
+    }
   }
-  if (match?.plainLyrics) {
-    const lines = String(match.plainLyrics).split(/\r?\n/).map((t, i) => ({ timeSec: i * 3.5, text: t.trim() })).filter((l) => l.text);
+
+  if (bestMatch?.item?.syncedLyrics) {
+    const lines = parseClientLrc(bestMatch.item.syncedLyrics);
+    if (lines.length > 0) {
+      const hasWords = lines.some((l) => l.words && l.words.length > 0);
+      return { providerLabel: 'LRCLIB', isSynced: true, timingKind: hasWords ? 'syllable' : 'line', lines };
+    }
+  }
+  if (exactDurOk && exactHit?.plainLyrics) {
+    const lines = String(exactHit.plainLyrics)
+      .split(/\r?\n/)
+      .map((t, i) => ({ timeSec: i * 3.5, text: t.trim() }))
+      .filter((l) => l.text);
+    if (lines.length > 0) return { providerLabel: 'LRCLIB (Unsynced)', isSynced: false, timingKind: 'plain', lines };
+  }
+  if (bestMatch?.item?.plainLyrics) {
+    const lines = String(bestMatch.item.plainLyrics)
+      .split(/\r?\n/)
+      .map((t, i) => ({ timeSec: i * 3.5, text: t.trim() }))
+      .filter((l) => l.text);
     if (lines.length > 0) return { providerLabel: 'LRCLIB (Unsynced)', isSynced: false, timingKind: 'plain', lines };
   }
 
@@ -1867,16 +2005,17 @@ async function fetchDirectMobileLyricsFallback(cleanTitleStr: string, cleanArtis
 
 export async function fetchTrackLyrics(track: Track, forceRefresh = false): Promise<LyricsResult> {
   const cleanArt = track.artist.replace(/^[,\s•|]+|[,\s•|]+$/g, '').trim();
-  const key = `${normalizeKey(track.title)}::${normalizeKey(getPrimaryArtist(cleanArt))}`;
+  const durSec = Math.round(track.durationSec || 0);
+  const durBucket = durSec > 0 ? Math.round(durSec / 10) : 0;
+  const key = `${normalizeKey(track.title)}::${normalizeKey(getPrimaryArtist(cleanArt))}::${durBucket}`;
   const cached = !forceRefresh ? lyricsCache.get(key) : undefined;
   if (cached && cached.expiresAt > Date.now()) return cached.data;
 
   const vid = extractVideoId(track.sourceId || track.youtubeId || track.id) || '';
-  const durSec = Math.round(track.durationSec || 0);
   const params = new URLSearchParams({
     title: track.title,
     artist: cleanArt,
-    durationMs: String(Math.max(0, (durSec || 200) * 1000)),
+    ...(durSec > 0 ? { durationMs: String(durSec * 1000) } : {}),
     ...(track.album && track.album !== 'Single' ? { album: track.album } : {}),
     ...(vid ? { videoId: vid } : {}),
   }).toString();
@@ -1911,27 +2050,35 @@ export async function fetchTrackLyrics(track: Track, forceRefresh = false): Prom
     }
   }
 
+  let serverResult: LyricsResult | null = null;
   if (lines.length > 0) {
-    const out: LyricsResult = {
+    serverResult = {
       providerLabel: data.providerLabel || null,
       isSynced: Boolean(data.isSynced),
       timingKind: data.timingKind || (data.isSynced ? 'line' : 'plain'),
-      lines,
+      lines: lines.sort((a, b) => a.timeSec - b.timeSec),
     };
-    lyricsCache.set(key, { expiresAt: Date.now() + 15 * 60_000, data: out });
-    return out;
+    if (serverResult.isSynced) {
+      lyricsCache.set(key, { expiresAt: Date.now() + 20 * 60_000, data: serverResult });
+      return serverResult;
+    }
   }
 
-  // Client-side direct mobile fallback so slow or throttled Vercel hops never lose lyrics
+  // Direct mobile fallback when Vercel fails, times out, or only returned unsynced lyrics
   const cleanedTitle = getCleanTitle(track.title)
     .replace(/\b(slowed|lo-?fi|reverb|8d|sped\s+up)\b/gi, '')
     .replace(/\s+/g, ' ')
     .trim() || track.title;
   const primaryArt = getPrimaryArtist(cleanArt);
-  const directRes = await fetchDirectMobileLyricsFallback(cleanedTitle, primaryArt, durSec);
-  if (directRes && directRes.lines.length > 0) {
-    lyricsCache.set(key, { expiresAt: Date.now() + 15 * 60_000, data: directRes });
+  const directRes = await fetchDirectMobileLyricsFallback(track.title, cleanedTitle, primaryArt, durSec);
+  if (directRes && directRes.lines.length > 0 && (directRes.isSynced || !serverResult)) {
+    lyricsCache.set(key, { expiresAt: Date.now() + 20 * 60_000, data: directRes });
     return directRes;
+  }
+
+  if (serverResult) {
+    lyricsCache.set(key, { expiresAt: Date.now() + 10 * 60_000, data: serverResult });
+    return serverResult;
   }
 
   return { providerLabel: null, isSynced: false, timingKind: 'plain', lines: [] };
