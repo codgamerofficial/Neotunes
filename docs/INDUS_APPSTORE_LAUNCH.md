@@ -10,8 +10,8 @@ Everything needed to publish **NeoTunes (`com.neotunes.app`)** for **\$0 registr
 | :--- | :--- |
 | **App Name** | NeoTunes |
 | **Package Name** | `com.neotunes.app` |
-| **Version Name** | `1.1.0` |
-| **Version Code** | `9` |
+| **Version Name** | `1.1.1` |
+| **Version Code** | `10` |
 | **Min SDK / Target SDK** | Android API `24` (7.0) / API `36` |
 | **Signed Release APK** | `NeoTunes/android/app/build/outputs/apk/release/app-release.apk` (`~106 MB`) |
 | **GitHub Latest APK URL** | `https://github.com/codgamerofficial/Neotunes/releases/latest/download/app-release.apk` |
@@ -86,7 +86,7 @@ All live on Vercel right now:
 
 1. **Indus AppStore (PhonePe) — Free for developers (India):**
    - Register at `https://developer.indusappstore.com/`
-   - Upload signed `app-release.apk` (`com.neotunes.app`, `versionCode 9`)
+   - Upload signed `app-release.apk` (`com.neotunes.app`, `versionCode 10`)
    - Paste metadata and policy URLs from Sections 2–3.
 2. **Direct Download Bio Hub (Already Live):**
    - `https://neotunes.vercel.app/get` (Android APK, Windows 7–11 Setup & Portable, Web Player, Copy Link, QR Code).

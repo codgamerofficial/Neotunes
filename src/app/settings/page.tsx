@@ -1219,7 +1219,7 @@ export default function SettingsPage() {
 
           <NeoCard className="p-4 sm:p-5 space-y-1 divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
             {[
-              { label: 'About NeoTunes Studio', sub: 'Brand identity, v1.1.0 & com.neotunes.app', href: '/about' },
+              { label: 'About NeoTunes Studio', sub: 'Brand identity, v1.1.1 & com.neotunes.app', href: '/about' },
               { label: 'Downloads & Updates', sub: 'Get latest Android APK, Windows & QR (/get)', href: '/get' },
               { label: 'Privacy Policy', sub: 'Data safety, permissions & ad-free guarantee', href: '/privacy' },
               { label: 'Terms & Conditions / DMCA', sub: 'Usage terms, third-party trademarks & copyright', href: '/terms' },

@@ -17,10 +17,10 @@ export const revalidate = 300;
 
 const REPO = 'codgamerofficial/Neotunes';
 const LATEST_RELEASE_PAGE = `https://github.com/${REPO}/releases/latest`;
-const FALLBACK_VERSION = 'v1.1.0';
+const FALLBACK_VERSION = 'v1.1.1';
 const ANDROID_LATEST_APK = `https://github.com/${REPO}/releases/latest/download/app-release.apk`;
-const FALLBACK_WIN10_SETUP = `https://github.com/${REPO}/releases/download/${FALLBACK_VERSION}/NeoTunes-Setup-1.1.0-Win10-11-Universal.exe`;
-const FALLBACK_WIN7_SETUP = `https://github.com/${REPO}/releases/download/${FALLBACK_VERSION}/NeoTunes-Setup-1.1.0-Win7-8-Universal.exe`;
+const FALLBACK_WIN10_SETUP = `https://github.com/${REPO}/releases/download/${FALLBACK_VERSION}/NeoTunes-Setup-1.1.1-Win10-11-Universal.exe`;
+const FALLBACK_WIN7_SETUP = `https://github.com/${REPO}/releases/download/${FALLBACK_VERSION}/NeoTunes-Setup-1.1.1-Win7-8-Universal.exe`;
 
 export const metadata: Metadata = {
   title: 'Download NeoTunes — Android, Windows & Web',
