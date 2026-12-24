@@ -228,7 +228,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     router.push('/welcome');
   };
 
-  const isOnboardingRoute = ['/welcome', '/auth', '/onboarding'].some(
+  const isOnboardingRoute = ['/welcome', '/auth', '/onboarding', '/get'].some(
     (r) => pathname === r || pathname.startsWith(r)
   );
 
