@@ -89,7 +89,10 @@ jobs:
 
       - name: Setup Android SDK
         if: steps.check_secrets.outputs.configured == 'true'
-        uses: android-actions/setup-android@v3
+        run: |
+          SDK_BIN="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDK_BIN" --licenses > /dev/null || true
+          "$SDK_BIN" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006"
 
       - name: Install Mobile Dependencies
         if: steps.check_secrets.outputs.configured == 'true'
