@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import NeoTuneLogo from '@/components/navigation/NeoTuneLogo';
+import GetExtras from './GetExtras';
 
 export const revalidate = 300;
 
@@ -231,6 +232,8 @@ export default async function GetNeoTunesPage() {
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-400/90" />
             Official signed builds via GitHub Releases
           </div>
+
+          <GetExtras />
         </div>
       </main>
 

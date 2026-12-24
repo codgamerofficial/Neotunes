@@ -5,8 +5,9 @@
   <p><strong>"The Future Sounds Better"</strong> — Ad-free, open-source Hi-Res music streaming &amp; studio audio player for Web, PWA, Android, iOS, and Windows Desktop.</p>
 
   <p>
+    <a href="https://neotunes.vercel.app/get"><img src="https://img.shields.io/badge/Get_NeoTunes-Android_%7C_Win_%7C_Web-FA586A?style=for-the-badge" alt="Get NeoTunes" /></a>
     <a href="https://neotunes.vercel.app"><img src="https://img.shields.io/badge/Live_App-neotunes.vercel.app-00D2FF?style=for-the-badge&logo=vercel&logoColor=white" alt="Live App" /></a>
-    <a href="https://github.com/codgamerofficial/Neotunes/releases"><img src="https://img.shields.io/badge/Downloads-Win_7--11_%7C_Android_APK-FA586A?style=for-the-badge" alt="Multi-Platform Releases" /></a>
+    <a href="https://github.com/codgamerofficial/Neotunes/releases/latest"><img src="https://img.shields.io/badge/Release-v1.1.0_Latest-10B981?style=for-the-badge" alt="Latest Release v1.1.0" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" alt="MIT License" /></a>
     <a href="https://github.com/codgamerofficial/Neotunes/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/codgamerofficial/Neotunes/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI Status" /></a>
     <img src="https://img.shields.io/badge/Android-Expo_57_%2B_Native_Service-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android Native" />
@@ -23,8 +24,9 @@
 - **Native Mobile (`NeoTunes/`)**: Expo 57 / React Native (`0.86`) Android & iOS app with foreground background audio, lock-screen media seek scrubber, hybrid multi-source search, and native full-bleed Kinetic Lyrics Stage.
 - **Windows Desktop (`windows/`)**: Universal Electron desktop builds (`Win 10/11` `x64`/`ia32`/`arm64` via Electron 35 + `Win 7/8/8.1` `x64`/`ia32` via Electron 22) featuring system tray controls, Windows Taskbar ThumbBar, global media keys, Jump List tasks, transparent `titleBarOverlay`, and dedicated 2nd-screen Lyrics Stage window.
 
+Direct Download Hub: **[https://neotunes.vercel.app/get](https://neotunes.vercel.app/get)**
 Live Web App: **[https://neotunes.vercel.app](https://neotunes.vercel.app)**
-Official Releases: **[GitHub Releases](https://github.com/codgamerofficial/Neotunes/releases)**
+Official Releases: **[GitHub Releases (`v1.1.0` Latest)](https://github.com/codgamerofficial/Neotunes/releases/latest)**
 
 ---
 

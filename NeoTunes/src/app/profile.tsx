@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -10,12 +12,14 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ACCENT_PRESETS, COLORS } from '@/constants/design';
 import { isLockScreenSupported } from '@/services/audioEngine';
+import { checkForNeoTunesUpdate } from '@/services/updateCheck';
 import { usePlayerStore } from '@/store/playerStore';
 import type { AccentThemeKey, AudioQuality, SoundPresetKey } from '@/types/music';
 
@@ -51,7 +55,35 @@ export default function ProfileScreen() {
   const setSpatialMode = usePlayerStore((s) => s.setSpatialMode);
   const setAutoplay = usePlayerStore((s) => s.setAutoplay);
   const clearHistory = usePlayerStore((s) => s.clearHistory);
+  const showToast = usePlayerStore((s) => s.showToast);
   const signOut = usePlayerStore((s) => s.signOut);
+
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<string | null>(null);
+  const [latestApkUrl, setLatestApkUrl] = useState<string | null>(null);
+  const appVersion = Constants.expoConfig?.version || '1.1.0';
+
+  const handleCheckUpdate = async () => {
+    Haptics.selectionAsync().catch(() => {});
+    setCheckingUpdate(true);
+    setUpdateStatus(null);
+    setLatestApkUrl(null);
+    try {
+      const info = await checkForNeoTunesUpdate();
+      if (info.hasUpdate) {
+        setUpdateStatus(`New version v${info.latestVersion} available — tap to download`);
+        setLatestApkUrl(info.apkUrl);
+        showToast(`Update v${info.latestVersion} available`);
+      } else {
+        setUpdateStatus(`Up to date (v${info.currentVersion})`);
+        showToast(`NeoTunes v${info.currentVersion} is up to date`);
+      }
+    } catch {
+      setUpdateStatus('Unable to check updates right now');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const accent = ACCENT_PRESETS[accentKey];
 
@@ -241,6 +273,35 @@ export default function ProfileScreen() {
               <Text style={styles.rowSub}>Reset recent playback entries on this device</Text>
             </View>
             <Ionicons name="trash-outline" size={18} color="#FF9F9A" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => {
+              if (latestApkUrl) {
+                Linking.openURL(latestApkUrl).catch(() => {});
+              } else {
+                handleCheckUpdate();
+              }
+            }}
+            style={[styles.toggleRow, styles.dividerTop]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowTitle}>
+                {latestApkUrl ? 'Download Latest Update' : 'Check for Updates'}
+              </Text>
+              <Text style={styles.rowSub}>
+                {updateStatus || `Installed: v${appVersion} • Official GitHub Releases`}
+              </Text>
+            </View>
+            {checkingUpdate ? (
+              <ActivityIndicator size="small" color={accent.primary} />
+            ) : (
+              <Ionicons
+                name={latestApkUrl ? 'cloud-download-outline' : 'refresh-outline'}
+                size={18}
+                color={latestApkUrl ? COLORS.auroraEmerald : accent.primary}
+              />
+            )}
           </TouchableOpacity>
         </View>
 
