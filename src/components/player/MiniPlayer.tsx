@@ -22,6 +22,8 @@ import {
   Sliders,
   Moon,
   Keyboard,
+  CloudRain,
+  Sparkles,
 } from 'lucide-react';
 import { usePlaybackStore } from '@/store/playback-store';
 import { useLayoutStore } from '@/store/layout-store';
@@ -31,6 +33,8 @@ import { Artwork } from '@/components/ui/Artwork';
 import { likedSongsService } from '@/services/likedSongsService';
 import EqualizerModal from './EqualizerModal';
 import SleepTimerModal from './SleepTimerModal';
+import AmbientMixerModal from './AmbientMixerModal';
+import LyricCardModal from './LyricCardModal';
 
 function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -78,6 +82,9 @@ export default function MiniPlayer() {
   const [volumeOpen, setVolumeOpen] = useState(false);
   const [showEqModal, setShowEqModal] = useState(false);
   const [showSleepModal, setShowSleepModal] = useState(false);
+  const [showAmbientModal, setShowAmbientModal] = useState(false);
+  const [ambientActive, setAmbientActive] = useState(false);
+  const [showLyricCard, setShowLyricCard] = useState(false);
 
   const activeTrack: Track | null = currentTrack || (history.length > 0 ? history[0] : null);
 
@@ -299,6 +306,29 @@ export default function MiniPlayer() {
             </button>
 
             <button
+              onClick={() => setShowAmbientModal(true)}
+              aria-label="Ambient Soundscape Mixer"
+              title="Ambient Soundscape Mixer (Rain / Vinyl / Wind)"
+              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                ambientActive
+                  ? 'text-sky-400 bg-sky-500/15'
+                  : 'text-[var(--systemSecondary)] hover:text-[var(--systemPrimary)]'
+              }`}
+            >
+              <CloudRain className="h-4 w-4" />
+            </button>
+
+            <button
+              onClick={() => setShowLyricCard(true)}
+              disabled={!activeTrack}
+              aria-label="Create Lyric Moment Card"
+              title="Create Shareable Lyric Moment Card"
+              className="p-1.5 rounded-md text-[var(--systemSecondary)] hover:text-[#FA586A] cursor-pointer disabled:opacity-40"
+            >
+              <Sparkles className="h-4 w-4" />
+            </button>
+
+            <button
               onClick={() => {
                 const speeds = [1, 1.25, 1.5, 0.85];
                 const nextRate = speeds[(speeds.indexOf(playbackRate) + 1) % speeds.length] ?? 1;
@@ -495,6 +525,16 @@ export default function MiniPlayer() {
 
       <EqualizerModal isOpen={showEqModal} onClose={() => setShowEqModal(false)} />
       <SleepTimerModal isOpen={showSleepModal} onClose={() => setShowSleepModal(false)} />
+      <AmbientMixerModal
+        isOpen={showAmbientModal}
+        onClose={() => setShowAmbientModal(false)}
+        onActiveChange={setAmbientActive}
+      />
+      <LyricCardModal
+        isOpen={showLyricCard}
+        onClose={() => setShowLyricCard(false)}
+        track={activeTrack}
+      />
     </>
   );
 }

@@ -1,5 +1,13 @@
-import React, { useEffect } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useRef } from 'react';
+import {
+  ActivityIndicator,
+  PanResponder,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
@@ -35,16 +43,49 @@ export function FloatingMiniPlayer({ bottomOffset }: FloatingMiniPlayerProps) {
   const accentKey = usePlayerStore((s) => s.accentKey);
   const togglePlayPause = usePlayerStore((s) => s.togglePlayPause);
   const nextTrack = usePlayerStore((s) => s.nextTrack);
+  const prevTrack = usePlayerStore((s) => s.prevTrack);
 
   const pressScale = useSharedValue(1);
+  const swipeX = useSharedValue(0);
   const artPulse = useSharedValue(1);
+  const togglePlayPauseRef = useRef(togglePlayPause);
+  const nextTrackRef = useRef(nextTrack);
+  const prevTrackRef = useRef(prevTrack);
+  togglePlayPauseRef.current = togglePlayPause;
+  nextTrackRef.current = nextTrack;
+  prevTrackRef.current = prevTrack;
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_evt, g) =>
+          Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
+        onPanResponderMove: (_evt, g) => {
+          swipeX.value = Math.max(-72, Math.min(72, g.dx * 0.65));
+        },
+        onPanResponderRelease: (_evt, g) => {
+          if (g.dx < -56) {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+            nextTrackRef.current();
+          } else if (g.dx > 56) {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+            prevTrackRef.current();
+          }
+          swipeX.value = withSpring(0, { damping: 18, stiffness: 280 });
+        },
+        onPanResponderTerminate: () => {
+          swipeX.value = withSpring(0, { damping: 18, stiffness: 280 });
+        },
+      }),
+    [swipeX]
+  );
 
   useEffect(() => {
     artPulse.value = withSpring(isPlaying ? 1.05 : 0.96, { damping: 14, stiffness: 180 });
   }, [isPlaying, artPulse]);
 
   const capsuleAnim = useAnimatedStyle(() => ({
-    transform: [{ scale: pressScale.value }],
+    transform: [{ translateX: swipeX.value }, { scale: pressScale.value }],
   }));
 
   const artAnim = useAnimatedStyle(() => ({
@@ -57,7 +98,11 @@ export function FloatingMiniPlayer({ bottomOffset }: FloatingMiniPlayerProps) {
   const pct = durationSec > 0 ? Math.min(100, Math.max(0, (progressSec / durationSec) * 100)) : 0;
 
   return (
-    <Animated.View style={[styles.wrapper, { bottom: bottomOffset }, capsuleAnim]} pointerEvents="box-none">
+    <Animated.View
+      style={[styles.wrapper, { bottom: bottomOffset }, capsuleAnim]}
+      pointerEvents="box-none"
+      {...panResponder.panHandlers}
+    >
       <TouchableOpacity
         activeOpacity={0.94}
         onPressIn={() => {

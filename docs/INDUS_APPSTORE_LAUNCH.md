@@ -10,8 +10,8 @@ Everything needed to publish **NeoTunes (`com.neotunes.app`)** for **\$0 registr
 | :--- | :--- |
 | **App Name** | NeoTunes |
 | **Package Name** | `com.neotunes.app` |
-| **Version Name** | `1.1.1` |
-| **Version Code** | `10` |
+| **Version Name** | `1.1.2` |
+| **Version Code** | `11` |
 | **Min SDK / Target SDK** | Android API `24` (7.0) / API `36` |
 | **Signed Release APK** | `NeoTunes/android/app/build/outputs/apk/release/app-release.apk` (`~106 MB`) |
 | **GitHub Latest APK URL** | `https://github.com/codgamerofficial/Neotunes/releases/latest/download/app-release.apk` |
@@ -64,8 +64,8 @@ All live on Vercel right now:
 
 ## 4. Assets Checklist (Indus AppStore / Uptodown / APKPure)
 
-- [ ] **App Icon:** `512 × 512 px` PNG (from `NeoTunes/assets/images/icon.png` — verify no alpha corners if required by the store portal)
-- [ ] **Feature Banner Graphic:** `1024 × 500 px` PNG/JPG (dark obsidian backdrop + `NeoTunes` logo + *"Lossless • Zero Ads • Word-Synced Lyrics"*)
+- [x] **App Icon:** `512 × 512 px` PNG — ready at [`docs/store-assets/icon-512x512.png`](store-assets/icon-512x512.png) (flattened RGB PNG, zero alpha corners)
+- [x] **Feature Banner Graphic:** `1024 × 500 px` PNG — ready at [`docs/store-assets/feature-banner-1024x500.png`](store-assets/feature-banner-1024x500.png)
 - [ ] **Phone Screenshots (4–8 portrait screenshots, `1080 × 2400` or `1220 × 2712`):**
   1. Photorealistic Welcome screen
   2. Home (Obsidian Prism '27 Bento + Spotlight)
@@ -86,7 +86,7 @@ All live on Vercel right now:
 
 1. **Indus AppStore (PhonePe) — Free for developers (India):**
    - Register at `https://developer.indusappstore.com/`
-   - Upload signed `app-release.apk` (`com.neotunes.app`, `versionCode 10`)
+   - Upload signed `app-release.apk` (`com.neotunes.app`, `versionCode 11`)
    - Paste metadata and policy URLs from Sections 2–3.
 2. **Direct Download Bio Hub (Already Live):**
    - `https://neotunes.vercel.app/get` (Android APK, Windows 7–11 Setup & Portable, Web Player, Copy Link, QR Code).

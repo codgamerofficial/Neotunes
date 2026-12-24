@@ -2,7 +2,7 @@
   "expo": {
     "name": "NeoTunes",
     "slug": "neotunes",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "neotunes",
@@ -20,7 +20,7 @@
     },
     "android": {
       "package": "com.neotunes.app",
-      "versionCode": 10,
+      "versionCode": 11,
       "adaptiveIcon": {
         "backgroundColor": "#05070B",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

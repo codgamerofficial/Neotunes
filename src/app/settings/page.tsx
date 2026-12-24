@@ -1012,13 +1012,16 @@ export default function SettingsPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4">
+            <form onSubmit={(e) => e.preventDefault()} className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4">
               <div className="space-y-1">
-                <label className="text-[11px] font-bold" style={{ color: 'var(--textSecondary)' }}>
+                <label htmlFor="lastfm-username" className="text-[11px] font-bold" style={{ color: 'var(--textSecondary)' }}>
                   Last.fm Username
                 </label>
                 <input
+                  id="lastfm-username"
+                  name="lastfm-username"
                   type="text"
+                  autoComplete="off"
                   value={lastFmUsername}
                   onChange={(e) => setScrobbleConfig({ lastFmUsername: e.target.value })}
                   placeholder="your-lastfm-handle"
@@ -1032,11 +1035,14 @@ export default function SettingsPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-bold" style={{ color: 'var(--textSecondary)' }}>
+                <label htmlFor="lastfm-session-key" className="text-[11px] font-bold" style={{ color: 'var(--textSecondary)' }}>
                   Last.fm Session Key (Optional)
                 </label>
                 <input
+                  id="lastfm-session-key"
+                  name="lastfm-session-key"
                   type="password"
+                  autoComplete="off"
                   value={lastFmSessionKey}
                   onChange={(e) => setScrobbleConfig({ lastFmSessionKey: e.target.value })}
                   placeholder="Session token"
@@ -1050,11 +1056,14 @@ export default function SettingsPage() {
               </div>
 
               <div className="space-y-1 sm:col-span-2">
-                <label className="text-[11px] font-bold" style={{ color: 'var(--textSecondary)' }}>
+                <label htmlFor="listenbrainz-token" className="text-[11px] font-bold" style={{ color: 'var(--textSecondary)' }}>
                   ListenBrainz User Token
                 </label>
                 <input
+                  id="listenbrainz-token"
+                  name="listenbrainz-token"
                   type="password"
+                  autoComplete="off"
                   value={listenBrainzToken}
                   onChange={(e) => setScrobbleConfig({ listenBrainzToken: e.target.value })}
                   placeholder="Paste your ListenBrainz token for direct client scrobbling"
@@ -1066,7 +1075,7 @@ export default function SettingsPage() {
                   }}
                 />
               </div>
-            </div>
+            </form>
 
             <label className="flex items-center justify-between gap-3 pt-4 cursor-pointer">
               <div>
@@ -1172,6 +1181,9 @@ export default function SettingsPage() {
                   <Upload className="h-3.5 w-3.5" /> Import
                 </NeoButton>
                 <input
+                  id="import-settings-file"
+                  name="import-settings-file"
+                  aria-label="Import settings JSON file"
                   ref={importFileRef}
                   type="file"
                   accept="application/json,.json"
@@ -1219,7 +1231,7 @@ export default function SettingsPage() {
 
           <NeoCard className="p-4 sm:p-5 space-y-1 divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
             {[
-              { label: 'About NeoTunes Studio', sub: 'Brand identity, v1.1.1 & com.neotunes.app', href: '/about' },
+              { label: 'About NeoTunes Studio', sub: 'Brand identity, v1.1.2 & com.neotunes.app', href: '/about' },
               { label: 'Downloads & Updates', sub: 'Get latest Android APK, Windows & QR (/get)', href: '/get' },
               { label: 'Privacy Policy', sub: 'Data safety, permissions & ad-free guarantee', href: '/privacy' },
               { label: 'Terms & Conditions / DMCA', sub: 'Usage terms, third-party trademarks & copyright', href: '/terms' },

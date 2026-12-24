@@ -61,7 +61,7 @@ export default function ProfileScreen() {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const [latestApkUrl, setLatestApkUrl] = useState<string | null>(null);
-  const appVersion = Constants.expoConfig?.version || '1.1.1';
+  const appVersion = Constants.expoConfig?.version || '1.1.2';
 
   const handleCheckUpdate = async () => {
     Haptics.selectionAsync().catch(() => {});

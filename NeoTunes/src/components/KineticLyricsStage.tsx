@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Platform,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -397,6 +398,20 @@ export function KineticLyricsStage({
 
   const isOffsetActive = lyricsOffsetMs !== 0;
 
+  const shareLyricQuote = async (lineText?: string) => {
+    const text = (lineText || frame.activeLine?.text || '').trim();
+    if (!text) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    try {
+      await Share.share({
+        message: `“${text}”\n— ${track.title} • ${track.artist}\nListen ad-free on NeoTunes: https://neotunes.vercel.app/get`,
+        title: track.title,
+      });
+    } catch {
+      // Dismissed
+    }
+  };
+
   return (
     <View style={styles.container}>
       {/* Full-Bleed Dynamic Artwork Atmosphere */}
@@ -542,6 +557,14 @@ export function KineticLyricsStage({
             </TouchableOpacity>
 
             <TouchableOpacity
+              onPress={() => shareLyricQuote()}
+              style={styles.miniBtn}
+              accessibilityLabel="Share Current Lyric"
+            >
+              <Ionicons name="share-outline" size={14} color="#FFFFFF" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
               onPress={() => {
                 Haptics.selectionAsync().catch(() => {});
                 onToggleFullStage();
@@ -645,6 +668,7 @@ export function KineticLyricsStage({
                         onSeek(line.timeSec);
                       }
                     }}
+                    onLongPress={() => shareLyricQuote(line.text)}
                     style={styles.singLineBtn}
                   >
                     {isActive && line.words.length > 0 ? (

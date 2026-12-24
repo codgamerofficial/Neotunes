@@ -17,10 +17,10 @@ export const revalidate = 300;
 
 const REPO = 'codgamerofficial/Neotunes';
 const LATEST_RELEASE_PAGE = `https://github.com/${REPO}/releases/latest`;
-const FALLBACK_VERSION = 'v1.1.1';
+const FALLBACK_VERSION = 'v1.1.2';
 const ANDROID_LATEST_APK = `https://github.com/${REPO}/releases/latest/download/app-release.apk`;
-const FALLBACK_WIN10_SETUP = `https://github.com/${REPO}/releases/download/${FALLBACK_VERSION}/NeoTunes-Setup-1.1.1-Win10-11-Universal.exe`;
-const FALLBACK_WIN7_SETUP = `https://github.com/${REPO}/releases/download/${FALLBACK_VERSION}/NeoTunes-Setup-1.1.1-Win7-8-Universal.exe`;
+const FALLBACK_WIN10_SETUP = `https://github.com/${REPO}/releases/download/${FALLBACK_VERSION}/NeoTunes-Setup-1.1.2-Win10-11-Universal.exe`;
+const FALLBACK_WIN7_SETUP = `https://github.com/${REPO}/releases/download/${FALLBACK_VERSION}/NeoTunes-Setup-1.1.2-Win7-8-Universal.exe`;
 
 export const metadata: Metadata = {
   title: 'Download NeoTunes — Android, Windows & Web',
@@ -111,9 +111,16 @@ export default async function GetNeoTunesPage() {
           src="/images/welcome-headphones.jpg"
           alt=""
           aria-hidden="true"
-          className="h-full w-full object-cover object-[66%_18%] opacity-45 scale-[1.03]"
+          className="h-full w-full object-cover object-[66%_18%] opacity-45 scale-[1.06]"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#06070C]/80 via-[#06070C]/65 to-[#06070C]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#06070C]/80 via-[#06070C]/62 to-[#06070C]" />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 75% 80% at 50% 45%, transparent 25%, #06070C 92%)',
+          }}
+        />
         <div
           className="absolute -top-32 left-1/2 -translate-x-1/2 h-[380px] w-[520px] rounded-full opacity-25 blur-3xl"
           style={{ background: 'radial-gradient(circle, #FA586A 0%, #00E5FF 55%, transparent 78%)' }}

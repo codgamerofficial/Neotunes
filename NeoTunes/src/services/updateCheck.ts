@@ -39,7 +39,7 @@ function isNewerVersion(latest: string, current: string): boolean {
 }
 
 export async function checkForNeoTunesUpdate(): Promise<AppUpdateInfo> {
-  const currentVersion = Constants.expoConfig?.version || '1.1.1';
+  const currentVersion = Constants.expoConfig?.version || '1.1.2';
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
 

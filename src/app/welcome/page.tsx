@@ -43,11 +43,12 @@ const SLIDES: EditorialSlide[] = [
   },
 ];
 
-const SLIDE_DURATION_MS = 6000;
+const SLIDE_DURATION_MS = 8500;
 
 export default function WelcomePage() {
   const router = useRouter();
   const [activeIndex, setActiveIndex] = useState(0);
+  const [carouselPaused, setCarouselPaused] = useState(false);
   const [signedInName, setSignedInName] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
@@ -78,11 +79,12 @@ export default function WelcomePage() {
   }, []);
 
   useEffect(() => {
-    const id = setInterval(() => {
+    if (carouselPaused) return;
+    const id = setTimeout(() => {
       setActiveIndex((prev) => (prev + 1) % SLIDES.length);
     }, SLIDE_DURATION_MS);
-    return () => clearInterval(id);
-  }, [activeIndex]);
+    return () => clearTimeout(id);
+  }, [activeIndex, carouselPaused]);
 
   const current = SLIDES[activeIndex] ?? SLIDES[0]!;
 
@@ -146,7 +148,11 @@ export default function WelcomePage() {
       </header>
 
       {/* Main Editorial Hero Block */}
-      <main className="relative z-10 w-full max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 pt-36 sm:pt-48 lg:pt-0 pb-8 lg:pb-0 lg:my-auto flex flex-col justify-end lg:justify-center">
+      <main
+        onMouseEnter={() => setCarouselPaused(true)}
+        onMouseLeave={() => setCarouselPaused(false)}
+        className="relative z-10 w-full max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 pt-36 sm:pt-48 lg:pt-0 pb-8 lg:pb-0 lg:my-auto flex flex-col justify-end lg:justify-center"
+      >
         <div className="max-w-[490px] space-y-6">
           {/* 2-Segment Story Progress Bars */}
           <div className="flex items-center gap-2 w-28" role="tablist" aria-label="Welcome highlights">

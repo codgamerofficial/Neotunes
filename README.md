@@ -7,7 +7,7 @@
   <p>
     <a href="https://neotunes.vercel.app/get"><img src="https://img.shields.io/badge/Get_NeoTunes-Android_%7C_Win_%7C_Web-FA586A?style=for-the-badge" alt="Get NeoTunes" /></a>
     <a href="https://neotunes.vercel.app"><img src="https://img.shields.io/badge/Live_App-neotunes.vercel.app-00D2FF?style=for-the-badge&logo=vercel&logoColor=white" alt="Live App" /></a>
-    <a href="https://github.com/codgamerofficial/Neotunes/releases/latest"><img src="https://img.shields.io/badge/Release-v1.1.1_Latest-10B981?style=for-the-badge" alt="Latest Release v1.1.1" /></a>
+    <a href="https://github.com/codgamerofficial/Neotunes/releases/latest"><img src="https://img.shields.io/badge/Release-v1.1.2_Latest-10B981?style=for-the-badge" alt="Latest Release v1.1.2" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" alt="MIT License" /></a>
     <a href="https://github.com/codgamerofficial/Neotunes/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/codgamerofficial/Neotunes/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI Status" /></a>
     <img src="https://img.shields.io/badge/Android-Expo_57_%2B_Native_Service-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android Native" />
@@ -26,7 +26,7 @@
 
 Direct Download Hub: **[https://neotunes.vercel.app/get](https://neotunes.vercel.app/get)**
 Live Web App: **[https://neotunes.vercel.app](https://neotunes.vercel.app)**
-Official Releases: **[GitHub Releases (`v1.1.1` Latest)](https://github.com/codgamerofficial/Neotunes/releases/latest)**
+Official Releases: **[GitHub Releases (`v1.1.2` Latest)](https://github.com/codgamerofficial/Neotunes/releases/latest)**
 
 ---
 
