@@ -66,14 +66,16 @@ All live on Vercel right now:
 
 - [x] **App Icon:** `512 × 512 px` PNG — ready at [`docs/store-assets/icon-512x512.png`](store-assets/icon-512x512.png) (flattened RGB PNG, zero alpha corners)
 - [x] **Feature Banner Graphic:** `1024 × 500 px` PNG — ready at [`docs/store-assets/feature-banner-1024x500.png`](store-assets/feature-banner-1024x500.png)
-- [ ] **Phone Screenshots (4–8 portrait screenshots, `1080 × 2400` or `1220 × 2712`):**
-  1. Photorealistic Welcome screen
-  2. Home (Obsidian Prism '27 Bento + Spotlight)
-  3. Main Player (`320k AAC` badge + controls)
-  4. Kinetic Lyrics — **Spotlight** mode
-  5. Kinetic Lyrics — **Poster** mode (spinning vinyl)
-  6. Kinetic Lyrics — **Glass** minimal mode
-  7. Playlist Importer / Library Vault
+- [x] **Phone Screenshots (8 portrait screenshots, `1220 × 2712` PNG):** saved in [`docs/store-assets/screenshots/`](store-assets/screenshots/)
+  1. [`01-welcome.png`](store-assets/screenshots/01-welcome.png) — Photorealistic Welcome screen
+  2. [`02-home.png`](store-assets/screenshots/02-home.png) — Home (Obsidian Prism '27 Bento + Spotlight)
+  3. [`03-player.png`](store-assets/screenshots/03-player.png) — Main Player (`320k AAC` badge + controls)
+  4. [`04-lyrics-spotlight.png`](store-assets/screenshots/04-lyrics-spotlight.png) — Kinetic Lyrics (**Spotlight** mode)
+  5. [`05-lyrics-sing.png`](store-assets/screenshots/05-lyrics-sing.png) — Kinetic Lyrics (**Sing** karaoke mode)
+  6. [`06-lyrics-poster.png`](store-assets/screenshots/06-lyrics-poster.png) — Kinetic Lyrics (**Poster** mode + spinning vinyl)
+  7. [`07-lyrics-glass.png`](store-assets/screenshots/07-lyrics-glass.png) — Kinetic Lyrics (**Glass** VisionOS stage card)
+  8. [`08-library.png`](store-assets/screenshots/08-library.png) — Library Vault (`Liked`, `Playlists`, `History`, `Import`)
+- [x] **Framed Promo Cards (8 store-ready `1080 × 1920` PNG cards):** saved in [`docs/store-assets/promo-cards/`](store-assets/promo-cards/) (`promo-01-welcome.png` through `promo-08-library.png`) — obsidian ambient aura, titanium phone bezel, crisp headlines, status bar trimmed for Indus AppStore submission.
 - [ ] **Permissions Justification (Android):**
   - `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK`: keeps audio playing when the screen turns off or app is minimized.
   - `WAKE_LOCK`: prevents audio dropouts during screen-off playback.
