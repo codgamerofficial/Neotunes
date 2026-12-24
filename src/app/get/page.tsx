@@ -122,9 +122,7 @@ export default async function GetNeoTunesPage() {
 
       {/* Clean Top Header */}
       <header className="relative z-10 w-full max-w-2xl mx-auto px-5 pt-6 flex items-center justify-between">
-        <Link href="/" className="focus:outline-none">
-          <NeoTuneLogo size="md" showText />
-        </Link>
+        <NeoTuneLogo size="md" showText href="/" />
         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-3 py-1 text-[11px] font-bold tracking-wider uppercase text-white/90 backdrop-blur-xl">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
           {release.tagName}
