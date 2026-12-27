@@ -2,7 +2,7 @@
 
 Everything needed to publish **NeoTunes (`com.neotunes.app`)** for **$0 registration fee** on **Indus AppStore** (PhonePe) and alternative Android distribution channels.
 
-> **Last verified against the live release APK and deployed URLs:** `2026-12-27` (`v1.1.2`, `versionCode 11`).
+> **Last verified against the live release APK and deployed URLs:** `2026-12-27` (`v1.1.3`, `versionCode 12`).
 
 ---
 
@@ -12,15 +12,15 @@ Everything needed to publish **NeoTunes (`com.neotunes.app`)** for **$0 registra
 | :--- | :--- |
 | **App Name** | NeoTunes |
 | **Package Name** | `com.neotunes.app` |
-| **Version Name** | `1.1.2` |
-| **Version Code** | `11` |
+| **Version Name** | `1.1.3` |
+| **Version Code** | `12` |
 | **Min SDK / Target SDK** | Android API `24` (7.0) / API `36` (Android 16) |
 | **Compile SDK** | API `36` (Android 16) |
-| **Signed Release APK** | [`NeoTunes/android/app/build/outputs/apk/release/app-release.apk`](../NeoTunes/android/app/build/outputs/apk/release/app-release.apk) |
-| **APK File Size** | `110,907,602` bytes (`105.8 MiB` / `110.9 MB`) |
-| **APK File SHA-256** | `4949c82d658c02fef9d09b022158a8675cec97e5d67c1ee464542bdf82416ddb` |
+| **Signed Release APK** | [Download `v1.1.3` `app-release.apk`](https://github.com/codgamerofficial/Neotunes/releases/download/v1.1.3/app-release.apk) (CI-built & cert-verified) |
+| **APK File Size** | `110,908,502` bytes (`105.8 MiB` / `110.9 MB`) |
+| **APK File SHA-256** | `68c68a35b39418a2227b4ddbfa1cef61372210c7a386cff2975750c81dd7340e` |
 | **Signing Cert SHA-256** | `BA:64:ED:B4:27:66:CC:04:0B:9D:F6:C5:02:5D:6D:38:39:2B:77:CD:C2:B4:D9:9E:58:57:0E:6A:0D:00:F2:27` |
-| **Release Page (`v1.1.2`)** | [GitHub Release v1.1.2](https://github.com/codgamerofficial/Neotunes/releases/tag/v1.1.2) |
+| **Release Page (`v1.1.3`)** | [GitHub Release v1.1.3](https://github.com/codgamerofficial/Neotunes/releases/tag/v1.1.3) |
 | **Direct Latest APK URL** | `https://github.com/codgamerofficial/Neotunes/releases/latest/download/app-release.apk` |
 | **Public Download Hub** | [neotunes.vercel.app/get](https://neotunes.vercel.app/get) |
 | **Live Web App** | [neotunes.vercel.app](https://neotunes.vercel.app) |
@@ -53,7 +53,7 @@ Everything needed to publish **NeoTunes (`com.neotunes.app`)** for **$0 registra
   • Word-Level Timing & Per-Track Sync — Enhanced LRC and syllable timing with saved per-track fine-tuning (±200ms).
   • One-Tap Lyric Quote Share — Share your favorite lyric line from the toolbar or by long-pressing any line in Sing mode.
   • Fluid MiniPlayer Controls — Swipe left or right on the floating MiniPlayer to skip tracks with tactile feedback.
-  • Background & Lock-Screen Playback — Persistent foreground media service with lock-screen seek controls, 320k AAC streaming, and automatic call interruption handling.
+  • Background & Lock-Screen Playback — Full Media3 controls (Previous, animated seekbar, Next, Favorite, Shuffle) with NeoTunes monochrome notification icon, 320k AAC streaming, Bluetooth/headset controls, and automatic call interruption handling.
   • Playlist Importer — Bring tracklists and public playlist links directly into your library.
   • Personalized Discovery — Home spotlights, Mood & Genre explore, smart Radio mixes, Liked Songs, History, and custom playlists.
   • Cross-Platform Sync — Optional account sign-in keeps your library synced across Android, Windows, and Web.
@@ -62,14 +62,14 @@ Everything needed to publish **NeoTunes (`com.neotunes.app`)** for **$0 registra
   Official website & downloads: https://neotunes.vercel.app/get
   ```
 
-- **Release Notes (`What's New in v1.1.2`):**
+- **Release Notes (`What's New in v1.1.3`):**
 
   ```text
-  • Added horizontal swipe-to-skip gestures on the floating MiniPlayer with haptic feedback.
-  • Added Lyric Quote Share button and long-press sharing in Sing mode.
-  • Improved beat-synced word highlights across Spotlight, Sing, Poster, and Glass lyric stages.
-  • Added in-app update checking under Profile and aligned cross-platform sync with Web and Windows.
-  • Stability, launch polish, and performance improvements.
+  • Upgraded Android lock-screen & notification media controls to full Media3 layout: Previous, animated seekbar, Next, Favorite (heart), and Shuffle.
+  • Added two-way live sync between notification/lock-screen buttons and the in-app player, plus Bluetooth/headset Next & Previous support.
+  • Added crisp monochrome NeoTunes 'N' notification icon and instant duration-based seekbar support.
+  • Removed unused SYSTEM_ALERT_WINDOW permission for a cleaner store footprint.
+  • Includes all v1.1.2 features: swipe-to-skip MiniPlayer, Lyric Quote Share, and beat-synced word highlights across Spotlight, Sing, Poster, and Glass modes.
   ```
 
 ---
@@ -112,7 +112,7 @@ All 7 URLs verified `HTTP 200` on `2026-12-27`:
   6. [`06-lyrics-poster.png`](store-assets/screenshots/06-lyrics-poster.png) — Kinetic Lyrics (**Poster** mode + spinning vinyl)
   7. [`07-lyrics-glass.png`](store-assets/screenshots/07-lyrics-glass.png) — Kinetic Lyrics (**Glass** floating stage card)
   8. [`08-library.png`](store-assets/screenshots/08-library.png) — Library Vault (`Liked`, `Playlists`, `History`, `Import`)
-- [x] **Android Permissions Justification (verified from merged `app-release.apk` manifest):**
+- [x] **Android Permissions Justification (base manifest + `blockedPermissions` verified for `v1.1.3`):**
 
   | Permission | Scope | Justification |
   | :--- | :--- | :--- |
@@ -125,9 +125,8 @@ All 7 URLs verified `HTTP 200` on `2026-12-27`:
   | `MODIFY_AUDIO_SETTINGS` | All | Supports audio focus, routing, and equalizer sound profiles. |
   | `VIBRATE` | All | Provides subtle haptic feedback for playback and MiniPlayer swipe gestures. |
   | `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` | Android 12 and below (`maxSdkVersion=32`) | Legacy compatibility for local playlist/media access; ignored on Android 13+. |
-  | `SYSTEM_ALERT_WINDOW` | Template default (`v1.1.2` only) | **Reviewer note:** Present in `v1.1.2` from the base React Native/Expo template; not used by NeoTunes at runtime. Already blocked via `android.blockedPermissions` in [`NeoTunes/app.json`](../NeoTunes/app.json) so `v1.1.3+` strips it automatically. |
 
-  *(AndroidX also adds the internal `com.neotunes.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` automatically; it requires no user prompt.)*
+  *(`SYSTEM_ALERT_WINDOW` is blocked via `android.blockedPermissions` with `tools:node="remove"` in [`NeoTunes/app.json`](../NeoTunes/app.json) so CI prebuild for `v1.1.3` strips it cleanly. AndroidX also adds the internal `com.neotunes.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` automatically; it requires no user prompt.)*
 
 ---
 
@@ -136,7 +135,7 @@ All 7 URLs verified `HTTP 200` on `2026-12-27`:
 1. **Register on Indus AppStore (PhonePe) — Free for developers (India):**
    - Open [developer.indusappstore.com](https://developer.indusappstore.com/) and complete developer verification.
 2. **Upload Build & Listing Assets:**
-   - Upload signed `app-release.apk` (`com.neotunes.app`, `versionCode 11`, `versionName 1.1.2`, SHA-256 above).
+   - Upload signed `v1.1.3` `app-release.apk` (`com.neotunes.app`, `versionCode 12`, `versionName 1.1.3`, SHA-256 above) downloaded from [GitHub Release v1.1.3](https://github.com/codgamerofficial/Neotunes/releases/tag/v1.1.3).
    - Upload `icon-512x512.png`, `feature-banner-1024x500.png`, and the 8 framed cards from `docs/store-assets/promo-cards/` (use `docs/store-assets/screenshots/` if raw frames are requested instead).
    - Paste metadata and release notes from Section 2 and compliance URLs from Section 3.
 3. **Data Safety & Permissions Answers:**
@@ -144,7 +143,7 @@ All 7 URLs verified `HTTP 200` on `2026-12-27`:
    - **Optional Account Data:** Email / profile name only if the user chooses to sign in for cross-platform sync; deletion instructions live at `https://neotunes.vercel.app/delete-account`.
    - **Permissions:** Paste justifications from the Section 4 table.
 4. **Pre-Submission Review Gotchas:**
-   - If the reviewer flags `SYSTEM_ALERT_WINDOW` on `v1.1.2`, cut `v1.1.3` (`versionCode 12`) — `android.blockedPermissions` is already configured in [`NeoTunes/app.json`](../NeoTunes/app.json) to strip it automatically on prebuild.
+   - `SYSTEM_ALERT_WINDOW` is already configured to be removed via `android.blockedPermissions` in [`NeoTunes/app.json`](../NeoTunes/app.json) (applied on CI prebuild in `v1.1.3`).
    - Note that the in-app **Home** card screenshot (`02-home.png` / `promo-02-home.png`) displays `"Spotify & lists"` inside the Import Mix tile, and `03-player.png` shows third-party compilation cover art. If a store reviewer asks about trademark references or third-party artwork, replace those two frames with neutral UI captures.
    - Review store terms regarding third-party streaming sources and keep public listing copy focused on NeoTunes' own player, lyrics stage, and importer features.
 5. **Direct Distribution & Automated Releases (Already Live):**
