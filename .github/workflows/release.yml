@@ -7,22 +7,26 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release tag (e.g. v1.0.0)'
+        description: 'Release tag (e.g. v1.1.4)'
         required: true
-        default: 'v1.0.0'
+        type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ inputs.tag_name || github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   build-windows:
     runs-on: windows-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: 'npm'
@@ -42,7 +46,7 @@ jobs:
         run: npm run dist:all
 
       - name: Publish Windows Binaries to GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ inputs.tag_name || github.ref_name }}
           name: NeoTunes ${{ inputs.tag_name || github.ref_name }}
@@ -58,23 +62,26 @@ jobs:
     needs: build-windows
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check Android Release Signing Secrets
         id: check_secrets
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.MYAPP_RELEASE_KEY_ALIAS }}
+          STORE_PASS: ${{ secrets.MYAPP_RELEASE_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.MYAPP_RELEASE_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEY_ALIAS" ] && [ -n "$STORE_PASS" ] && [ -n "$KEY_PASS" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping automated Android APK build: add ANDROID_KEYSTORE_BASE64, MYAPP_RELEASE_STORE_PASSWORD, MYAPP_RELEASE_KEY_ALIAS, and MYAPP_RELEASE_KEY_PASSWORD secrets to enable CI APK uploads."
+            echo "::warning::Skipping automated Android APK build: ensure ANDROID_KEYSTORE_BASE64, MYAPP_RELEASE_STORE_PASSWORD, MYAPP_RELEASE_KEY_ALIAS, and MYAPP_RELEASE_KEY_PASSWORD secrets are all configured."
           fi
 
       - name: Setup Node.js
         if: steps.check_secrets.outputs.configured == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: 'npm'
@@ -82,7 +89,7 @@ jobs:
 
       - name: Setup Java 17
         if: steps.check_secrets.outputs.configured == 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
@@ -129,22 +136,32 @@ jobs:
 
       - name: Verify APK Signing Certificate
         if: steps.check_secrets.outputs.configured == 'true'
+        shell: bash
         run: |
+          set -euo pipefail
           EXPECTED_SHA256="ba64edb42766cc040b9df6c5025d6d38392b77cdc2b4d99e58570e6a0d00f227"
           APKSIGNER="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/36.0.0/apksigner"
+          if [ ! -x "$APKSIGNER" ]; then
+            echo "::error::apksigner not found at $APKSIGNER"
+            exit 1
+          fi
           ACTUAL_SHA256=$("$APKSIGNER" verify --print-certs NeoTunes/android/app/build/outputs/apk/release/app-release.apk | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print tolower($2)}' | tr -d '[:space:]')
           echo "Actual cert SHA-256: $ACTUAL_SHA256"
-          if [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
-            echo "::error::APK signing cert mismatch! Expected $EXPECTED_SHA256 but got $ACTUAL_SHA256"
+          if [ -z "$ACTUAL_SHA256" ] || [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
+            echo "::error::APK signing cert mismatch! Expected $EXPECTED_SHA256 but got ${ACTUAL_SHA256:-<empty>}"
             exit 1
           fi
 
       - name: Publish Android APK to GitHub Release
         if: steps.check_secrets.outputs.configured == 'true'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ inputs.tag_name || github.ref_name }}
           name: NeoTunes ${{ inputs.tag_name || github.ref_name }}
           files: NeoTunes/android/app/build/outputs/apk/release/app-release.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Remove Decoded Keystore
+        if: always() && steps.check_secrets.outputs.configured == 'true'
+        run: rm -f NeoTunes/android/app/my-release-key.keystore

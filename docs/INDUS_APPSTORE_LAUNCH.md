@@ -112,7 +112,7 @@ All 7 URLs verified `HTTP 200` on `2026-12-27`:
   6. [`06-lyrics-poster.png`](store-assets/screenshots/06-lyrics-poster.png) — Kinetic Lyrics (**Poster** mode + spinning vinyl)
   7. [`07-lyrics-glass.png`](store-assets/screenshots/07-lyrics-glass.png) — Kinetic Lyrics (**Glass** floating stage card)
   8. [`08-library.png`](store-assets/screenshots/08-library.png) — Library Vault (`Liked`, `Playlists`, `History`, `Import`)
-- [x] **Android Permissions Justification (base manifest + `blockedPermissions` verified for `v1.1.3`):**
+- [x] **Android Permissions Justification (verified directly on CI-built `v1.1.3` `app-release.apk`):**
 
   | Permission | Scope | Justification |
   | :--- | :--- | :--- |
@@ -126,7 +126,7 @@ All 7 URLs verified `HTTP 200` on `2026-12-27`:
   | `VIBRATE` | All | Provides subtle haptic feedback for playback and MiniPlayer swipe gestures. |
   | `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` | Android 12 and below (`maxSdkVersion=32`) | Legacy compatibility for local playlist/media access; ignored on Android 13+. |
 
-  *(`SYSTEM_ALERT_WINDOW` is blocked via `android.blockedPermissions` with `tools:node="remove"` in [`NeoTunes/app.json`](../NeoTunes/app.json) so CI prebuild for `v1.1.3` strips it cleanly. AndroidX also adds the internal `com.neotunes.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` automatically; it requires no user prompt.)*
+  *(`SYSTEM_ALERT_WINDOW` is confirmed absent from the CI-built `v1.1.3` APK via `aapt dump permissions`. AndroidX adds the internal `com.neotunes.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` automatically; it requires no user prompt.)*
 
 ---
 
