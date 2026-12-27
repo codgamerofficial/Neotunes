@@ -1,6 +1,8 @@
-# NeoTunes Free App Store Launch Pack (Indus AppStore & Direct Distribution)
+# NeoTunes App Store Launch Pack (Indus AppStore & Direct Distribution)
 
-Everything needed to publish **NeoTunes (`com.neotunes.app`)** for **\$0 registration fee** on **Indus AppStore** (PhonePe) and alternative Android distribution channels.
+Everything needed to publish **NeoTunes (`com.neotunes.app`)** for **$0 registration fee** on **Indus AppStore** (PhonePe) and alternative Android distribution channels.
+
+> **Last verified against the live release APK and deployed URLs:** `2026-12-27` (`v1.1.2`, `versionCode 11`).
 
 ---
 
@@ -12,88 +14,139 @@ Everything needed to publish **NeoTunes (`com.neotunes.app`)** for **\$0 registr
 | **Package Name** | `com.neotunes.app` |
 | **Version Name** | `1.1.2` |
 | **Version Code** | `11` |
-| **Min SDK / Target SDK** | Android API `24` (7.0) / API `36` |
-| **Signed Release APK** | `NeoTunes/android/app/build/outputs/apk/release/app-release.apk` (`~106 MB`) |
-| **GitHub Latest APK URL** | `https://github.com/codgamerofficial/Neotunes/releases/latest/download/app-release.apk` |
-| **Public Download Hub** | `https://neotunes.vercel.app/get` |
-| **Live Web App** | `https://neotunes.vercel.app` |
+| **Min SDK / Target SDK** | Android API `24` (7.0) / API `36` (Android 16) |
+| **Compile SDK** | API `36` (Android 16) |
+| **Signed Release APK** | [`NeoTunes/android/app/build/outputs/apk/release/app-release.apk`](../NeoTunes/android/app/build/outputs/apk/release/app-release.apk) |
+| **APK File Size** | `110,907,602` bytes (`105.8 MiB` / `110.9 MB`) |
+| **APK File SHA-256** | `4949c82d658c02fef9d09b022158a8675cec97e5d67c1ee464542bdf82416ddb` |
+| **Signing Cert SHA-256** | `BA:64:ED:B4:27:66:CC:04:0B:9D:F6:C5:02:5D:6D:38:39:2B:77:CD:C2:B4:D9:9E:58:57:0E:6A:0D:00:F2:27` |
+| **Release Page (`v1.1.2`)** | [GitHub Release v1.1.2](https://github.com/codgamerofficial/Neotunes/releases/tag/v1.1.2) |
+| **Direct Latest APK URL** | `https://github.com/codgamerofficial/Neotunes/releases/latest/download/app-release.apk` |
+| **Public Download Hub** | [neotunes.vercel.app/get](https://neotunes.vercel.app/get) |
+| **Live Web App** | [neotunes.vercel.app](https://neotunes.vercel.app) |
 
-> **Keep your keystore safe.** Do not commit `my-release-key.keystore` or `gradle.properties` to git. Back up both securely offline — store updates require the exact same signing key.
+> **Critical Keystore Safety:** Store updates require the exact same signing key forever.
+>
+> - **Production keystore (back up securely offline):** `NeoTunes/android/app/my-release-key.keystore` (`L=Kolkata`, cert SHA-256 above) + `NeoTunes/android/gradle.properties`.
+> - **Unused legacy copies (do not upload or sign with these):** `my-release-key.keystore` (repo root) and `NeoTunes/android/my-release-key.keystore`.
+> - Never commit any `.keystore` file or `gradle.properties` to git. GitHub Actions secret `ANDROID_KEYSTORE_BASE64` is already synced to the production keystore.
 
 ---
 
 ## 2. Store Listing Copy (Ready to Paste)
 
-- **Short Description (78 / 80 chars):**
+- **App Title:** `NeoTunes`
+- **Short Description (`74 / 80` chars):**
   `Ad-free Hi-Res music player with beat-synced lyrics & cross-platform sync.`
-
 - **Category:** Music & Audio
 - **Content Rating:** Teen / 12+ (some catalog songs contain explicit lyrics)
 - **Tags / Keywords:**
-  `music player, synced lyrics, lossless audio, ad-free music, audio studio, equalizer, offline playlists, radio`
+  `music player, synced lyrics, ad-free music, audio studio, equalizer, offline playlists, radio, karaoke lyrics`
 
-- **Full Description:**
+- **Full Description (trademark-clean, ready to paste):**
+
   ```text
   NeoTunes brings studio-grade listening to Android, Windows, and the Web — with zero ads and beat-synced word-level lyrics.
 
   KEY FEATURES
-  • Beat-Synced Kinetic Lyrics — 4 immersive stage modes: Spotlight (sharp full-bleed portrait & glowing hero words), Sing (Apple Music Sing-inspired scrolling karaoke), Poster (editorial sleeve with spinning vinyl), and Glass (frosted VisionOS-style stage card).
-  • Word-Level Timing & Per-Track Sync — Enhanced LRC & syllable sync with saved per-track fine-tuning (±200ms).
-  • Background & Lock-Screen Playback — Persistent foreground media service with lock-screen seek controls and automatic call interruption handling.
+  • Beat-Synced Kinetic Lyrics — 4 immersive stage modes: Spotlight (sharp portrait backdrop with glowing hero words), Sing (scrolling karaoke-style word glow), Poster (editorial sleeve typography with spinning vinyl), and Glass (frosted floating stage card).
+  • Word-Level Timing & Per-Track Sync — Enhanced LRC and syllable timing with saved per-track fine-tuning (±200ms).
+  • One-Tap Lyric Quote Share — Share your favorite lyric line from the toolbar or by long-pressing any line in Sing mode.
+  • Fluid MiniPlayer Controls — Swipe left or right on the floating MiniPlayer to skip tracks with tactile feedback.
+  • Background & Lock-Screen Playback — Persistent foreground media service with lock-screen seek controls, 320k AAC streaming, and automatic call interruption handling.
   • Playlist Importer — Bring tracklists and public playlist links directly into your library.
   • Personalized Discovery — Home spotlights, Mood & Genre explore, smart Radio mixes, Liked Songs, History, and custom playlists.
-  • Account Sync — Optional Supabase sign-in keeps your library synced across Android, Windows, and Web.
+  • Cross-Platform Sync — Optional account sign-in keeps your library synced across Android, Windows, and Web.
   • Zero Ads, Privacy-First — No third-party ad SDKs or ad trackers.
 
   Official website & downloads: https://neotunes.vercel.app/get
+  ```
+
+- **Release Notes (`What's New in v1.1.2`):**
+
+  ```text
+  • Added horizontal swipe-to-skip gestures on the floating MiniPlayer with haptic feedback.
+  • Added Lyric Quote Share button and long-press sharing in Sing mode.
+  • Improved beat-synced word highlights across Spotlight, Sing, Poster, and Glass lyric stages.
+  • Added in-app update checking under Profile and aligned cross-platform sync with Web and Windows.
+  • Stability, launch polish, and performance improvements.
   ```
 
 ---
 
 ## 3. Required Policy & Compliance URLs
 
-All live on Vercel right now:
-- **Privacy Policy:** `https://neotunes.vercel.app/privacy`
-- **Terms & Conditions / DMCA:** `https://neotunes.vercel.app/terms`
-- **Account & Data Deletion:** `https://neotunes.vercel.app/delete-account`
-- **Open-Source Licenses:** `https://neotunes.vercel.app/licenses`
-- **Support / Help:** `https://neotunes.vercel.app/help`
-- **Developer About:** `https://neotunes.vercel.app/about`
+All 7 URLs verified `HTTP 200` on `2026-12-27`:
+
+| Field | URL (Copy & Paste) | Status |
+| :--- | :--- | :---: |
+| **Privacy Policy** | `https://neotunes.vercel.app/privacy` | `200` |
+| **Terms & Conditions / DMCA** | `https://neotunes.vercel.app/terms` | `200` |
+| **Account & Data Deletion** | `https://neotunes.vercel.app/delete-account` | `200` |
+| **Open-Source Licenses** | `https://neotunes.vercel.app/licenses` | `200` |
+| **Support / Help** | `https://neotunes.vercel.app/help` | `200` |
+| **Developer About** | `https://neotunes.vercel.app/about` | `200` |
+| **Public Download Hub** | `https://neotunes.vercel.app/get` | `200` |
 
 ---
 
 ## 4. Assets Checklist (Indus AppStore / Uptodown / APKPure)
 
-- [x] **App Icon:** `512 × 512 px` PNG — ready at [`docs/store-assets/icon-512x512.png`](store-assets/icon-512x512.png) (flattened RGB PNG, zero alpha corners)
-- [x] **Feature Banner Graphic:** `1024 × 500 px` PNG — ready at [`docs/store-assets/feature-banner-1024x500.png`](store-assets/feature-banner-1024x500.png)
-- [x] **Phone Screenshots (8 portrait screenshots, `1220 × 2712` PNG):** saved in [`docs/store-assets/screenshots/`](store-assets/screenshots/)
+- [x] **App Icon:** `512 × 512 px` RGB PNG (`35,654` bytes, `Format24bppRgb`, zero alpha corners) — [`icon-512x512.png`](store-assets/icon-512x512.png)
+- [x] **Feature Banner Graphic:** `1024 × 500 px` RGB PNG (`477,000` bytes, `Format24bppRgb`, zero alpha) — [`feature-banner-1024x500.png`](store-assets/feature-banner-1024x500.png)
+- [x] **Framed Promo Cards (recommended for store upload — 8 × `1080 × 1920 px` PNG):**
+  1. [`promo-01-welcome.png`](store-assets/promo-cards/promo-01-welcome.png) — *Sound, without limits.*
+  2. [`promo-02-home.png`](store-assets/promo-cards/promo-02-home.png) — *Crafted for pure listening.*
+  3. [`promo-03-player.png`](store-assets/promo-cards/promo-03-player.png) — *Zero ads. Full fidelity.*
+  4. [`promo-04-lyrics-spotlight.png`](store-assets/promo-cards/promo-04-lyrics-spotlight.png) — *Feel every word in motion.*
+  5. [`promo-05-lyrics-sing.png`](store-assets/promo-cards/promo-05-lyrics-sing.png) — *Sing along to every beat.*
+  6. [`promo-06-lyrics-poster.png`](store-assets/promo-cards/promo-06-lyrics-poster.png) — *Your songs, art-directed.*
+  7. [`promo-07-lyrics-glass.png`](store-assets/promo-cards/promo-07-lyrics-glass.png) — *Live frosted lyrics stage.*
+  8. [`promo-08-library.png`](store-assets/promo-cards/promo-08-library.png) — *All your music, one vault.*
+- [x] **Raw Device Screenshots (8 × `1220 × 2712 px` PNG, status bars cleaned):**
   1. [`01-welcome.png`](store-assets/screenshots/01-welcome.png) — Photorealistic Welcome screen
   2. [`02-home.png`](store-assets/screenshots/02-home.png) — Home (Obsidian Prism '27 Bento + Spotlight)
   3. [`03-player.png`](store-assets/screenshots/03-player.png) — Main Player (`320k AAC` badge + controls)
   4. [`04-lyrics-spotlight.png`](store-assets/screenshots/04-lyrics-spotlight.png) — Kinetic Lyrics (**Spotlight** mode)
   5. [`05-lyrics-sing.png`](store-assets/screenshots/05-lyrics-sing.png) — Kinetic Lyrics (**Sing** karaoke mode)
   6. [`06-lyrics-poster.png`](store-assets/screenshots/06-lyrics-poster.png) — Kinetic Lyrics (**Poster** mode + spinning vinyl)
-  7. [`07-lyrics-glass.png`](store-assets/screenshots/07-lyrics-glass.png) — Kinetic Lyrics (**Glass** VisionOS stage card)
+  7. [`07-lyrics-glass.png`](store-assets/screenshots/07-lyrics-glass.png) — Kinetic Lyrics (**Glass** floating stage card)
   8. [`08-library.png`](store-assets/screenshots/08-library.png) — Library Vault (`Liked`, `Playlists`, `History`, `Import`)
-- [x] **Framed Promo Cards (8 store-ready `1080 × 1920` PNG cards):** saved in [`docs/store-assets/promo-cards/`](store-assets/promo-cards/) (`promo-01-welcome.png` through `promo-08-library.png`) — obsidian ambient aura, titanium phone bezel, crisp headlines, status bar trimmed for Indus AppStore submission.
-- [ ] **Permissions Justification (Android):**
-  - `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK`: keeps audio playing when the screen turns off or app is minimized.
-  - `WAKE_LOCK`: prevents audio dropouts during screen-off playback.
-  - `POST_NOTIFICATIONS`: displays lock-screen / shade media controls on Android 13+.
-  - `MODIFY_AUDIO_SETTINGS`: enables sound profiles and EQ routing.
+- [x] **Android Permissions Justification (verified from merged `app-release.apk` manifest):**
+
+  | Permission | Scope | Justification |
+  | :--- | :--- | :--- |
+  | `INTERNET` | All | Streams audio, album artwork, synced lyrics, and optional cloud sync. |
+  | `ACCESS_NETWORK_STATE` | All | Checks connectivity before streaming, importing, or syncing. |
+  | `FOREGROUND_SERVICE` | All | Keeps audio playback active when the app is minimized. |
+  | `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Android 14+ | Declares the foreground service type for continuous media playback. |
+  | `WAKE_LOCK` | All | Prevents audio dropouts during screen-off listening. |
+  | `POST_NOTIFICATIONS` | Android 13+ | Displays persistent lock-screen and notification shade media controls. |
+  | `MODIFY_AUDIO_SETTINGS` | All | Supports audio focus, routing, and equalizer sound profiles. |
+  | `VIBRATE` | All | Provides subtle haptic feedback for playback and MiniPlayer swipe gestures. |
+  | `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` | Android 12 and below (`maxSdkVersion=32`) | Legacy compatibility for local playlist/media access; ignored on Android 13+. |
+  | `SYSTEM_ALERT_WINDOW` | Template default (`v1.1.2` only) | **Reviewer note:** Present in `v1.1.2` from the base React Native/Expo template; not used by NeoTunes at runtime. Already blocked via `android.blockedPermissions` in [`NeoTunes/app.json`](../NeoTunes/app.json) so `v1.1.3+` strips it automatically. |
+
+  *(AndroidX also adds the internal `com.neotunes.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` automatically; it requires no user prompt.)*
 
 ---
 
-## 5. Free Distribution Channels & Review Checklist
+## 5. Free Distribution & Submission Checklist
 
-1. **Indus AppStore (PhonePe) — Free for developers (India):**
-   - Register at `https://developer.indusappstore.com/`
-   - Upload signed `app-release.apk` (`com.neotunes.app`, `versionCode 11`)
-   - Paste metadata and policy URLs from Sections 2–3.
-2. **Direct Download Bio Hub (Already Live):**
-   - `https://neotunes.vercel.app/get` (Android APK, Windows 7–11 Setup & Portable, Web Player, Copy Link, QR Code).
-3. **GitHub Releases Automated CI:**
-   - Tagging `v*` triggers `.github/workflows/release.yml` to build all 9 Windows `.exe` binaries automatically.
-   - All 4 Android release signing secrets (`ANDROID_KEYSTORE_BASE64`, `MYAPP_RELEASE_KEY_ALIAS`, `MYAPP_RELEASE_STORE_PASSWORD`, `MYAPP_RELEASE_KEY_PASSWORD`) are configured in GitHub Actions so future `v*` tags build and attach the signed APK automatically.
-4. **Before submitting to any third-party app store:**
-   - Review store terms regarding third-party streaming sources and trademark references (`Spotify`, `YouTube`). Keep your listing focused on NeoTunes' own player, lyrics stage, and importer capabilities.
+1. **Register on Indus AppStore (PhonePe) — Free for developers (India):**
+   - Open [developer.indusappstore.com](https://developer.indusappstore.com/) and complete developer verification.
+2. **Upload Build & Listing Assets:**
+   - Upload signed `app-release.apk` (`com.neotunes.app`, `versionCode 11`, `versionName 1.1.2`, SHA-256 above).
+   - Upload `icon-512x512.png`, `feature-banner-1024x500.png`, and the 8 framed cards from `docs/store-assets/promo-cards/` (use `docs/store-assets/screenshots/` if raw frames are requested instead).
+   - Paste metadata and release notes from Section 2 and compliance URLs from Section 3.
+3. **Data Safety & Permissions Answers:**
+   - **Ads:** No third-party ad SDKs.
+   - **Optional Account Data:** Email / profile name only if the user chooses to sign in for cross-platform sync; deletion instructions live at `https://neotunes.vercel.app/delete-account`.
+   - **Permissions:** Paste justifications from the Section 4 table.
+4. **Pre-Submission Review Gotchas:**
+   - If the reviewer flags `SYSTEM_ALERT_WINDOW` on `v1.1.2`, cut `v1.1.3` (`versionCode 12`) — `android.blockedPermissions` is already configured in [`NeoTunes/app.json`](../NeoTunes/app.json) to strip it automatically on prebuild.
+   - Note that the in-app **Home** card screenshot (`02-home.png` / `promo-02-home.png`) displays `"Spotify & lists"` inside the Import Mix tile, and `03-player.png` shows third-party compilation cover art. If a store reviewer asks about trademark references or third-party artwork, replace those two frames with neutral UI captures.
+   - Review store terms regarding third-party streaming sources and keep public listing copy focused on NeoTunes' own player, lyrics stage, and importer features.
+5. **Direct Distribution & Automated Releases (Already Live):**
+   - Bio download hub: [neotunes.vercel.app/get](https://neotunes.vercel.app/get) (Android APK, Windows 7–11 Setup & Portable, Web Player, Copy Link, QR Code).
+   - Tagging `v*` triggers `.github/workflows/release.yml` to build all 9 Windows `.exe` binaries and the signed Android APK automatically using the 4 configured GitHub Actions secrets (`ANDROID_KEYSTORE_BASE64`, `MYAPP_RELEASE_KEY_ALIAS`, `MYAPP_RELEASE_STORE_PASSWORD`, `MYAPP_RELEASE_KEY_PASSWORD`), then verifies the APK's SHA-256 signing certificate (`ba64edb4...f227`) before publishing.
