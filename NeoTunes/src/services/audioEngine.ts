@@ -20,13 +20,22 @@ export const isExpoGoClient =
 export const isLockScreenSupported =
   Platform.OS !== 'web' && !(Platform.OS === 'android' && isExpoGoClient);
 
+export type LockScreenAction = 'previous' | 'next' | 'favorite' | 'shuffle';
+
+export interface LockScreenControlState {
+  isFavorite?: boolean;
+  isShuffled?: boolean;
+}
+
 type StatusCallback = (status: AudioStatus) => void;
+type ActionCallback = (action: LockScreenAction) => void;
 
 class NativeAudioEngine {
   private player: AudioPlayer | null = null;
   private initialized = false;
   private lockScreenActive = false;
   private statusCallbacks = new Set<StatusCallback>();
+  private actionHandler: ActionCallback | null = null;
   private lastFinishedTrackKey: string | null = null;
   private currentTrackKey: string | null = null;
 
@@ -68,6 +77,19 @@ class NativeAudioEngine {
         }
         this.statusCallbacks.forEach((cb) => cb(status));
       });
+      // Emitted by NeoTunes' patched expo-audio Media3 service when the user taps
+      // Previous, Next, Favorite, or Shuffle on the notification, lock screen, or headset.
+      (this.player as any).addListener?.('lockScreenAction', (event: { action?: string }) => {
+        const action = event?.action;
+        if (
+          action === 'previous' ||
+          action === 'next' ||
+          action === 'favorite' ||
+          action === 'shuffle'
+        ) {
+          this.actionHandler?.(action);
+        }
+      });
     }
     return this.player;
   }
@@ -79,12 +101,26 @@ class NativeAudioEngine {
     };
   }
 
+  setActionHandler(handler: ActionCallback | null): void {
+    this.actionHandler = handler;
+  }
+
+  syncLockScreenControls(isFavorite: boolean, isShuffled: boolean): void {
+    if (!this.player || !isLockScreenSupported || !this.lockScreenActive) return;
+    try {
+      (this.player as any).updateLockScreenControlsState?.(isFavorite, isShuffled);
+    } catch {
+      // Safe no-op on platforms/runtimes without patched native extension
+    }
+  }
+
   async loadAndPlay(
     track: Track,
     streamUrl: string,
     rate = 1.0,
     volume = 1.0,
-    headers?: Record<string, string>
+    headers?: Record<string, string>,
+    controlState?: LockScreenControlState
   ): Promise<void> {
     await this.ensureInitialized();
     const player = this.getOrCreatePlayer();
@@ -100,22 +136,40 @@ class NativeAudioEngine {
     player.setPlaybackRate(Math.max(0.5, Math.min(2.0, rate)), 'high');
 
     if (isLockScreenSupported) {
-      const metadata = {
+      const durationMs =
+        typeof track.durationSec === 'number' && track.durationSec > 0
+          ? Math.round(track.durationSec * 1000)
+          : undefined;
+      const isFavorite = Boolean(controlState?.isFavorite);
+      const isShuffled = Boolean(controlState?.isShuffled);
+      const metadata: Record<string, unknown> = {
         title: track.title,
         artist: track.artist,
         albumTitle: track.album || 'NeoTunes Studio',
         artworkUrl: track.coverUrl,
+        ...(durationMs ? { durationMs } : {}),
       };
 
       try {
         if (!this.lockScreenActive) {
-          player.setActiveForLockScreen(true, metadata, {
-            showSeekForward: true,
-            showSeekBackward: true,
-          });
+          player.setActiveForLockScreen(
+            true,
+            metadata as any,
+            {
+              showSeekForward: false,
+              showSeekBackward: false,
+              isLiveStream: false,
+              showNextPrevious: true,
+              showFavorite: true,
+              showShuffle: true,
+              isFavorite,
+              isShuffled,
+            } as any
+          );
           this.lockScreenActive = true;
         } else {
-          player.updateLockScreenMetadata(metadata);
+          player.updateLockScreenMetadata(metadata as any);
+          (player as any).updateLockScreenControlsState?.(isFavorite, isShuffled);
         }
       } catch {
         // Lock screen controls unavailable

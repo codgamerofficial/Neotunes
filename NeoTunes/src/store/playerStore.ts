@@ -154,6 +154,19 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     if (engineSubscribed) return;
     engineSubscribed = true;
 
+    nativeAudioEngine.setActionHandler((action) => {
+      const s = get();
+      if (action === 'next') {
+        s.nextTrack();
+      } else if (action === 'previous') {
+        s.prevTrack();
+      } else if (action === 'favorite' && s.currentTrack) {
+        s.toggleLike(s.currentTrack);
+      } else if (action === 'shuffle') {
+        s.toggleShuffle();
+      }
+    });
+
     nativeAudioEngine.subscribe((status) => {
       const s = get();
       const nextDuration = status.duration > 0 ? status.duration : s.currentTrack?.durationSec || 0;
@@ -187,7 +200,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
                 fallback.url,
                 get().playbackRate,
                 get().volume,
-                fallback.headers
+                fallback.headers,
+                {
+                  isFavorite: get().likedTracks.some((t) => t.id === failedTrack.id),
+                  isShuffled: get().shuffle,
+                }
               );
               if (activePlaySession === sessionAtError && get().currentTrack?.id === failedTrack.id) {
                 set({
@@ -431,7 +448,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
           resolved.url,
           get().playbackRate,
           get().volume,
-          resolved.headers
+          resolved.headers,
+          {
+            isFavorite: get().likedTracks.some((t) => t.id === track.id),
+            isShuffled: get().shuffle,
+          }
         );
         if (get().currentTrack?.id !== track.id || activePlaySession !== mySession) return;
         set({
@@ -586,7 +607,17 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       set({ playbackRate: rate });
     },
 
-    toggleShuffle: () => set((s) => ({ shuffle: !s.shuffle })),
+    toggleShuffle: () =>
+      set((s) => {
+        const nextShuffle = !s.shuffle;
+        if (s.currentTrack) {
+          nativeAudioEngine.syncLockScreenControls(
+            s.likedTracks.some((t) => t.id === s.currentTrack?.id),
+            nextShuffle
+          );
+        }
+        return { shuffle: nextShuffle };
+      }),
 
     cycleRepeatMode: () =>
       set((s) => ({
@@ -600,6 +631,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         ? s.likedTracks.filter((t) => t.id !== track.id)
         : [track, ...s.likedTracks];
       set({ likedTracks: nextLiked });
+      if (s.currentTrack?.id === track.id) {
+        nativeAudioEngine.syncLockScreenControls(!exists, s.shuffle);
+      }
       persistSlice(get());
       get().showToast(exists ? 'Removed from Liked Songs' : 'Saved to Liked Songs');
     },
